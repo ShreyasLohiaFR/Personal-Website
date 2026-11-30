@@ -1,10 +1,10 @@
 :root {
   color-scheme: dark;
-  --background: #101713;
+  --background: #101512;
   --surface: #172019;
   --ink: #f1f0e7;
   --muted: #b5bdb1;
-  --accent: #c9e7b7;
+  --accent: #c8e0b8;
   --line: #344139;
   --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
   --serif: Georgia, "Times New Roman", serif;
@@ -147,3 +147,33 @@ button { font: inherit; cursor: pointer; }
   .resume-page h3 { font-size: 11pt; }
   @page { margin: 14mm; size: A4; }
 }
+
+/* The hero is a model, not a second navigation surface. */
+.portfolio .hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 620px; gap: clamp(24px, 5vw, 78px); }
+.portfolio h1 { font: 600 clamp(52px, 6.2vw, 96px)/.99 var(--sans); letter-spacing: -.074em; }
+.portfolio h1 em { font: inherit; color: var(--accent); }
+.portfolio .hero-sub { max-width: 420px; font-size: clamp(16px, 1.45vw, 19px); }
+.hero-name { color: var(--ink); margin: 0 0 18px; font: 500 15px/1.5 var(--sans); }
+.hero-art { min-width: 0; margin: 0; box-shadow: none; background: #141c17; }
+.scene-stage { aspect-ratio: 1.15; position: relative; overflow: hidden; }
+.scene-stage canvas, .scene-stage .scene-fallback { display: block; width: 100%; height: 100%; }
+.scene-stage canvas { cursor: crosshair; }
+.scene-stage [hidden], .model-controls[hidden] { display: none; }
+.hero-art figcaption { border-top: 1px solid var(--line); padding: 14px 18px 12px; display: grid; gap: 3px; font: 11px/1.5 var(--mono); color: var(--accent); }
+.model-note { color: var(--muted); font-size: 10px; }
+.model-controls { padding: 0 18px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.model-controls button { color: var(--ink); border: 1px solid var(--line); background: transparent; font: 500 12px/1.2 var(--sans); padding: 9px 12px; min-height: 40px; }
+.model-controls button:first-child { color: #17241b; background: var(--accent); border-color: var(--accent); }
+.model-controls button:disabled { opacity: .55; cursor: default; }
+.model-controls p { width: 100%; min-height: 2.9em; color: var(--muted); margin: 2px 0 0; font: 11px/1.45 var(--mono); }
+.portfolio .section-heading h2 { font-size: clamp(48px, 5.5vw, 82px); }
+.portfolio .project { gap: clamp(26px, 4.4vw, 62px); }
+.portfolio .project-visual:hover { transform: none; }
+@media (max-width: 720px) {
+  .portfolio .hero { grid-template-columns: minmax(0, 1fr); min-height: auto; gap: 34px; }
+  .portfolio h1 { font-size: clamp(46px, 11.5vw, 76px); }
+  .hero-art { max-width: none; }
+  .scene-stage { aspect-ratio: 1.18; }
+}
+@media (prefers-reduced-motion: reduce) { .scene-stage canvas { cursor: default; } }
+@media print { .hero-art { display: none; } .portfolio .hero { display: block; min-height: 0; } }

@@ -14,3 +14,18 @@ jobs:
           node-version: '22'
       - run: node --check public/site.js
       - run: node scripts/check.mjs
+      - run: node --check public/scene.mjs && node --test scripts/simulation.test.mjs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install playwright==1.51.0 && python -m playwright install --with-deps chromium
+      - name: Verify real browser rendering and interaction
+        run: |
+          python -m http.server 8000 --directory public &
+          python scripts/browser_smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: portfolio-browser-previews
+          path: artifacts/*.png
+          if-no-files-found: ignore
