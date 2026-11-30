@@ -190,3 +190,24 @@ h3 { font-size: clamp(53px, 5.9vw, 84px); }
   .work, .about { padding: 15px 0; }
   h1, h2, h3 { font-size: 30pt; }
 }
+
+/* Printable résumé shares the portfolio's typography and palette. */
+.resume-page { max-width: 790px; margin: 44px auto; padding: 0 25px; }
+.resume-toolbar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 34px; }
+.resume-page h1 { font-size: clamp(39px, 6vw, 60px); line-height: 1; }
+.resume-page h2 { font-size: 24px; letter-spacing: -.035em; line-height: 1.2; margin-bottom: 14px; }
+.resume-page h3 { font-size: 17px; letter-spacing: -.02em; line-height: 1.25; margin-top: 14px; }
+.resume-page p, .resume-page li { color: var(--muted); font-size: 14px; }
+.resume-page section { border-top: 1px solid var(--line); padding: 18px 0; }
+.resume-page ul { padding-left: 20px; margin: 8px 0; }
+.resume-page a:not(.button) { color: var(--blue); text-decoration: underline; text-underline-offset: 3px; }
+@media print {
+  .resume-toolbar { display: none; }
+  .resume-page { margin: 0; padding: 0; max-width: none; }
+  .resume-page h1 { font-size: 26pt; }
+  .resume-page h2 { font-size: 13pt !important; }
+  .resume-page h3 { font-size: 11pt !important; }
+  .resume-page p, .resume-page li { font-size: 10pt; }
+  .resume-page section { padding: 8px 0; break-inside: avoid; }
+  @page { margin: 14mm; size: A4; }
+}
