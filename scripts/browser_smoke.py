@@ -54,6 +54,9 @@ with sync_playwright() as p:
         go_chapter(page, index)
         assert page.locator(f'#{name} h1, #{name} h2').is_visible()
         assert page.locator("body").get_attribute("data-chapter") == str(index)
+        form = [float(v) for v in page.locator(".world").get_attribute("data-form").split(",")]
+        assert abs(form[1] - (1 if index == 2 else 0)) < .03
+        assert abs(form[2] - (1 if index == 3 else 0)) < .03
         page.screenshot(path=str(ART / f"desktop-{index + 1:02}-{name}.png"), animations="disabled")
     go_chapter(page, 0)
     assert int(page.locator(".world").get_attribute("data-draw-calls")) > 0

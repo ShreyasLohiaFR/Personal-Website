@@ -1,28 +1,23 @@
-import { test } from 'node:test';
+import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import { cameraAt, chapterProgress, poses } from '../public/timeline.mjs';
-
-test('progress is clamped at both ends and interpolates uneven chapter heights', () => {
-  const starts = [0, 700, 1700, 2400, 3300, 4200];
-  assert.equal(chapterProgress(-100, starts), 0);
-  assert.equal(chapterProgress(700, starts), 1);
-  assert.equal(chapterProgress(1200, starts), 1.5);
-  assert.equal(chapterProgress(9000, starts), 5);
+import {cameraAt,chapterProgress,poses,forms,formAt} from '../public/timeline.mjs';
+test('progress respects uneven chapter heights and clamps',()=>{
+ const s=[0,700,1700,2400,3300,4200];
+ assert.equal(chapterProgress(-100,s),0);assert.equal(chapterProgress(700,s),1);
+ assert.equal(chapterProgress(1200,s),1.5);assert.equal(chapterProgress(9000,s),5);
 });
-test('each chapter arrives at its intended camera and target', () => {
-  for (let index = 0; index < poses.length; index++) {
-    assert.deepEqual(cameraAt(index), poses[index]);
-  }
+test('every shot reaches its intended camera and form',()=>{
+ for(let i=0;i<poses.length;i++){assert.deepEqual(cameraAt(i),poses[i]);assert.deepEqual(formAt(i),forms[i]);}
 });
-test('the camera moves forward through one world and reverses deterministically', () => {
-  for (let index = .05; index < 5; index += .05) {
-    assert.ok(cameraAt(index).camera[2] <= cameraAt(index - .05).camera[2] + .0001);
-  }
-  assert.deepEqual(cameraAt(2.42), cameraAt(2.42));
+test('camera and assembly are continuous across chapter boundaries',()=>{
+ for(let i=1;i<5;i++){
+  const a=cameraAt(i-.0001),b=cameraAt(i+.0001);
+  for(const key of ['camera','target'])assert.ok(a[key].every((v,j)=>Math.abs(v-b[key][j])<.001));
+  const x=formAt(i-.0001),y=formAt(i+.0001);
+  for(const key of Object.keys(x))assert.ok(Math.abs(x[key]-y[key])<.001);
+ }
 });
-test('portrait framing produces finite, valid camera coordinates', () => {
-  for (let index = 0; index <= 5; index += .05) {
-    const pose = cameraAt(index, true);
-    assert.ok([...pose.camera, ...pose.target].every(Number.isFinite));
-  }
+test('portrait framing and interpolated assembly states stay valid',()=>{
+ for(let p=0;p<=5;p+=.025){const c=cameraAt(p,true),f=formAt(p);assert.ok([...c.camera,...c.target,...Object.values(f)].every(Number.isFinite));assert.ok(f.board>=0&&f.board<=1&&f.screen>=0&&f.screen<=1&&f.scale>0);}
+ assert.equal(formAt(2).board,1);assert.equal(formAt(3).screen,1);assert.equal(formAt(5).spread,0);
 });

@@ -77,3 +77,23 @@
 @media(max-width:350px){.journey .brand span{display:none}.journey .project-index a{grid-template-columns:76px 1fr 15px}.journey nav{gap:10px}}
 @media(prefers-reduced-motion:reduce){.journey .chapter-inner{min-height:auto;padding:65px 0}.journey .chapter .copy{width:min(100%,720px)}}
 @media print{.journey .chapter,.journey .chapter.reverse,.journey .site-footer{background:white!important}.journey .chapter-inner{min-height:0;padding:20px 0}.journey .chapter .copy{width:100%}.journey .chapter h1,.journey .chapter h2{font-size:30pt}}
+
+/* The next shot grows out of the same assembly. Each copy stays in view long
+   enough to read, then moves naturally with the document. No scroll trapping. */
+@media(min-width:761px) and (prefers-reduced-motion:no-preference){
+ .journey.immersive .chapter{min-height:max(830px,126svh);}
+ .journey.immersive .chapter-inner{position:sticky;top:72px;min-height:calc(100svh - 72px);height:auto;padding:64px 0;}
+ .journey.immersive .chapter{background:linear-gradient(90deg,#101216ed 0%,#101216c7 25%,#10121650 42%,transparent 64%);}
+ .journey.immersive .chapter.reverse{background:linear-gradient(270deg,#101216ed 0%,#101216c7 25%,#10121650 42%,transparent 64%);}
+ .journey.immersive .contact{min-height:max(700px,100svh);}
+ .journey.immersive .arrival .copy{width:min(47%,630px);}
+ .journey.immersive .arrival h1{font-size:clamp(56px,5.7vw,100px);}
+ .journey.immersive .work .copy{width:min(40%,540px);}
+ .journey.immersive .nexus .chapter-inner{align-items:center;}
+ .journey.immersive .fintrack .copy{width:min(39%,520px);}
+}
+.journey.standby .world-fallback{background: url("core-poster.svg") right 3% center/min(60vw,900px) auto no-repeat,#101216;}
+.journey .world-vignette{background:radial-gradient(ellipse at 53% 47%,transparent 46%,#10121680 100%);}
+.journey .chapter .copy{overflow-wrap:normal;}
+@media(max-height:740px) and (min-width:761px){.journey.immersive .chapter-inner{min-height:680px;position:relative;top:auto;}}
+@media(max-width:760px){.journey .copy::before{background:linear-gradient(180deg,#101216 0%,#101216 calc(100% - 25px),transparent 100%);}}
