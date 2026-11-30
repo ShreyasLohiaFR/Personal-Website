@@ -37,3 +37,5 @@ Refinement: the gallery uses a lightweight contact-shadow shader, capped render 
 CI also records Lighthouse mobile audits for both routes and desktop for the immersive homepage. Reports are synthetic runner measurements, not real-device FPS or field Core Web Vitals; the initial audit establishes a baseline before enforcing score targets.
 
 Startup policy: the initial desktop view uses original SVG artwork, then loads the persistent gallery on scroll or Start 3D. Phones initially use a compact reading layout; the visitor can explicitly enable the full scene. Reduced-motion and data-saving preferences suppress automatic graphics loading. The Lighthouse navigation audit measures actual startup, not the cost or FPS of the active WebGL scene.
+
+Art direction refinement: distinct chapter compositions, varied camera heights, brushed-metal detail, HDR studio reflections, instanced PCB connectors and cooling fins, and a thin-bezel display. Desktop pixel budget adapts to capability rather than guaranteeing native 4K.

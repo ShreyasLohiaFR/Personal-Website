@@ -271,3 +271,22 @@ h1 span, h2 span, h3 span { color: var(--accent); }
 .journey.standby .world-fallback { background: url("arrival-poster.svg") right 7% center / min(60vw, 850px) auto no-repeat, #101216; }
 .journey.standby .scene-label { opacity:.75; }
 @media(max-width:760px){.journey.static .world-fallback{background:#101216;}}
+
+/* Vary the composition by chapter rather than repeating one layout. */
+@media(min-width:1051px){
+  .arrival .copy { width:min(54%,720px); margin-top:-35px; }
+  .arrival h1 { font-size:clamp(62px,6.1vw,106px);letter-spacing:-.08em; }
+  .arrival .hero-role { font-size:20px; }
+  .work .chapter-inner { min-height:max(590px,calc(85svh - 72px)); }
+  .work .copy { width:min(42%,540px); }
+  .work h2 { font-size:clamp(51px,5.4vw,83px); }
+  .nexus .copy { width:min(42%,565px); }
+  .nexus .chapter-inner { align-items:flex-start;padding-top:clamp(85px,13vh,140px); }
+  .fintrack .copy { width:min(41%,550px); }
+  .about .copy { width:min(43%,550px); }
+  .contact .copy { margin-top:-55px; width:min(42%,570px); }
+  .chapter-foot { font-size:10px; }
+  .chapter .scope { font-size:11px;line-height:1.6; }
+}
+.chapter .copy p { text-wrap:pretty; }
+.chapter h1,.chapter h2 { text-wrap:balance; }

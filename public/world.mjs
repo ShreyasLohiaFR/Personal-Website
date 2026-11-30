@@ -17,7 +17,7 @@ function blockGeometry(w, h, d) {
   shape.lineTo(-x, y); shape.closePath();
   const geometry = new THREE.ExtrudeGeometry(shape, {
     depth: h - 2 * r, bevelEnabled: true, bevelThickness: r, bevelSize: r,
-    bevelSegments: 2, curveSegments: 3, steps: 1
+    bevelSegments: 4, curveSegments: 4, steps: 1
   });
   geometry.translate(0, 0, -(h - 2 * r) / 2);
   geometry.rotateX(-Math.PI / 2);
@@ -30,12 +30,45 @@ const materials = {
   carbon: new THREE.MeshStandardMaterial({color: 0x111720, roughness: .65, metalness: .15}),
   nickel: new THREE.MeshStandardMaterial({color: 0xb6bec9, roughness: .27, metalness: .88}),
   ceramic: new THREE.MeshStandardMaterial({color: 0xc5cbd0, roughness: .48, metalness: .18}),
-  cobalt: new THREE.MeshStandardMaterial({color: 0x4562c9, roughness: .28, metalness: .5}),
+  cobalt: new THREE.MeshStandardMaterial({color: 0x3154b2, roughness: .25, metalness: .62}),
+  copper: new THREE.MeshStandardMaterial({color:0xc4a477,roughness:.34,metalness:.84}),
+  pcb: new THREE.MeshStandardMaterial({color:0x16252c,roughness:.72,metalness:.12}),
   route: new THREE.MeshBasicMaterial({color: 0x759bff}),
   white: new THREE.MeshBasicMaterial({color: 0xe4e9ef}),
   screen: new THREE.MeshBasicMaterial({color: 0x202a3d})
 };
 
+// Directional machining marks on metal, generated locally with no extra download.
+function brushedSurface() {
+  const width=128,height=128,data=new Uint8Array(width*height*4);
+  let seed=1049;
+  for(let y=0;y<height;y++){
+    seed=(seed*1664525+1013904223)>>>0;
+    const grain=(seed/4294967296-.5)*36;
+    for(let x=0;x<width;x++){
+      const i=(y*width+x)*4;
+      data[i]=data[i+1]=data[i+2]=Math.round(88+grain+5*Math.sin(x*.22+y*.11));
+      data[i+3]=255;
+    }
+  }
+  const texture=new THREE.DataTexture(data,width,height);
+  texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+  texture.repeat.set(2,5);texture.magFilter=THREE.LinearFilter;
+  texture.minFilter=THREE.LinearMipmapLinearFilter;texture.generateMipmaps=true;
+  texture.needsUpdate=true;
+  return texture;
+}
+materials.nickel.roughnessMap=brushedSurface();
+materials.nickel.roughness=.83;
+materials.nickel.anisotropy=.58;
+materials.nickel.anisotropyRotation=Math.PI/2;
+
+function batch(parent, geometry, material, points) {
+  const mesh=new THREE.InstancedMesh(geometry,material,points.length);
+  const matrix=new THREE.Matrix4();
+  points.forEach(([x,y,z],i)=>{matrix.makeTranslation(x,y,z);mesh.setMatrixAt(i,matrix);});
+  mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();parent.add(mesh);
+}
 function box(parent, x, y, z, w, h, d, material, bevel = true) {
   const geometry = bevel ? blockGeometry(w, h, d) : new THREE.BoxGeometry(w,h,d);
   const mesh = new THREE.Mesh(geometry, material);
@@ -60,22 +93,23 @@ function strip(parent, points, width = .034, material = materials.route) {
 }
 
 function studio(renderer) {
-  const width=128,height=64;
-  const pixels=new Uint8Array(width*height*4);
+  const width=256,height=128;
+  const pixels=new Float32Array(width*height*4);
   for(let y=0;y<height;y++)for(let x=0;x<width;x++){
     const u=x/width,v=y/height;
     const key=Math.exp(-Math.pow((u-.22)/.12,8)-Math.pow((v-.30)/.22,8));
     const fill=Math.exp(-Math.pow((u-.75)/.09,8)-Math.pow((v-.35)/.27,8));
     const top=Math.exp(-Math.pow((v-.12)/.075,4));
     const i=(y*width+x)*4;
-    pixels[i]=Math.min(255,38+key*175+fill*90+top*100);
-    pixels[i+1]=Math.min(255,44+key*178+fill*120+top*100);
-    pixels[i+2]=Math.min(255,57+key*174+fill*176+top*100);
-    pixels[i+3]=255;
+    // HDR panels provide physically meaningful highlights above display white.
+    pixels[i]=.09+key*4.4+fill*.65+top*1.65;
+    pixels[i+1]=.11+key*4.2+fill*.9+top*1.7;
+    pixels[i+2]=.15+key*3.95+fill*1.4+top*1.82;
+    pixels[i+3]=1;
   }
-  const texture=new THREE.DataTexture(pixels,width,height);
+  const texture=new THREE.DataTexture(pixels,width,height,THREE.RGBAFormat,THREE.FloatType);
   texture.mapping=THREE.EquirectangularReflectionMapping;
-  texture.colorSpace=THREE.SRGBColorSpace;
+  texture.colorSpace=THREE.LinearSRGBColorSpace;
   texture.needsUpdate=true;
   const pmrem=new THREE.PMREMGenerator(renderer);
   const target=pmrem.fromEquirectangular(texture);
@@ -192,6 +226,13 @@ function connection(group) {
 
 function nexus(group) {
   pedestal(group,5.15,3.75);
+  box(group,0,.50,0,4.8,.09,3.42,materials.pcb);
+  const contacts=[];
+  for(let i=0;i<40;i++) contacts.push([-2.26,.562,-1.47+i*.075],[2.26,.562,-1.47+i*.075]);
+  batch(group,new THREE.BoxGeometry(.12,.024,.041),materials.copper,contacts);
+  const vias=[];
+  for(let i=0;i<16;i++) for(const z of [-1.53,1.53]) vias.push([-1.8+i*.24,.561,z]);
+  batch(group,new THREE.CylinderGeometry(.025,.025,.012,12),materials.nickel,vias);
   const queue=[-.75,-.25], input=[-1.88,.95], workers=[[1.2,-1.05],[1.2,.65]], result=[-.65,1.25];
   const routes=[
     [[input[0],.51,input[1]],[input[0],.51,queue[1]],[queue[0],.51,queue[1]]],
@@ -209,12 +250,17 @@ function nexus(group) {
   box(group,input[0],.73,input[1],.77,.45,.75,materials.nickel);
   box(group,input[0],1.01,input[1],.64,.13,.64,materials.cobalt);
   for(let i=0;i<4;i++){
-    box(group,queue[0],.64+i*.22,queue[1],1.33,.16,1.24,i===3?materials.cobalt:materials.nickel);
+    box(group,queue[0],.68+i*.22,queue[1],1.33,.145,1.24,i===3?materials.cobalt:materials.nickel);
+    box(group,queue[0],.59+i*.22,queue[1],1.28,.035,1.19,materials.carbon);
   }
   for (const [x,z] of workers) {
     box(group,x,.66,z,1.32,.32,1.14,materials.nickel);
     box(group,x,.97,z,1.18,.24,1.03,materials.graphite);
-    for(let i=0;i<6;i++) box(group,x-.45+i*.18,1.26,z,.09,.35,.92,materials.nickel);
+    const fins=Array.from({length:13},(_,i)=>[x-.48+i*.08,1.265,z]);
+    batch(group,blockGeometry(.042,.37,.93),materials.nickel,fins);
+    box(group,x,1.455,z,.98,.028,.96,materials.graphite);
+    const ports=Array.from({length:7},(_,i)=>[x-.39+i*.13,.75,z+.58]);
+    batch(group,new THREE.BoxGeometry(.065,.07,.03),materials.copper,ports);
     box(group,x,1.01,z+.59,.62,.075,.05,materials.route);
   }
   for(let i=0;i<3;i++) box(group,result[0],.63+i*.15,result[1],1.25,.11,.66,materials.nickel);
@@ -225,11 +271,11 @@ function fintrack(group, onTexture) {
   pedestal(group,4.9,3.0);
   const display = new THREE.Group();
   display.position.set(0,2.12,-.35);
-  display.rotation.y = .12;
-  box(display,0,0,0,4.3,2.78,.19,materials.nickel);
-  box(display,0,0,.115,4.09,2.57,.055,materials.carbon);
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(3.98,2.48), materials.screen.clone());
-  screen.position.z=.153;
+  display.rotation.y = .04;
+  box(display,0,0,0,4.65,2.98,.12,materials.nickel);
+  box(display,0,0,.072,4.59,2.92,.028,materials.carbon);
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(4.5,2.81), materials.screen.clone());
+  screen.position.z=.092;
   display.add(screen);
   group.add(display);
   box(group,0,.87,-.35,.2,.78,.26,materials.nickel);
@@ -280,12 +326,12 @@ function mount() {
   scene.fog=new THREE.Fog(0x101216,12,32);
   const environment=studio(renderer);
   scene.environment=environment.texture;
-  scene.environmentIntensity=.95;
+  scene.environmentIntensity=.85;
   scene.add(new THREE.HemisphereLight(0xdbe5ff,0x41454f,1.2));
-  const light=new THREE.DirectionalLight(0xf2ede4,2.7);
+  const light=new THREE.DirectionalLight(0xf2ede4,1.75);
   light.position.set(-4,8,6);
   scene.add(light);
-  const rim=new THREE.DirectionalLight(0x9db4f5,1.4);
+  const rim=new THREE.DirectionalLight(0x9db4f5,1.05);
   rim.position.set(6,4,-6);
   scene.add(rim);
   gallery(scene);
@@ -330,7 +376,8 @@ function mount() {
   function resize() {
     if(lost) return;
     const {width,height}=backdrop.getBoundingClientRect();
-    resolution=Math.min(devicePixelRatio||1,width<=760?1.05:1.45,Math.sqrt(1800000/Math.max(1,width*height)));
+    const pixelBudget=width<=760?1050000:5200000;
+    resolution=Math.min(devicePixelRatio||1,width<=760?1.45:2,Math.sqrt(pixelBudget/Math.max(1,width*height)));
     renderer.setPixelRatio(resolution);
     renderer.setSize(width,height,false);
     camera.aspect=width/Math.max(height,1);

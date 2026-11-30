@@ -3,8 +3,8 @@ export const STATION_SPACING = 18;
 export const poses = [
   { camera: [-1.8, 3.4, 9], target: [-.35, 2.2, -.8] },
   { camera: [-2.1, 3.7, -9], target: [-.2, 2.1, -18.9] },
-  { camera: [-1.7, 4.0, -27], target: [-.2, 1.9, -36.8] },
-  { camera: [2.1, 3.6, -45], target: [.1, 2.25, -54.8] },
+  { camera: [-1.8, 5.2, -27.1], target: [.25, 1.55, -36.8] },
+  { camera: [1.45, 3.2, -44.4], target: [0, 2.15, -54.8] },
   { camera: [-1.6, 3.9, -63], target: [-.1, 2, -72.8] },
   { camera: [-1.8, 3.2, -81], target: [-.3, 2.1, -91] }
 ];
