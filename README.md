@@ -33,3 +33,5 @@ Render serves public/ directly; no bundler or framework migration needed. Existi
 The Nexus case study also includes a six-step lease-recovery trace with explicit stale-commit rejection. It is a simplified instructional state sequence, not a second implementation of the real queue.
 
 Refinement: the gallery uses a lightweight contact-shadow shader, capped render pixel count and idle initialization. FinTrack sign-in and registration images come from its repository (blobs 26d92a13dfc171c8f6bc0d954c45df7512603b79 and 1494976bbe90d01f05e12282edf7f5687ffbcecf). Public landing-page structured data uses only existing public profile facts.
+
+CI also records Lighthouse mobile audits for both routes and desktop for the immersive homepage. Reports are synthetic runner measurements, not real-device FPS or field Core Web Vitals; the initial audit establishes a baseline before enforcing score targets.
