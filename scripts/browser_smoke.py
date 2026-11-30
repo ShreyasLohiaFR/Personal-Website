@@ -75,9 +75,16 @@ with sync_playwright() as p:
     page.goto(URL+"projects/nexus.html")
     page.get_by_role("button", name="Run six jobs").click()
     assert page.locator("#done-count").inner_text() == "6"
-    page.get_by_role("button", name="Reset").click()
+    page.locator("#reset-jobs").click()
     assert page.locator("#done-count").inner_text() == "0"
     assert page.get_by_text("428.24", exact=True).is_visible()
+    for label in ("Claim job", "Simulate crash", "Expire lease", "Reclaim job", "Attempt stale commit"):
+        page.get_by_role("button", name=label).click()
+    assert page.locator("#recovery-job").inner_text() == "Succeeded"
+    assert page.locator("#recovery-a").inner_text() == "Commit rejected"
+    assert page.get_by_role("button", name="Result persisted").is_disabled()
+    page.locator("#recovery-reset").click()
+    assert page.locator("#recovery-job").inner_text() == "Queued"
     page.screenshot(path=str(ART / "mobile-nexus-case.png"), full_page=True)
     audit(page)
     page.emulate_media(reduced_motion="no-preference")

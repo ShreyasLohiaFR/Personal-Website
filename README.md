@@ -29,3 +29,5 @@ Assets: original procedural geometry and logo; authentic FinTrack screenshot fro
 Metrics refer to linked recorded CI evidence, not production workload or guarantees. Development is AI-assisted; understand the code and project trade-offs before interviews.
 
 Render serves public/ directly; no bundler or framework migration needed. Existing deployment configuration is preserved. Verify the main CI and actual deployed SHA after release.
+
+The Nexus case study also includes a six-step lease-recovery trace with explicit stale-commit rejection. It is a simplified instructional state sequence, not a second implementation of the real queue.
