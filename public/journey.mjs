@@ -10,7 +10,13 @@ const toggle = document.querySelector('#motion-toggle');
 let starts = [], frame = 0, current = -1;
 let enabled = !reduced.matches;
 try { if (sessionStorage.getItem('path-motion') === 'off') enabled = false; } catch {}
-let rendererReady = false;
+let rendererState = "idle";
+let pending = null;
+
+function loadWorld() {
+  if (rendererState !== "idle" || pending) return;
+  pending = import("./world.mjs").catch(() => document.dispatchEvent(new Event("path:fallback")));
+}
 
 function measure() {
   starts = sections.map(section => section.getBoundingClientRect().top + scrollY - header.offsetHeight);
@@ -41,27 +47,27 @@ function applyMotion() {
   document.body.classList.toggle('static', !enabled);
   toggle.textContent = enabled ? 'Pause motion' : 'Enable motion';
   toggle.setAttribute('aria-pressed', String(!enabled));
+  toggle.hidden = rendererState === 'failed';
   document.dispatchEvent(new CustomEvent('path:motion', {detail: enabled}));
+  if (enabled) loadWorld();
   requestAnimationFrame(measure);
 }
 document.addEventListener('path:ready', () => {
-  rendererReady = true;
-  toggle.hidden = false;
+  rendererState = "ready";
   applyMotion();
 });
 document.addEventListener('path:fallback', () => {
-  rendererReady = false;
-  toggle.hidden = true;
+  rendererState = "failed";
   enabled = false;
   applyMotion();
 });
 toggle.addEventListener('click', () => {
-  if (!rendererReady) return;
+  if (rendererState === "failed") return;
   enabled = !enabled;
   try { sessionStorage.setItem('path-motion', enabled ? 'on' : 'off'); } catch {}
   applyMotion();
 });
-reduced.addEventListener('change', event => { enabled = !event.matches && rendererReady; applyMotion(); });
+reduced.addEventListener('change', event => { enabled = !event.matches && rendererState !== "failed"; applyMotion(); });
 addEventListener('scroll', () => { if (!frame) frame = requestAnimationFrame(refresh); }, {passive: true});
 addEventListener('resize', measure);
 if ('ResizeObserver' in window) new ResizeObserver(measure).observe(document.querySelector('main'));

@@ -64,7 +64,7 @@ with sync_playwright() as p:
         go_chapter(page, index)
         page.screenshot(path=str(ART / f"mobile-{index + 1:02}-{name}.png"), animations="disabled")
     page.emulate_media(reduced_motion="reduce")
-    assert page.locator("#world-canvas").is_hidden()
+    page.wait_for_selector("#world-canvas", state="hidden", timeout=10000)
     assert page.locator("body").evaluate("el => el.classList.contains('static')")
     page.goto(URL+"overview.html")
     assert page.get_by_role("heading", name="Selected work").is_visible()

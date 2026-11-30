@@ -24,7 +24,7 @@ Use Node 22. For the full browser suite, install Python 3.12, Playwright 1.51.0,
 - public/path.css: shared typography, layout, responsive and print styling.
 - public/resume.pdf: approved public one-page US Letter resume; private application details omitted.
 
-Assets: original procedural geometry and logo; authentic FinTrack screenshot from its source repository, blob 31ba5d5c2a2385b7964e707085509ef054fc665c. Three.js r180 is vendored with MIT license. Space Grotesk and Inter are local variable fonts from google/fonts with SIL OFL licenses included. No external CDN or analytics.
+Assets: original procedural geometry and logo; authentic FinTrack screenshot from its source repository, blob 31ba5d5c2a2385b7964e707085509ef054fc665c. Three.js r180 is vendored with MIT license. Space Grotesk and Inter are compressed local variable WOFF2 fonts from their upstream repositories (floriankarsten/space-grotesk and rsms/inter), with SIL OFL licenses included. No external CDN or analytics.
 
 Metrics refer to linked recorded CI evidence, not production workload or guarantees. Development is AI-assisted; understand the code and project trade-offs before interviews.
 

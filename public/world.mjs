@@ -125,14 +125,37 @@ function portal(parent, x,y,z,w,h,depth,mat) {
 
 function arrival(group) {
   pedestal(group,4.4,3.15);
-  // Three offset machined frames share an opening and the same route.
-  for (let i=0;i<3;i++) {
-    const frame = new THREE.Group();
-    portal(frame,0,0,0,3.15-i*.27,3.65-i*.24,.25, i===1 ? materials.cobalt : materials.nickel);
-    frame.position.set(-.24+i*.25,.61+i*.06,-.75+i*.66);
-    frame.rotation.y = -.19 + i*.12;
-    group.add(frame);
+  // A folded, continuous ribbon with a machined rectangular cross-section.
+  const curve = new THREE.CatmullRomCurve3([
+    [-1.65,.57,.92],[-1.55,1.45,.55],[-1.08,2.65,-.18],
+    [.1,3.85,-.54],[1.45,3.45,-.22],[1.72,2.24,.52],
+    [.72,1.68,.8],[-.62,1.83,.1],[-1.16,2.75,-.64],
+    [.17,3.08,-1.12],[1.47,2.48,-.92],[1.63,.57,-.78]
+  ].map(p=>new THREE.Vector3(...p)));
+  const frames=curve.computeFrenetFrames(160,false);
+  const profile=[[-.28,-.09],[-.23,-.14],[.23,-.14],[.28,-.09],[.28,.09],[.23,.14],[-.23,.14],[-.28,.09]];
+  const positions=[],indices=[],accent=[];
+  for(let i=0;i<=160;i++){
+    const center=curve.getPointAt(i/160);
+    for(const [x,y] of profile){
+      const p=center.clone().addScaledVector(frames.normals[i],x).addScaledVector(frames.binormals[i],y);
+      positions.push(p.x,p.y,p.z);
+    }
   }
+  for(let i=0;i<160;i++)for(let j=0;j<8;j++){
+    const a=i*8+j,b=i*8+(j+1)%8,c=b+8,d=a+8;
+    (j===3?accent:indices).push(a,b,d,b,c,d);
+  }
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geometry.setIndex(indices.concat(accent));
+  geometry.addGroup(0,indices.length,0);
+  geometry.addGroup(indices.length,accent.length,1);
+  geometry.computeVertexNormals();
+  const metal=materials.nickel.clone();metal.side=THREE.DoubleSide;
+  const edge=materials.cobalt.clone();edge.side=THREE.DoubleSide;
+  group.add(new THREE.Mesh(geometry,[metal,edge]));
+  for(const [x,z] of [[-1.65,.92],[1.63,-.78]])box(group,x,.54,z,.8,.16,.55,materials.carbon);
   strip(group,[[-2,.48,1.35],[0,.48,1.35],[0,.48,-1.4],[1.7,.48,-1.4]],.034);
   box(group,-1.78,.53,1.1,.2,.08,.38,materials.cobalt);
 }
@@ -287,12 +310,12 @@ function mount() {
 
   function resize() {
     if(lost) return;
-    const width=innerWidth,height=innerHeight;
+    const {width,height}=backdrop.getBoundingClientRect();
     resolution=Math.min(devicePixelRatio||1,width<=760?1.05:1.45);
     renderer.setPixelRatio(resolution);
     renderer.setSize(width,height,false);
     camera.aspect=width/Math.max(height,1);
-    camera.fov=width<=760?53:47;
+    camera.fov=width<=760?39:47;
     camera.updateProjectionMatrix();
     dirty=true; requestFrame();
   }
@@ -312,7 +335,7 @@ function mount() {
     if(dt>.045) slowFrames++; else slowFrames=Math.max(0,slowFrames-1);
     if(slowFrames>24 && resolution>.78){
       resolution=Math.max(.75,resolution*.78);
-      renderer.setPixelRatio(resolution); renderer.setSize(innerWidth,innerHeight,false);
+      renderer.setPixelRatio(resolution); renderer.setSize(backdrop.clientWidth,backdrop.clientHeight,false);
       slowFrames=0; dirty=true;
     }
     const delta=desired-progress;

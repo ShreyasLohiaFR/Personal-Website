@@ -29,21 +29,19 @@ export function cameraAt(progress, mobile = false) {
   const to = poses[Math.min(poses.length - 1, Math.floor(index) + 1)];
   const fraction = index % 1;
   // Hold each composition at the chapter, then smoothly accelerate between stations.
-  const u = clamp((fraction - .10) / .80, 0, 1);
+  const start = mobile ? .48 : .19;
+  const u = clamp((fraction - start) / (1 - start), 0, 1);
   const t = u * u * (3 - 2 * u);
   const camera = from.camera.map((value, i) => mix(value, to.camera[i], t));
   const target = from.target.map((value, i) => mix(value, to.target[i], t));
   if (mobile) {
-    camera[0] *= .22;
-    camera[1] += 1.6;
-    camera[2] += 2;
-    target[0] = mix(2.2, 2.2, t);
-    if (Math.floor(index) === 2 || Math.floor(index) === 3) {
-      const left = Math.floor(index) === 3 ? -2.2 : 2.2;
-      const right = Math.floor(index) === 2 ? -2.2 : 2.2;
-      target[0] = mix(left, right, t);
-    }
-    target[1] += 1.8;
+    const centers = [2.65, 2.65, 2.65, -2.65, 2.65, 2.65];
+    const a = Math.floor(index);
+    target[0] = mix(centers[a], centers[Math.min(a + 1, centers.length - 1)], t);
+    camera[0] = target[0] - .5;
+    camera[1] = 3.8;
+    camera[2] += .45;
+    target[1] = 1.9;
   }
   return {camera, target};
 }
