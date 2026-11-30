@@ -55,6 +55,7 @@ function applyMotion() {
   const anchorOffset = anchor?.getBoundingClientRect().top;
   const wasStatic = document.body.classList.contains('static');
   document.body.classList.toggle('static', !enabled);
+  document.body.classList.toggle('immersive', enabled);
   document.body.classList.toggle('standby', !requested && enabled);
   if (wasStatic === enabled && anchor && anchorOffset !== undefined) {
     scrollTo({top: scrollY + anchor.getBoundingClientRect().top - anchorOffset, behavior:'instant'});

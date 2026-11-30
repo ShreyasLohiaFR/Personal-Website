@@ -303,3 +303,14 @@ h1 span, h2 span, h3 span { color: var(--accent); }
   .contact .copy { width:min(45%,585px); }
 }
 @media(max-width:420px){.project-index a{grid-template-columns:82px minmax(0,1fr) 12px;gap:11px}.project-index a strong{font-size:21px}}
+
+/* Mobile and reduced-motion visitors start in the reading layout, even before JS runs. */
+@media screen and (max-width:760px), screen and (prefers-reduced-motion:reduce) {
+  .journey:not(.immersive) .chapter, .journey:not(.immersive) .chapter.reverse { background:#101216d9; }
+  .journey:not(.immersive) .chapter-inner { min-height:auto; padding-block:65px 80px; justify-content:flex-start; }
+  .journey:not(.immersive) .chapter .copy { width:min(100%,760px); }
+  .journey:not(.immersive) .chapter .copy::before { display:none; }
+  .journey:not(.immersive) .scene-label, .journey:not(.immersive) .chapter-rail { display:none; }
+  .journey:not(.immersive) .chapter-foot { bottom:14px; }
+  .journey:not(.immersive) .world-fallback { background:#101216; }
+}

@@ -137,7 +137,16 @@ with sync_playwright() as p:
     assert no_gpu.locator("#world-canvas").is_hidden()
     assert no_gpu.get_by_role("link", name="View resume").is_visible()
     mobile_start = browser.new_page(viewport={"width":390,"height":844}, is_mobile=True, has_touch=True)
+    # The same mobile layout must be present before and after the deferred script runs.
+    pre_js = browser.new_page(viewport={"width":390,"height":844}, is_mobile=True, has_touch=True)
+    pre_js.route("**/journey.mjs", lambda route: route.abort())
+    pre_js.goto(URL, wait_until="networkidle")
+    pre_js.evaluate("document.fonts.ready")
+    initial_top = pre_js.locator("#arrival .copy").bounding_box()["y"]
+    pre_js.close()
     mobile_start.goto(URL, wait_until="networkidle")
+    mobile_start.evaluate("document.fonts.ready")
+    assert abs(mobile_start.locator("#arrival .copy").bounding_box()["y"] - initial_top) <= 1
     assert mobile_start.locator("#world-canvas").is_hidden()
     assert not mobile_start.evaluate("performance.getEntriesByType('resource').some(e=>e.name.includes('three.module'))")
     assert mobile_start.get_by_role("button", name="Start 3D").is_visible()
