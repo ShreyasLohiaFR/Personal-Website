@@ -27,7 +27,7 @@ button { font: inherit; cursor: pointer; }
 nav { display: flex; align-items: center; gap: 27px; font-size: 14px; }
 nav a:hover, .hero-footer a:hover { color: var(--accent); }
 .nav-resume { border: 1px solid #60675b; border-radius: 2px; padding: 9px 15px; }
-.hero { min-height: min(780px, calc(100svh - 82px)); position: relative; display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); align-items: center; gap: 0; padding: 56px 0 95px; isolation: isolate; }
+.hero { min-height: min(780px, calc(100svh - 82px)); position: relative; display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); align-items: center; gap: 0; padding: 44px 0 84px; isolation: isolate; }
 .hero-copy { position: relative; z-index: 2; }
 .eyebrow { display: flex; align-items: center; gap: 10px; margin: 0 0 29px; color: #a8bc94; }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
@@ -42,7 +42,7 @@ h1 em { color: #c2df9e; font-weight: 400; font-style: normal; }
 .primary:hover { background: #e2f6c8; }
 .secondary:hover { background: #262e23; }
 .relay { position: relative; min-width: 0; margin: 0 -18px 0 -36px; }
-.relay-stage { aspect-ratio: 1.04; position: relative; background: radial-gradient(ellipse at 53% 49%, #393f34 0%, #20261f 28%, #141713 58%, transparent 76%); }
+.relay-stage { aspect-ratio: 1.18; position: relative; background: radial-gradient(ellipse at 53% 49%, #393f34 0%, #20261f 28%, #141713 58%, transparent 76%); }
 .relay-stage canvas, .relay-fallback { position: absolute; width: 100%; height: 100%; inset: 0; object-fit: contain; display: block; }
 .relay-index { display: flex; justify-content: space-between; position: absolute; inset: 5% 5% auto; color: #a0ab96; pointer-events: none; }
 .relay figcaption { display: flex; justify-content: space-between; gap: 16px; border-top: 1px solid var(--line); padding: 12px 4px 0; font: 11px/1.5 var(--mono); color: var(--muted); }

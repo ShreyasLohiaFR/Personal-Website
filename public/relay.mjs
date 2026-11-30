@@ -129,6 +129,7 @@ function mount() {
   let angle = -.25;
   let pointerX = 0;
   let pointerY = 0;
+  let scrollProgress = 0;
   let lost = false;
 
   function draw() {
@@ -161,8 +162,8 @@ function mount() {
     const elapsed = previous ? Math.min((now - previous) / 1000, .05) : 0;
     previous = now;
     angle += elapsed * .19;
-    sculpture.rotation.y += (angle + pointerX * .20 - sculpture.rotation.y) * .09;
-    sculpture.rotation.x += (.43 + pointerY * .18 - sculpture.rotation.x) * .09;
+    sculpture.rotation.y += (angle + pointerX * .20 + scrollProgress * .48 - sculpture.rotation.y) * .09;
+    sculpture.rotation.x += (.43 + pointerY * .18 - scrollProgress * .15 - sculpture.rotation.x) * .09;
     sculpture.rotation.z = -.24;
     draw();
     requestFrame();
@@ -202,6 +203,9 @@ function mount() {
     pointerY = (event.clientY - bounds.top) / bounds.height - .5;
   });
   stage.addEventListener('pointerleave', () => { pointerX = pointerY = 0; });
+  window.addEventListener('scroll', () => {
+    scrollProgress = Math.min(1, Math.max(0, window.scrollY / Math.max(stage.clientHeight, 1)));
+  }, { passive: true });
   toggle.addEventListener('click', () => { paused = !paused; updateMotion(); });
   motion.addEventListener('change', event => { paused = event.matches; updateMotion(); });
   document.addEventListener('visibilitychange', () => {

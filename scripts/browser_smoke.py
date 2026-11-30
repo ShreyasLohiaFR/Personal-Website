@@ -18,6 +18,7 @@ with sync_playwright() as p:
     assert page.locator("h1").inner_text().split() == ["Systems.", "In", "motion."]
     page.get_by_role("button", name="Pause motion").click()
     assert page.get_by_role("button", name="Play motion").get_attribute("aria-pressed") == "true"
+    page.evaluate("window.scrollTo({top: 0, behavior: 'instant'})")
     page.screenshot(path="artifacts/desktop-hero.png", animations="disabled")
     page.get_by_role("button", name="Run six jobs").click()
     page.wait_for_function("document.querySelector('#model-status').textContent.includes('6 of 6')", timeout=12000)
