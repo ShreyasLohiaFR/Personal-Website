@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three/three.module.min.js';
-import { cameraAt, STATION_SPACING } from './timeline.mjs';
+import { cameraAt, formAt } from './timeline.mjs';
 
 const canvas = document.querySelector('#world-canvas');
 const backdrop = document.querySelector('.world');
@@ -28,7 +28,7 @@ function blockGeometry(w, h, d) {
 const materials = {
   graphite: new THREE.MeshStandardMaterial({color: 0x252a33, roughness: .62, metalness: .42}),
   carbon: new THREE.MeshStandardMaterial({color: 0x111720, roughness: .65, metalness: .15}),
-  nickel: new THREE.MeshStandardMaterial({color: 0xb6bec9, roughness: .27, metalness: .88}),
+  nickel: new THREE.MeshPhysicalMaterial({color: 0xb6bec9, roughness: .27, metalness: .88}),
   ceramic: new THREE.MeshStandardMaterial({color: 0xc5cbd0, roughness: .48, metalness: .18}),
   cobalt: new THREE.MeshStandardMaterial({color: 0x3154b2, roughness: .25, metalness: .62}),
   copper: new THREE.MeshStandardMaterial({color:0xc4a477,roughness:.34,metalness:.84}),
@@ -117,131 +117,103 @@ function studio(renderer) {
   return target;
 }
 
-// Continuous gallery structure: a single floor, channel and set of architectural ribs.
-function gallery(scene) {
-  const terrain = new THREE.PlaneGeometry(54, 146, 100, 220);
-  terrain.rotateX(-Math.PI/2);
-  terrain.translate(0,-.12,-45);
-  const position=terrain.attributes.position;
-  for(let i=0;i<position.count;i++){
-    const x=position.getX(i),z=position.getZ(i);
-    const edge=Math.max(0,Math.abs(x)-5.3);
-    const ridge=(.42*Math.sin(z*.28+x*.72)+.18*Math.sin(z*.77-x*1.38)+.10*Math.sin(z*1.7+x*3.2));
-    position.setY(i,-.12+Math.min(edge*.27,3.8)*(1.15+ridge));
-  }
-  terrain.computeVertexNormals();
-  const stone=new THREE.MeshStandardMaterial({color:0x202631,roughness:.91,metalness:.09});
-  scene.add(new THREE.Mesh(terrain,stone));
-  // A fine single ribbon is the only guiding line through the landscape.
-  const points=[];
-  for(let i=0;i<=120;i++){
-    const z=12-i;
-    points.push(new THREE.Vector3(.50*Math.sin(z*.11),.035,z));
-  }
-  const path=new THREE.CatmullRomCurve3(points);
-  scene.add(new THREE.Mesh(new THREE.TubeGeometry(path,160,.022,6,false),materials.route));
-}
 
-const contactShade = new THREE.ShaderMaterial({
-  transparent: true, depthWrite: false,
-  uniforms: { opacity: {value: .48} },
-  vertexShader: 'varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
-  fragmentShader: 'varying vec2 vUv; uniform float opacity; void main(){vec2 p=abs(vUv-.5)*2.;float a=1.-smoothstep(.46,1.,max(p.x,p.y));gl_FragColor=vec4(.015,.02,.03,opacity*a);}'
-});
-function pedestal(parent, width, depth) {
-  const shadow=new THREE.Mesh(new THREE.PlaneGeometry(width+2.2,depth+2.2),contactShade);
-  shadow.rotation.x=-Math.PI/2;
-  shadow.position.y=-.10;
-  parent.add(shadow);
-  box(parent,0,.19,0,width+.26,.27,depth+.26,materials.carbon);
-  box(parent,0,.38,0,width,.13,depth,materials.graphite);
-  box(parent,0,.457,0,width-.12,.04,depth-.12,materials.graphite);
-  for(const x of [-width/2+.20,width/2-.20])for(const z of [-depth/2+.20,depth/2-.20]){
-    const screw=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,.012,12),materials.nickel);
-    screw.position.set(x,.484,z);parent.add(screw);
+/* All six shots share this assembly and the same terrain. The sculpture is a
+   conceptual computational core, not a literal depiction of either application. */
+function surfaceTexture() {
+  const size=512,data=new Uint8Array(size*size*4);
+  let seed=7321;
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    seed=(1664525*seed+1013904223)>>>0;
+    const n=seed/4294967296;
+    const wave=Math.sin(x*.047+y*.031)*.12+Math.sin(y*.43)*.06;
+    const value=Math.round(130+50*(n-.5)+70*wave);
+    const i=(y*size+x)*4;
+    data[i]=data[i+1]=data[i+2]=value;data[i+3]=255;
   }
+  const t=new THREE.DataTexture(data,size,size);
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(3,3);
+  t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;
+  t.magFilter=THREE.LinearFilter;t.needsUpdate=true;
+  return t;
 }
-
-function portal(parent, x,y,z,w,h,depth,mat) {
-  const t=.23;
-  box(parent,x-w/2,y+h/2,z,t,h,depth,mat);
-  box(parent,x+w/2,y+h/2,z,t,h,depth,mat);
-  box(parent,x,y+h,z,w+t,t,depth,mat);
-  box(parent,x,y,z,w+t,t,depth,mat);
+const micro=surfaceTexture();
+materials.nickel.bumpMap=micro;materials.nickel.bumpScale=.013;
+const ceramic=new THREE.MeshPhysicalMaterial({color:0xd5d8d3,roughness:.29,metalness:.13,clearcoat:.35,clearcoatRoughness:.28,bumpMap:micro,bumpScale:.009});
+const dark=new THREE.MeshStandardMaterial({color:0x171d26,metalness:.55,roughness:.38,bumpMap:micro,bumpScale:.018});
+const anodized=new THREE.MeshPhysicalMaterial({color:0x3150a0,metalness:.78,roughness:.32,clearcoat:.4});
+const glow=new THREE.MeshStandardMaterial({color:0xa9beff,emissive:0x426df5,emissiveIntensity:1.25,roughness:.45,metalness:.12});
+function ring(parent, radius, tube, z, material) {
+  const mesh=new THREE.Mesh(new THREE.TorusGeometry(radius,tube,16,192),material);
+  mesh.position.z=z;parent.add(mesh);return mesh;
 }
-
-function arrival(group) {
-  pedestal(group,4.4,3.15);
-  // A folded, continuous ribbon with a machined rectangular cross-section.
-  const curve = new THREE.CatmullRomCurve3([
-    [-1.65,.57,.92],[-1.55,1.45,.55],[-1.08,2.65,-.18],
-    [.1,3.85,-.54],[1.45,3.45,-.22],[1.72,2.24,.52],
-    [.72,1.68,.8],[-.62,1.83,.1],[-1.16,2.75,-.64],
-    [.17,3.08,-1.12],[1.47,2.48,-.92],[1.63,.57,-.78]
-  ].map(p=>new THREE.Vector3(...p)));
-  const frames=curve.computeFrenetFrames(160,false);
-  const profile=[[-.28,-.09],[-.23,-.14],[.23,-.14],[.28,-.09],[.28,.09],[.23,.14],[-.23,.14],[-.28,.09]];
-  const positions=[],indices=[],accent=[];
-  for(let i=0;i<=160;i++){
-    const center=curve.getPointAt(i/160);
-    for(const [x,y] of profile){
-      const p=center.clone().addScaledVector(frames.normals[i],x).addScaledVector(frames.binormals[i],y);
-      positions.push(p.x,p.y,p.z);
-    }
-  }
-  for(let i=0;i<160;i++)for(let j=0;j<8;j++){
-    const a=i*8+j,b=i*8+(j+1)%8,c=b+8,d=a+8;
-    (j===3?accent:indices).push(a,b,d,b,c,d);
-  }
-  const geometry=new THREE.BufferGeometry();
-  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
-  geometry.setIndex(indices.concat(accent));
-  geometry.addGroup(0,indices.length,0);
-  geometry.addGroup(indices.length,accent.length,1);
-  geometry.computeVertexNormals();
-  const metal=materials.nickel.clone();metal.side=THREE.DoubleSide;
-  const edge=materials.cobalt.clone();edge.side=THREE.DoubleSide;
-  group.add(new THREE.Mesh(geometry,[metal,edge]));
-  for(const [x,z] of [[-1.65,.92],[1.63,-.78]])box(group,x,.54,z,.8,.16,.55,materials.carbon);
-  strip(group,[[-2,.48,1.35],[0,.48,1.35],[0,.48,-1.4],[1.7,.48,-1.4]],.034);
-  box(group,-1.78,.53,1.1,.2,.08,.38,materials.cobalt);
+function profileRing(parent, points, z, material) {
+  const geometry=new THREE.LatheGeometry(points.map(p=>new THREE.Vector2(...p)),192);
+  geometry.rotateX(Math.PI/2);
+  const mesh=new THREE.Mesh(geometry,material);
+  mesh.position.z=z;parent.add(mesh);return mesh;
 }
-
-function connection(group) {
-  // A fork in the gallery floor leads toward two different engineering paths.
-  const surface=materials.graphite;
-  box(group,0,.13,-.2,4.9,.20,3.9,surface);
-  const branches=[
-    [[0,.26,1.8],[0,.26,.35],[-1.4,.26,.35],[-1.4,.26,-1.5]],
-    [[0,.26,.35],[1.4,.26,.35],[1.4,.26,-1.5]]
-  ];
-  branches.forEach(points=>strip(group,points,.045));
-  // Low-profile layered compute assembly.
-  for(let i=0;i<4;i++){
-    box(group,-1.4,.43+i*.23,-.74,1.65,.19,1.55,materials.nickel);
-    box(group,-1.4,.32+i*.23,-.74,1.58,.035,1.48,materials.carbon);
+function radial(parent, count, radius, geometry, material, z, tilt=0) {
+  const mesh=new THREE.InstancedMesh(geometry,material,count);
+  const node=new THREE.Object3D();
+  for(let i=0;i<count;i++){
+    const a=i*Math.PI*2/count;
+    node.position.set(radius*Math.cos(a),radius*Math.sin(a),z);
+    node.rotation.set(0,tilt,a);
+    node.updateMatrix();mesh.setMatrixAt(i,node.matrix);
   }
-  box(group,-1.4,1.26,-.74,1.48,.075,1.4,materials.cobalt);
-  batch(group,new THREE.BoxGeometry(.035,.06,.07),materials.copper,
-    Array.from({length:14},(_,i)=>[-2.05+i*.10,.45,.045]));
-  // A thin dimensional interface, deliberately distinct from the server assembly.
-  const panel=new THREE.Group();
-  panel.position.set(1.35,1.32,-.65);
-  panel.rotation.y=-.20;
-  box(panel,0,0,0,1.86,2.0,.12,materials.nickel);
-  box(panel,0,0,.072,1.73,1.87,.025,materials.carbon);
-  box(panel,-.56,.66,.092,.37,.11,.015,materials.route,false);
-  box(panel,.16,.42,.092,1.03,.035,.015,materials.ceramic,false);
-  for(let i=0;i<6;i++){
-    const h=.17+[.21,.08,.38,.18,.46,.32][i];
-    box(panel,-.63+i*.25,-.54+h/2,.092,.15,h,.022,materials.cobalt,false);
-  }
-  group.add(panel);
-  box(group,1.35,.35,-.65,1.5,.16,1.1,materials.graphite);
+  mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();parent.add(mesh);
 }
-
+function buildCore() {
+  const root=new THREE.Group(), rear=new THREE.Group(), rotor=new THREE.Group(), face=new THREE.Group();
+  root.add(rear,rotor,face);
+  // The chamfered housing has an actual hollow section and stepped machining.
+  profileRing(rear,[[1.63,-.36],[2.18,-.36],[2.30,-.24],[2.30,.20],[2.17,.33],[1.63,.33],[1.58,.27],[1.58,-.28],[1.63,-.36]],0,dark);
+  profileRing(rear,[[2.09,-.21],[2.26,-.20],[2.31,-.12],[2.31,.03],[2.27,.10],[2.09,.10],[2.09,-.21]],0,materials.nickel);
+  for(const z of [-.22,-.08,.08,.23])ring(rear,2.28,.014,z,materials.nickel);
+  radial(rear,96,2.16,new THREE.BoxGeometry(.20,.038,.29),dark,.13,.14);
+  radial(rear,48,2.34,new THREE.BoxGeometry(.09,.038,.12),materials.nickel,-.11);
+  // Ceramic sectors, recessed seams, fasteners and a continuous optical track.
+  profileRing(face,[[1.68,-.09],[2.23,-.09],[2.29,-.03],[2.29,.04],[2.23,.11],[1.68,.11],[1.64,.06],[1.64,-.04],[1.68,-.09]],0,ceramic);
+  ring(face,2.19,.024,.125,materials.nickel);
+  ring(face,1.73,.018,.125,glow);
+  ring(face,1.81,.025,.12,anodized);
+  radial(face,48,2.00,new THREE.BoxGeometry(.34,.013,.015),dark,.115);
+  radial(face,12,2.10,new THREE.CylinderGeometry(.045,.045,.027,20).rotateX(Math.PI/2),materials.nickel,.134);
+  radial(face,12,2.10,new THREE.BoxGeometry(.054,.012,.008),dark,.151);
+  // Internal rotor: fins radiate around a solid machined hub.
+  profileRing(rotor,[[.58,-.17],[1.54,-.17],[1.60,-.1],[1.60,.08],[1.54,.15],[.58,.15],[.58,-.17]],0,anodized);
+  radial(rotor,64,1.10,new THREE.BoxGeometry(.84,.045,.23),materials.nickel,.19,.13);
+  ring(rotor,1.56,.032,.20,materials.copper);
+  ring(rotor,.65,.027,.25,glow);
+  profileRing(rotor,[[0,-.19],[.59,-.19],[.67,-.11],[.67,.18],[.59,.29],[0,.29]],0,dark);
+  const center=new THREE.Mesh(new THREE.CylinderGeometry(.51,.56,.08,96).rotateX(Math.PI/2),ceramic);
+  center.position.z=.32;rotor.add(center);
+  radial(rotor,16,.43,new THREE.BoxGeometry(.09,.018,.012),materials.copper,.368);
+  ring(rotor,.31,.013,.369,anodized);
+  return {root,rear,rotor,face};
+}
+function landscape(scene) {
+  const g=new THREE.PlaneGeometry(46,46,160,160);g.rotateX(-Math.PI/2);
+  const a=g.attributes.position;
+  for(let i=0;i<a.count;i++){
+    const x=a.getX(i),z=a.getZ(i),r=Math.hypot(x,z);
+    const edge=Math.max(0,r-4.4);
+    const ridge=Math.sin(x*.8+z*.27)*.35+Math.sin(x*1.83-z*.73)*.14+Math.sin(x*3.1+z*2.2)*.085+Math.sin(x*6.2-z*4.1)*.026;
+    a.setY(i,-.22+Math.min(2.5,edge*.13)*(1+ridge));
+  }
+  g.computeVertexNormals();
+  const floor=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0x333943,roughness:.94,metalness:.06,bumpMap:micro,bumpScale:.09}));
+  floor.receiveShadow=true;scene.add(floor);
+  // Soft grounding shadow remains available even when dynamic shadow maps are off.
+  const mat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,
+    vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:'varying vec2 v;void main(){float r=length((v-.5)*vec2(1.,1.4));gl_FragColor=vec4(.015,.02,.025,.62*(1.-smoothstep(.07,.5,r)));}'});
+  const shadow=new THREE.Mesh(new THREE.PlaneGeometry(9,7),mat);
+  shadow.rotation.x=-Math.PI/2;shadow.position.y=-.19;scene.add(shadow);
+}
 function nexus(group) {
-  pedestal(group,5.15,3.75);
+  box(group,0,.24,0,5.15,.34,3.75,materials.graphite);
   box(group,0,.50,0,4.8,.09,3.42,materials.pcb);
   const contacts=[];
   for(let i=0;i<40;i++) contacts.push([-2.26,.562,-1.47+i*.075],[2.26,.562,-1.47+i*.075]);
@@ -251,11 +223,11 @@ function nexus(group) {
   batch(group,new THREE.CylinderGeometry(.025,.025,.012,12),materials.nickel,vias);
   const queue=[-.75,-.25], input=[-1.88,.95], workers=[[1.2,-1.05],[1.2,.65]], result=[-.65,1.25];
   const routes=[
-    [[input[0],.51,input[1]],[input[0],.51,queue[1]],[queue[0],.51,queue[1]]],
-    [[queue[0],.51,queue[1]],[.28,.51,queue[1]],[.28,.51,-1.05],[1.2,.51,-1.05]],
-    [[queue[0],.51,queue[1]],[.28,.51,queue[1]],[.28,.51,.65],[1.2,.51,.65]],
-    [[1.2,.51,-1.05],[2.08,.51,-1.05],[2.08,.51,1.25],[result[0],.51,1.25]],
-    [[1.2,.51,.65],[2.08,.51,.65],[2.08,.51,1.25],[result[0],.51,1.25]]
+    [[input[0],.57,input[1]],[input[0],.57,queue[1]],[queue[0],.57,queue[1]]],
+    [[queue[0],.57,queue[1]],[.28,.57,queue[1]],[.28,.57,-1.05],[1.2,.57,-1.05]],
+    [[queue[0],.57,queue[1]],[.28,.57,queue[1]],[.28,.57,.65],[1.2,.57,.65]],
+    [[1.2,.57,-1.05],[2.08,.57,-1.05],[2.08,.57,1.25],[result[0],.57,1.25]],
+    [[1.2,.57,.65],[2.08,.57,.65],[2.08,.57,1.25],[result[0],.57,1.25]]
   ];
   const packets=[];
   for(const path of routes) {
@@ -284,7 +256,7 @@ function nexus(group) {
 }
 
 function fintrack(group, onTexture) {
-  pedestal(group,4.9,3.0);
+  box(group,0,.24,0,4.9,.34,3,materials.graphite);
   const display = new THREE.Group();
   display.position.set(0,2.12,-.35);
   display.rotation.y = .04;
@@ -309,190 +281,94 @@ function fintrack(group, onTexture) {
   },undefined,()=>{ /* A failed image leaves a simple monitor; case-study text remains available. */ });
 }
 
-function background(group) {
-  // A layered architectural section: foundations beneath progressively smaller assemblies.
-  const layers=[
-    {w:4.6,d:3.35,y:.25,mat:materials.graphite},
-    {w:4.1,d:2.95,y:.77,mat:materials.nickel},
-    {w:3.55,d:2.55,y:1.35,mat:materials.pcb},
-    {w:2.75,d:2.0,y:1.94,mat:materials.nickel},
-    {w:1.65,d:1.42,y:2.53,mat:materials.cobalt}
-  ];
-  for(const layer of layers){
-    box(group,0,layer.y,0,layer.w,.19,layer.d,layer.mat);
-    const supports=[];
-    for(const x of [-layer.w/2+.16,layer.w/2-.16])
-      for(const z of [-layer.d/2+.16,layer.d/2-.16])
-        supports.push([x,layer.y-.19,z]);
-    batch(group,new THREE.CylinderGeometry(.055,.055,.23,12),materials.graphite,supports);
-  }
-  for(let i=0;i<3;i++){
-    strip(group,[[-1.4+i*.24,1.46,.92],[-1.4+i*.24,1.46,.1],[.95,1.46,.1]],.024,materials.copper);
-  }
-  box(group,0,2.67,0,1.15,.08,1.02,materials.nickel);
-}
-
-function contact(group) {
-  // A walk-through threshold integrated into the floor rather than another exhibit stand.
-  const opening=4.1;
-  portal(group,0,.06,-.8,opening,4.25,.46,materials.nickel);
-  portal(group,0,.10,-1.06,opening-.45,3.95,.12,materials.cobalt);
-  box(group,0,.08,.25,4.45,.12,4.8,materials.graphite);
-  strip(group,[[0,.16,2.5],[0,.16,-2.2]],.07);
-  for(const side of [-1,1]){
-    box(group,side*1.98,.18,.15,.14,.14,4.4,materials.carbon);
-    box(group,side*1.86,.25,-.75,.04,.04,2.55,materials.route);
-  }
-}
 
 function mount() {
-  const renderer = new THREE.WebGLRenderer({canvas, antialias:true, powerPreference:'high-performance'});
-  renderer.setClearColor(0x101216);
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure=1.12;
-  renderer.outputColorSpace=THREE.SRGBColorSpace;
-  const scene = new THREE.Scene();
-  scene.background=new THREE.Color(0x101216);
-  scene.fog=new THREE.FogExp2(0x101216,.055);
-  const environment=studio(renderer);
-  scene.environment=environment.texture;
-  scene.environmentIntensity=.85;
-  scene.add(new THREE.HemisphereLight(0xdbe5ff,0x242833,.75));
-  const light=new THREE.DirectionalLight(0xffe9d2,2.45);
-  light.position.set(-4,8,6);
-  scene.add(light,light.target);
-  const rim=new THREE.DirectionalLight(0x9db4f5,1.05);
-  rim.position.set(6,4,-6);
-  scene.add(rim,rim.target);
-  gallery(scene);
-
-  const groups=[];
-  let packetMeshes=[];
-  let frame=0, last=0, elapsed=0, progress=0, desired=0, dirty=true, lost=false;
-  let enabled=!reduced.matches && !document.body.classList.contains('static');
-  let px=0,py=0,ox=0,oy=0;
-  const camera=new THREE.PerspectiveCamera(47,1,.1,55);
-  let resolution=1;
-  let firstDraw=true;
-  const makers=[arrival,connection,nexus,fintrack,background,contact];
-  makers.forEach((make,i)=>{
-    const group=new THREE.Group();
-    group.position.set(i===3?-2.65:2.65,.13,-i*STATION_SPACING);
-    scene.add(group);
-    groups.push(group);
-    if(i===2) packetMeshes=make(group);
-    else make(group,()=>{dirty=true;requestFrame();});
-    if(i===0)group.scale.setScalar(1.18);
-    // Station geometry shares the ground rather than a surrounding frame.
-  });
-
-  function draw() {
-    const mobile=innerWidth<=760;
-    const pose=cameraAt(progress,mobile);
-    camera.position.set(pose.camera[0]+ox*.3,pose.camera[1]+oy*.15,pose.camera[2]);
-    camera.lookAt(pose.target[0],pose.target[1],pose.target[2]);
-    const stationZ=-progress*STATION_SPACING;
-    light.position.set(-3.5,7,stationZ+3.5);
-    light.target.position.set(1.8,1,stationZ);
-    rim.position.set(5,4,stationZ-4);
-    rim.target.position.set(1.5,1.8,stationZ);
-    const current=Math.round(progress);
-    groups.forEach((group,i)=>{
-      group.visible=Math.abs(i-current)<=1;
-      // Modest object-specific reframing as the camera approaches each exhibit.
-      const approach=Math.max(0,1-Math.abs(progress-i));
-      if(i===0) group.rotation.y=(1-approach)*-.16;
-      if(i===1) group.rotation.y=(1-approach)*.16;
-      if(i===3) group.rotation.y=(1-approach)*-.12;
-    });
-    packetMeshes.forEach(({mesh,route},i)=>{
-      mesh.position.copy(route.getPointAt((elapsed*.19+i*.19)%1));
-      mesh.position.y+=.055;
-    });
+  const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1.09;renderer.outputColorSpace=THREE.SRGBColorSpace;
+  const scene=new THREE.Scene();scene.background=new THREE.Color(0x101216);
+  scene.fog=new THREE.FogExp2(0x101216,.035);
+  const env=studio(renderer);scene.environment=env.texture;scene.environmentIntensity=.85;
+  scene.add(new THREE.HemisphereLight(0xe4e8ef,0x252831,.85));
+  const key=new THREE.DirectionalLight(0xffe9d3,2.65);
+  key.position.set(-4.5,7.5,6);scene.add(key,key.target);
+  const rim=new THREE.DirectionalLight(0x94b3ff,2.0);
+  rim.position.set(5,3,-4);scene.add(rim,rim.target);
+  landscape(scene);
+  const core=buildCore();scene.add(core.root);
+  const board=new THREE.Group(), display=new THREE.Group();scene.add(board,display);
+  const packets=nexus(board);fintrack(display,()=>{dirty=true;requestFrame();});
+  const camera=new THREE.PerspectiveCamera(42,1,.1,60);
+  let frame=0,last=0,elapsed=0,progress=0,desired=0,dirty=true,lost=false;
+  let enabled=!reduced.matches&&!document.body.classList.contains('static');
+  let firstDraw=true,resolution=1,slow=0,px=0,py=0,ox=0,oy=0;
+  const lerp=(a,b,t)=>a+(b-a)*t;
+  function draw(){
+    const mobile=innerWidth<=760,pose=cameraAt(progress,mobile),form=formAt(progress);
+    camera.position.set(pose.camera[0]+ox*.22,pose.camera[1]+oy*.12,pose.camera[2]);
+    camera.lookAt(...pose.target);
+    core.root.position.set(0,form.lift,.45*Math.max(form.board,form.screen));
+    core.root.scale.setScalar(form.scale);
+    core.root.rotation.set(form.pitch,form.yaw,form.roll);
+    core.rear.position.z=-.4-form.spread*.7;
+    core.rotor.position.z=-.04+form.spread*.10;
+    core.face.position.z=.43+form.spread*.8;
+    core.rotor.rotation.z=form.turn;
+    board.visible=form.board>.005;board.scale.setScalar(Math.max(.005,form.board));
+    board.position.set(0,lerp(-.3,.36,form.board),lerp(-1.5,.45,form.board));
+    board.rotation.y=lerp(-.45,.14,form.board);
+    display.visible=form.screen>.005;display.scale.setScalar(Math.max(.005,form.screen));
+    display.position.set(0,lerp(-.25,.45,form.screen),lerp(-1.2,.45,form.screen));
+    display.rotation.y=lerp(.5,-.06,form.screen);
+    key.position.set(lerp(-5,-2,form.screen),7.5,5.5);
+    rim.intensity=lerp(2.0,.75,form.screen);
+    for(const [i,{mesh,route}] of packets.entries()){
+      mesh.position.copy(route.getPointAt((elapsed*.18+i*.19)%1));mesh.position.y+=.055;
+    }
     renderer.render(scene,camera);
     if(firstDraw){firstDraw=false;canvas.hidden=false;fallback.hidden=true;}
     backdrop.dataset.position=progress.toFixed(3);
+    backdrop.dataset.form=[form.spread,form.board,form.screen].map(v=>v.toFixed(3)).join(',');
     backdrop.dataset.drawCalls=String(renderer.info.render.calls);
     dirty=false;
   }
-
-  function resize() {
-    if(lost) return;
-    const {width,height}=backdrop.getBoundingClientRect();
-    const pixelBudget=width<=760?1050000:5200000;
-    resolution=Math.min(devicePixelRatio||1,width<=760?1.45:2,Math.sqrt(pixelBudget/Math.max(1,width*height)));
-    renderer.setPixelRatio(resolution);
-    renderer.setSize(width,height,false);
-    camera.aspect=width/Math.max(height,1);
-    camera.fov=width<=760?39:47;
-    camera.updateProjectionMatrix();
-    dirty=true; requestFrame();
+  function resize(){
+    if(lost)return;
+    const {width,height}=backdrop.getBoundingClientRect(),budget=width<=760?1050000:5200000;
+    resolution=Math.min(devicePixelRatio||1,width<=760?1.4:2,Math.sqrt(budget/Math.max(1,width*height)));
+    renderer.setPixelRatio(resolution);renderer.setSize(width,height,false);
+    camera.aspect=width/Math.max(height,1);camera.fov=width<=760?43:42;camera.updateProjectionMatrix();
+    dirty=true;requestFrame();
   }
-
-  function requestFrame() {
-    if(!frame && enabled && !document.hidden && !lost) frame=requestAnimationFrame(tick);
+  function requestFrame(){if(!frame&&enabled&&!document.hidden&&!lost)frame=requestAnimationFrame(tick);}
+  function tick(now){
+    frame=0;if(!enabled||document.hidden||lost){last=0;return;}
+    const wallTime=last?Math.max(0,(now-last)/1000):0;
+    const dt=Math.min(wallTime,.1);last=now;elapsed+=dt;
+    if(dt>.045)slow++;else slow=Math.max(0,slow-1);
+    if(slow>24&&resolution>.78){resolution=Math.max(.75,resolution*.78);renderer.setPixelRatio(resolution);renderer.setSize(backdrop.clientWidth,backdrop.clientHeight,false);slow=0;dirty=true;}
+    const delta=desired-progress,ease=1-Math.exp(-Math.max(wallTime,.016)*11);
+    progress+=delta*ease;if(Math.abs(delta)<.001)progress=desired;
+    ox+=(px-ox)*ease;oy+=(py-oy)*ease;
+    const moving=Math.abs(delta)>.001||Math.abs(px-ox)>.01||Math.abs(py-oy)>.01;
+    const queueActive=formAt(progress).board>.65;
+    if(dirty||moving||queueActive||progress===desired&&backdrop.dataset.position!==progress.toFixed(3))draw();
+    if(moving||queueActive)requestFrame();else last=0;
   }
-
-  let slowFrames=0;
-  function tick(now) {
-    frame=0;
-    if(!enabled||document.hidden||lost){last=0;return;}
-    const dt=last?Math.min((now-last)/1000,.1):0;
-    last=now;
-    elapsed+=dt;
-    // Software-rendered and lower-power devices should not sustain excessive pixel work.
-    if(dt>.045) slowFrames++; else slowFrames=Math.max(0,slowFrames-1);
-    if(slowFrames>24 && resolution>.78){
-      resolution=Math.max(.75,resolution*.78);
-      renderer.setPixelRatio(resolution); renderer.setSize(backdrop.clientWidth,backdrop.clientHeight,false);
-      slowFrames=0; dirty=true;
-    }
-    const delta=desired-progress;
-    const ease=1-Math.exp(-Math.max(dt,.016)*10);
-    progress+=delta*ease;
-    if(Math.abs(delta)<.001) progress=desired;
-    ox+=(px-ox)*ease; oy+=(py-oy)*ease;
-    if(dirty||Math.abs(delta)>.001||Math.abs(px-ox)>.01||Math.abs(py-oy)>.01||Math.round(progress)===2) draw();
-    // Outside the queue station, stop drawing once the camera has settled.
-    if(Math.abs(desired-progress)>.001||Math.abs(px-ox)>.01||Math.abs(py-oy)>.01||Math.round(progress)===2) requestFrame();
-    else last=0;
-  }
-
-  function setMotion(value) {
-    enabled=!!value&&!lost;
-    canvas.hidden=!enabled || firstDraw;
-    fallback.hidden=enabled && !firstDraw;
+  function setMotion(value){
+    enabled=!!value&&!lost;canvas.hidden=!enabled||firstDraw;fallback.hidden=enabled&&!firstDraw;
     if(!enabled){cancelAnimationFrame(frame);frame=last=0;return;}
-    dirty=true; requestFrame();
+    dirty=true;requestFrame();
   }
-
   addEventListener('resize',resize);
-  document.addEventListener('path:scroll',event=>{desired=event.detail;dirty=true;requestFrame();});
+  document.addEventListener('path:scroll',event=>{desired=event.detail;backdrop.dataset.desired=desired.toFixed(3);dirty=true;requestFrame();});
   document.addEventListener('path:motion',event=>setMotion(event.detail));
   document.addEventListener('visibilitychange',()=>{last=0;dirty=true;requestFrame();});
   addEventListener('pointermove',event=>{
-    if(event.pointerType==='touch'||!enabled) return;
-    px=event.clientX/Math.max(innerWidth,1)-.5;
-    py=event.clientY/Math.max(innerHeight,1)-.5;
-    requestFrame();
+    if(event.pointerType==='touch'||!enabled)return;
+    px=event.clientX/Math.max(innerWidth,1)-.5;py=event.clientY/Math.max(innerHeight,1)-.5;requestFrame();
   },{passive:true});
-  canvas.addEventListener('webglcontextlost',event=>{
-    event.preventDefault();lost=true;setMotion(false);
-    backdrop.dataset.renderer='fallback';
-    document.dispatchEvent(new Event('path:fallback'));
-  });
-  resize();
-  backdrop.dataset.renderer='webgl';
-  setMotion(enabled);
-  document.dispatchEvent(new Event('path:ready'));
+  canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();lost=true;setMotion(false);backdrop.dataset.renderer='fallback';document.dispatchEvent(new Event('path:fallback'));});
+  resize();backdrop.dataset.renderer='webgl';setMotion(enabled);document.dispatchEvent(new Event('path:ready'));
 }
-
-try {
-  mount();
-} catch(error) {
-  console.warn('3D environment unavailable; using the accessible overview.',error);
-  canvas.hidden=true;
-  fallback.hidden=false;
-  backdrop.dataset.renderer='fallback';
-  document.dispatchEvent(new Event('path:fallback'));
-}
+try{mount();}catch(error){console.warn('3D unavailable; using the readable experience.',error);canvas.hidden=true;fallback.hidden=false;backdrop.dataset.renderer='fallback';document.dispatchEvent(new Event('path:fallback'));}

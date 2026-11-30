@@ -1,6 +1,6 @@
 import { chapterProgress } from './timeline.mjs';
 
-const sections = [...document.querySelectorAll('[data-chapter]')];
+const sections = [...document.querySelectorAll('main > section[data-chapter]')];
 const nav = [...document.querySelectorAll('nav a[href^="#"]')];
 const bar = document.querySelector('.progress');
 const header = document.querySelector('.topbar');
@@ -42,6 +42,14 @@ function refresh() {
       else link.removeAttribute('aria-current');
     }
     document.body.dataset.chapter = String(active);
+  }
+  // The text stays fully readable during its hold. As the next shot forms,
+  // the departing chapter's backdrop gently opens rather than abruptly cutting.
+  const index = Math.floor(progress);
+  const u = Math.max(0, Math.min(1, (progress-index-.38)/.55));
+  const exit = u*u*(3-2*u);
+  for (let i=0;i<sections.length;i++) {
+    sections[i].style.setProperty('--departure', i===index && i<sections.length-1 ? String(exit) : '0');
   }
   document.dispatchEvent(new CustomEvent('path:scroll', {detail: progress}));
 }

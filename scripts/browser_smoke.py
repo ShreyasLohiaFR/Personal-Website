@@ -20,6 +20,27 @@ def go_chapter(page, index):
     page.wait_for_function("""index => Math.abs(Number(document.querySelector('.world').dataset.position) - index) < .025""",
                            arg=index, timeout=15000)
 
+def go_fraction(page, progress):
+    page.evaluate("""p => {
+        const sections = Array.from(document.querySelectorAll('main > section[data-chapter]'));
+        const header = document.querySelector('.topbar').offsetHeight;
+        const a = Math.floor(p), b = Math.min(a + 1, sections.length - 1);
+        const from = sections[a].getBoundingClientRect().top + scrollY - header;
+        const to = sections[b].getBoundingClientRect().top + scrollY - header;
+        scrollTo({top: from + (to - from) * (p - a), behavior: 'instant'});
+    }""", progress)
+    try:
+        page.wait_for_function("""p => Math.abs(Number(document.querySelector('.world').dataset.position) - p) < .018""",
+                               arg=progress, timeout=30000)
+    except Exception:
+        print("Transition stalled:", progress, page.evaluate("""() => ({
+            scroll: scrollY, position: document.querySelector('.world').dataset.position,
+            desired: document.querySelector('.world').dataset.desired,
+            starts: [...document.querySelectorAll('main > section[data-chapter]')].map(s=>s.getBoundingClientRect().top+scrollY-document.querySelector('.topbar').offsetHeight)
+        })"""), flush=True)
+        raise
+    return [float(v) for v in page.locator(".world").get_attribute("data-form").split(",")]
+
 def audit(page):
     axe = Path("node_modules/axe-core/axe.min.js")
     if not axe.exists():
@@ -45,7 +66,9 @@ with sync_playwright() as p:
     assert "Shreyas" in page.locator("h1").inner_text()
     assert page.get_by_role("link", name="View resume").get_attribute("href") == "resume.pdf"
     assert page.locator("#world-canvas").count() == 1
+    assert page.locator("main > section[data-chapter]").count() == 6
     assert page.locator(".scene-label, .chapter-foot, .chapter-rail").count() == 0
+    assert page.locator("#about .about-stack").count() == 1
     page.evaluate("document.fonts.ready")
     page.locator(".project-index").scroll_into_view_if_needed()
     page.wait_for_function("Array.from(document.querySelectorAll('.project-index img')).every(img => img.naturalWidth > 0)")
@@ -54,7 +77,19 @@ with sync_playwright() as p:
         go_chapter(page, index)
         assert page.locator(f'#{name} h1, #{name} h2').is_visible()
         assert page.locator("body").get_attribute("data-chapter") == str(index)
+        form = [float(v) for v in page.locator(".world").get_attribute("data-form").split(",")]
+        assert abs(form[1] - (1 if index == 2 else 0)) < .03
+        assert abs(form[2] - (1 if index == 3 else 0)) < .03
         page.screenshot(path=str(ART / f"desktop-{index + 1:02}-{name}.png"), animations="disabled")
+    # Capture the actual handoff, including reverse scroll, not just endpoints.
+    for progress in (0.57, 1.57, 2.40, 2.57, 2.77, 3.57, 4.57):
+        form = go_fraction(page, progress)
+        assert not (form[1] > .005 and form[2] > .005), (progress, form)
+        page.screenshot(path=str(ART / f"transition-{progress:.2f}.png"))
+    before = go_fraction(page, 2.57)
+    go_fraction(page, 2.77)
+    after = go_fraction(page, 2.57)
+    assert all(abs(a-b)<.13 for a,b in zip(before, after)), (before, after)
     go_chapter(page, 0)
     assert int(page.locator(".world").get_attribute("data-draw-calls")) > 0
     audit(page)
