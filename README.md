@@ -1,22 +1,27 @@
-# Shreyas Prakash Lohia — personal portfolio
+# Personal engineering portfolio
 
-A restrained, responsive engineering portfolio, built with semantic HTML, CSS and a small progressive-enhancement script. Custom SVG illustrations are explicitly labeled as schematics; they are not fabricated product screenshots. No analytics, cookies, external fonts, or framework runtime.
+A static portfolio with a custom Three.js titanium ribbon sculpture, real FinTrack screenshot, and a small interactive Nexus queue illustration. The project and résumé content stay available without JavaScript or WebGL. Motion can be paused and respects the reduced-motion preference.
 
-## Run locally
+## Local development
 
 ```sh
 python -m http.server 8080 --directory public
+node scripts/check.mjs
+node --check public/relay.mjs
+node --test scripts/simulation.test.mjs
 ```
 
-Open http://localhost:8080. Use Node.js 22 or later to run `node --check public/site.js` and `node scripts/check.mjs`.
+Use Node.js 22 and Python 3.12. For browser verification, install Playwright 1.51.0 and Chromium, serve public at port 8000, then run scripts/browser_smoke.py.
 
-## Content and maintenance
+## Structure
 
-- `public/index.html`: personal introduction, projects, evidence, education, skills and links.
-- `public/resume.html`: printable public résumé, without private contact details.
-- `public/styles.css`: typography, layout, responsive rules and reduced-motion behavior.
-- `public/site.js`: accessible progressive scroll enhancement and print action.
+- public/index.html and studio.css — editorial homepage and responsive layout.
+- public/relay.mjs — procedural ribbon geometry, studio lighting and motion controls.
+- public/scene.mjs and simulation.mjs — independent queue illustration, not live Nexus traffic.
+- public/resume.html, styles.css and site.js — printable résumé.
+- public/vendor/three/ — unmodified Three.js r180 builds from https://github.com/mrdoob/three.js/tree/r180/build; MIT license alongside them.
+- public/images/fintrack-landing.png — actual screenshot from FinTrack docs/screenshots/landing.png, Git blob 31ba5d5c2a2385b7964e707085509ef054fc665c.
 
-Update project facts only after verified tests; keep résumé content aligned. Add certifications and experience only after completion and confirmation. Do not publish private application data or unverified credentials. The current Nexus metrics are from [CI run 45387632217](https://github.com/ShreyasLohiaFR/Nexus-Distributed-Task-Execution-ML-Inference-Platform/actions/runs/45387632217), not production traffic. Both benchmark workloads were 1,000 jobs; zero failed, cancelled or unfinished. Throughput measurements are environment-dependent.
+The site does not contact a third-party CDN, collect analytics or require a backend. Metrics are limited to verified CI evidence; the 9,000-job Nexus experiment is documented at https://github.com/ShreyasLohiaFR/Nexus-Distributed-Task-Execution-ML-Inference-Platform/actions/runs/45570285078. Do not present CI workloads as production capacity or unverified changes as released.
 
-Deploy the `public/` directory as a static site. Automatic deployments should track main.
+Render serves public/ directly; no build bundler required. Keep CI, GitHub main and the deployed commit synchronized. Development is AI-assisted; understand the projects and their tradeoffs before discussing them in interviews.
