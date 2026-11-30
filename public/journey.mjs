@@ -8,14 +8,20 @@ const header = document.querySelector('.topbar');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const toggle = document.querySelector('#motion-toggle');
 let starts = [], frame = 0, current = -1;
-let enabled = !reduced.matches;
+let enabled = !reduced.matches && !navigator.connection?.saveData;
 try { if (sessionStorage.getItem('path-motion') === 'off') enabled = false; } catch {}
 let rendererState = "idle";
 let pending = null;
 
 function loadWorld() {
   if (rendererState !== "idle" || pending) return;
-  pending = import("./world.mjs").catch(() => document.dispatchEvent(new Event("path:fallback")));
+  // Let the main content paint before downloading and initializing the renderer.
+  pending = new Promise(resolve => {
+    const start = () => resolve(enabled ? import("./world.mjs") : null);
+    if ("requestIdleCallback" in window) requestIdleCallback(start, {timeout: 1000});
+    else requestAnimationFrame(() => setTimeout(start, 0));
+  }).then(result => { if (!result) { pending = null; if (enabled) loadWorld(); } })
+    .catch(() => document.dispatchEvent(new Event("path:fallback")));
 }
 
 function measure() {
@@ -25,7 +31,7 @@ function measure() {
 function refresh() {
   frame = 0;
   const progress = chapterProgress(scrollY, starts);
-  const active = Math.min(sections.length - 1, Math.floor(progress + .35));
+  const active = Math.min(sections.length - 1, Math.floor(progress + .2));
   bar.style.transform = 'scaleX(' + Math.min(1, Math.max(0, scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight))) + ')';
   if (active !== current) {
     current = active;
@@ -44,7 +50,13 @@ function refresh() {
   document.dispatchEvent(new CustomEvent('path:scroll', {detail: progress}));
 }
 function applyMotion() {
+  const anchor = sections[current];
+  const anchorOffset = anchor?.getBoundingClientRect().top;
+  const wasStatic = document.body.classList.contains('static');
   document.body.classList.toggle('static', !enabled);
+  if (wasStatic === enabled && anchor && anchorOffset !== undefined) {
+    scrollTo({top: scrollY + anchor.getBoundingClientRect().top - anchorOffset, behavior:'instant'});
+  }
   toggle.textContent = enabled ? 'Pause motion' : 'Enable motion';
   toggle.setAttribute('aria-pressed', String(!enabled));
   toggle.hidden = rendererState === 'failed';

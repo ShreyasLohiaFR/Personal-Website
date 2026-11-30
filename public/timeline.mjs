@@ -31,7 +31,7 @@ export function cameraAt(progress, mobile = false) {
   // Hold each composition at the chapter, then smoothly accelerate between stations.
   const start = mobile ? .48 : .19;
   const u = clamp((fraction - start) / (1 - start), 0, 1);
-  const t = u * u * (3 - 2 * u);
+  const t = u * u * u * (u * (u * 6 - 15) + 10);
   const camera = from.camera.map((value, i) => mix(value, to.camera[i], t));
   const target = from.target.map((value, i) => mix(value, to.target[i], t));
   if (mobile) {

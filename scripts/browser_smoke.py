@@ -36,7 +36,7 @@ with sync_playwright() as p:
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(URL, wait_until="networkidle")
     page.wait_for_selector('.world[data-renderer="webgl"]', timeout=20000)
-    assert page.locator("#world-canvas").is_visible()
+    page.wait_for_selector("#world-canvas", state="visible", timeout=20000)
     assert page.locator(".world-fallback").is_hidden()
     assert "Shreyas" in page.locator("h1").inner_text()
     assert page.get_by_role("link", name="View resume").get_attribute("href") == "resume.pdf"
@@ -48,6 +48,7 @@ with sync_playwright() as p:
         assert page.locator(f'[data-rail="{index}"]').get_attribute("aria-current") == "location"
         page.screenshot(path=str(ART / f"desktop-{index + 1:02}-{name}.png"), animations="disabled")
     go_chapter(page, 0)
+    assert int(page.locator(".world").get_attribute("data-draw-calls")) > 0
     audit(page)
     page.get_by_role("button", name="Pause motion").click()
     assert page.locator("#world-canvas").is_hidden()
@@ -92,6 +93,8 @@ with sync_playwright() as p:
     page.wait_for_function("document.querySelector('#done-count').textContent === '6'", timeout=12000)
     page.goto(URL+"projects/fintrack.html")
     page.wait_for_function("document.querySelector('.product-figure img').naturalWidth > 0")
+    page.locator(".auth-figures").scroll_into_view_if_needed()
+    page.wait_for_function("Array.from(document.querySelectorAll('.auth-figures img')).every(img => img.naturalWidth > 0)")
     audit(page)
     width_ok(page, 1440, 900)
     page.screenshot(path=str(ART / "desktop-fintrack-case.png"), full_page=True)

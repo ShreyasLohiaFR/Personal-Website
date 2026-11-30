@@ -61,7 +61,7 @@ function strip(parent, points, width = .034, material = materials.route) {
 
 function studio(renderer) {
   const room = new THREE.Scene();
-  room.background = new THREE.Color(0x444d5b);
+  room.background = new THREE.Color(0x343d49);
   const lights = [
     [[-5,5,3],[5,8],0xe8edf5,3.3],
     [[5,3,2],[3,7],0xa8bfff,2.3],
@@ -109,10 +109,24 @@ function gallery(scene) {
   }
 }
 
+const contactShade = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false,
+  uniforms: { opacity: {value: .48} },
+  vertexShader: 'varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+  fragmentShader: 'varying vec2 vUv; uniform float opacity; void main(){vec2 p=abs(vUv-.5)*2.;float a=1.-smoothstep(.46,1.,max(p.x,p.y));gl_FragColor=vec4(.015,.02,.03,opacity*a);}'
+});
 function pedestal(parent, width, depth) {
+  const shadow=new THREE.Mesh(new THREE.PlaneGeometry(width+1.2,depth+1.2),contactShade);
+  shadow.rotation.x=-Math.PI/2;
+  shadow.position.y=.016;
+  parent.add(shadow);
   box(parent,0,.19,0,width+.26,.27,depth+.26,materials.carbon);
   box(parent,0,.38,0,width,.13,depth,materials.nickel);
   box(parent,0,.457,0,width-.12,.04,depth-.12,materials.graphite);
+  for(const x of [-width/2+.20,width/2-.20])for(const z of [-depth/2+.20,depth/2-.20]){
+    const screw=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,.012,12),materials.nickel);
+    screw.position.set(x,.484,z);parent.add(screw);
+  }
 }
 
 function portal(parent, x,y,z,w,h,depth,mat) {
@@ -257,19 +271,19 @@ function mount() {
   const renderer = new THREE.WebGLRenderer({canvas, antialias:true, powerPreference:'low-power'});
   renderer.setClearColor(0x101216);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure=1.24;
+  renderer.toneMappingExposure=1.12;
   renderer.outputColorSpace=THREE.SRGBColorSpace;
   const scene = new THREE.Scene();
   scene.background=new THREE.Color(0x101216);
   scene.fog=new THREE.Fog(0x101216,12,32);
   const environment=studio(renderer);
   scene.environment=environment.texture;
-  scene.environmentIntensity=1.02;
+  scene.environmentIntensity=.95;
   scene.add(new THREE.HemisphereLight(0xdbe5ff,0x41454f,1.2));
-  const light=new THREE.DirectionalLight(0xe3e8f2,2.5);
+  const light=new THREE.DirectionalLight(0xf2ede4,2.7);
   light.position.set(-4,8,6);
   scene.add(light);
-  const rim=new THREE.DirectionalLight(0x809bff,1.25);
+  const rim=new THREE.DirectionalLight(0x9db4f5,1.4);
   rim.position.set(6,4,-6);
   scene.add(rim);
   gallery(scene);
@@ -281,6 +295,7 @@ function mount() {
   let px=0,py=0,ox=0,oy=0;
   const camera=new THREE.PerspectiveCamera(47,1,.1,55);
   let resolution=1;
+  let firstDraw=true;
   const makers=[arrival,connection,nexus,fintrack,background,contact];
   makers.forEach((make,i)=>{
     const group=new THREE.Group();
@@ -304,14 +319,16 @@ function mount() {
       mesh.position.y+=.055;
     });
     renderer.render(scene,camera);
+    if(firstDraw){firstDraw=false;canvas.hidden=false;fallback.hidden=true;}
     backdrop.dataset.position=progress.toFixed(3);
+    backdrop.dataset.drawCalls=String(renderer.info.render.calls);
     dirty=false;
   }
 
   function resize() {
     if(lost) return;
     const {width,height}=backdrop.getBoundingClientRect();
-    resolution=Math.min(devicePixelRatio||1,width<=760?1.05:1.45);
+    resolution=Math.min(devicePixelRatio||1,width<=760?1.05:1.45,Math.sqrt(1800000/Math.max(1,width*height)));
     renderer.setPixelRatio(resolution);
     renderer.setSize(width,height,false);
     camera.aspect=width/Math.max(height,1);
@@ -351,8 +368,8 @@ function mount() {
 
   function setMotion(value) {
     enabled=!!value&&!lost;
-    canvas.hidden=!enabled;
-    fallback.hidden=enabled;
+    canvas.hidden=!enabled || firstDraw;
+    fallback.hidden=enabled && !firstDraw;
     if(!enabled){cancelAnimationFrame(frame);frame=last=0;return;}
     dirty=true; requestFrame();
   }
