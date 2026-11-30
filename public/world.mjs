@@ -211,17 +211,36 @@ function arrival(group) {
 }
 
 function connection(group) {
-  pedestal(group,4.8,3.5);
-  const points=[[-1.5,-.82],[0,0],[1.5,.82]];
-  for(let i=0;i<points.length;i++) {
-    const [x,z]=points[i];
-    const h=1.1+i*.43;
-    box(group,x,.48+h/2,z,1.12,h,1.18,materials.nickel);
-    box(group,x,.51+h,z,.98,.13,1.04,materials.graphite);
-    box(group,x,.59+h,z,.8,.06,.86,materials.cobalt);
-    for(let j=0;j<3;j++) box(group,x-.27+j*.27,.65+h,z,.12,.06,.45,materials.nickel);
+  // A fork in the gallery floor leads toward two different engineering paths.
+  const surface=materials.graphite;
+  box(group,0,.13,-.2,4.9,.20,3.9,surface);
+  const branches=[
+    [[0,.26,1.8],[0,.26,.35],[-1.4,.26,.35],[-1.4,.26,-1.5]],
+    [[0,.26,.35],[1.4,.26,.35],[1.4,.26,-1.5]]
+  ];
+  branches.forEach(points=>strip(group,points,.045));
+  // Low-profile layered compute assembly.
+  for(let i=0;i<4;i++){
+    box(group,-1.4,.43+i*.23,-.74,1.65,.19,1.55,materials.nickel);
+    box(group,-1.4,.32+i*.23,-.74,1.58,.035,1.48,materials.carbon);
   }
-  strip(group,[[-1.5,.5,-.82],[-.75,.5,-.82],[-.75,.5,0],[.75,.5,0],[.75,.5,.82],[1.5,.5,.82]],.04);
+  box(group,-1.4,1.26,-.74,1.48,.075,1.4,materials.cobalt);
+  batch(group,new THREE.BoxGeometry(.035,.06,.07),materials.copper,
+    Array.from({length:14},(_,i)=>[-2.05+i*.10,.45,.045]));
+  // A thin dimensional interface, deliberately distinct from the server assembly.
+  const panel=new THREE.Group();
+  panel.position.set(1.35,1.32,-.65);
+  panel.rotation.y=-.20;
+  box(panel,0,0,0,1.86,2.0,.12,materials.nickel);
+  box(panel,0,0,.072,1.73,1.87,.025,materials.carbon);
+  box(panel,-.56,.66,.092,.37,.11,.015,materials.route,false);
+  box(panel,.16,.42,.092,1.03,.035,.015,materials.ceramic,false);
+  for(let i=0;i<6;i++){
+    const h=.17+[.21,.08,.38,.18,.46,.32][i];
+    box(panel,-.63+i*.25,-.54+h/2,.092,.15,h,.022,materials.cobalt,false);
+  }
+  group.add(panel);
+  box(group,1.35,.35,-.65,1.5,.16,1.1,materials.graphite);
 }
 
 function nexus(group) {
@@ -294,25 +313,39 @@ function fintrack(group, onTexture) {
 }
 
 function background(group) {
-  pedestal(group,4.65,3.6);
-  const positions=[[-1.27,-.8],[.1,-.8],[1.38,-.8],[-.73,.72],[.73,.72]];
-  for(let i=0;i<positions.length;i++){
-    const [x,z]=positions[i], height=1.15+(i%3)*.4;
-    box(group,x,.48+height/2,z,1.0,height,.95,i===2?materials.cobalt:materials.nickel);
-    box(group,x,.52+height,z,.87,.08,.83,materials.graphite);
-    box(group,x,.59+height,z,.55,.05,.54,materials.ceramic);
+  // A layered architectural section: foundations beneath progressively smaller assemblies.
+  const layers=[
+    {w:4.6,d:3.35,y:.25,mat:materials.graphite},
+    {w:4.1,d:2.95,y:.77,mat:materials.nickel},
+    {w:3.55,d:2.55,y:1.35,mat:materials.pcb},
+    {w:2.75,d:2.0,y:1.94,mat:materials.nickel},
+    {w:1.65,d:1.42,y:2.53,mat:materials.cobalt}
+  ];
+  for(const layer of layers){
+    box(group,0,layer.y,0,layer.w,.19,layer.d,layer.mat);
+    const supports=[];
+    for(const x of [-layer.w/2+.16,layer.w/2-.16])
+      for(const z of [-layer.d/2+.16,layer.d/2-.16])
+        supports.push([x,layer.y-.19,z]);
+    batch(group,new THREE.CylinderGeometry(.055,.055,.23,12),materials.graphite,supports);
   }
-  strip(group,[[-1.3,.5,-.8],[-1.3,.5,.72],[-.73,.5,.72],[.73,.5,.72],[1.38,.5,.72],[1.38,.5,-.8]],.038);
+  for(let i=0;i<3;i++){
+    strip(group,[[-1.4+i*.24,1.46,.92],[-1.4+i*.24,1.46,.1],[.95,1.46,.1]],.024,materials.copper);
+  }
+  box(group,0,2.67,0,1.15,.08,1.02,materials.nickel);
 }
 
 function contact(group) {
-  pedestal(group,4.5,3.4);
-  // One open frame, the final station of the same continuous route.
-  portal(group,0,.6,-.55,3.25,3.7,.34,materials.nickel);
-  portal(group,0,.66,-.88,2.9,3.35,.13,materials.cobalt);
-  box(group,0,.48,0,2.85,.045,2.8,materials.graphite);
-  strip(group,[[0,.52,1.55],[0,.52,-1.45]],.07);
-  box(group,0,.53,-1.4,.34,.07,.12,materials.white);
+  // A walk-through threshold integrated into the floor rather than another exhibit stand.
+  const opening=4.1;
+  portal(group,0,.06,-.8,opening,4.25,.46,materials.nickel);
+  portal(group,0,.10,-1.06,opening-.45,3.95,.12,materials.cobalt);
+  box(group,0,.08,.25,4.45,.12,4.8,materials.graphite);
+  strip(group,[[0,.16,2.5],[0,.16,-2.2]],.07);
+  for(const side of [-1,1]){
+    box(group,side*1.98,.18,.15,.14,.14,4.4,materials.carbon);
+    box(group,side*1.86,.25,-.75,.04,.04,2.55,materials.route);
+  }
 }
 
 function mount() {
@@ -361,7 +394,14 @@ function mount() {
     camera.position.set(pose.camera[0]+ox*.3,pose.camera[1]+oy*.15,pose.camera[2]);
     camera.lookAt(pose.target[0],pose.target[1],pose.target[2]);
     const current=Math.round(progress);
-    groups.forEach((group,i)=>{group.visible=Math.abs(i-current)<=1;});
+    groups.forEach((group,i)=>{
+      group.visible=Math.abs(i-current)<=1;
+      // Modest object-specific reframing as the camera approaches each exhibit.
+      const approach=Math.max(0,1-Math.abs(progress-i));
+      if(i===0) group.rotation.y=(1-approach)*-.16;
+      if(i===1) group.rotation.y=(1-approach)*.16;
+      if(i===3) group.rotation.y=(1-approach)*-.12;
+    });
     packetMeshes.forEach(({mesh,route},i)=>{
       mesh.position.copy(route.getPointAt((elapsed*.19+i*.19)%1));
       mesh.position.y+=.055;

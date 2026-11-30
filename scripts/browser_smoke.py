@@ -46,6 +46,9 @@ with sync_playwright() as p:
     assert page.get_by_role("link", name="View resume").get_attribute("href") == "resume.pdf"
     assert page.locator("#world-canvas").count() == 1
     page.evaluate("document.fonts.ready")
+    page.locator(".project-index").scroll_into_view_if_needed()
+    page.wait_for_function("Array.from(document.querySelectorAll('.project-index img')).every(img => img.naturalWidth > 0)")
+    go_chapter(page, 0)
     for index, name in enumerate(CHAPTERS):
         go_chapter(page, index)
         assert page.locator(f'#{name} h1, #{name} h2').is_visible()

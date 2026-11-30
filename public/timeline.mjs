@@ -2,10 +2,10 @@
 export const STATION_SPACING = 18;
 export const poses = [
   { camera: [-1.8, 3.4, 9], target: [-.35, 2.2, -.8] },
-  { camera: [-2.1, 3.7, -9], target: [-.2, 2.1, -18.9] },
+  { camera: [-2.1, 4.65, -9.3], target: [.12, 1.55, -18.9] },
   { camera: [-1.8, 5.2, -27.1], target: [.25, 1.55, -36.8] },
   { camera: [1.45, 3.2, -44.4], target: [0, 2.15, -54.8] },
-  { camera: [-1.6, 3.9, -63], target: [-.1, 2, -72.8] },
+  { camera: [-1.2, 3.6, -63.1], target: [.1, 1.85, -72.8] },
   { camera: [-1.8, 3.2, -81], target: [-.3, 2.1, -91] }
 ];
 
@@ -29,7 +29,8 @@ export function cameraAt(progress, mobile = false) {
   const to = poses[Math.min(poses.length - 1, Math.floor(index) + 1)];
   const fraction = index % 1;
   // Hold each composition at the chapter, then smoothly accelerate between stations.
-  const start = mobile ? .48 : .19;
+  const holds = [.32,.38,.44,.36,.28];
+  const start = mobile ? .55 : (holds[Math.floor(index)] ?? .32);
   const u = clamp((fraction - start) / (1 - start), 0, 1);
   const t = u * u * u * (u * (u * 6 - 15) + 10);
   const camera = from.camera.map((value, i) => mix(value, to.camera[i], t));
