@@ -35,19 +35,27 @@ with sync_playwright() as p:
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(URL, wait_until="networkidle")
+    assert page.locator("#world-canvas").is_hidden()
+    assert page.locator(".world-fallback").is_visible()
+    page.screenshot(path=str(ART / "desktop-startup.png"))
+    page.get_by_role("button", name="Start 3D").click()
     page.wait_for_selector('.world[data-renderer="webgl"]', timeout=20000)
-    assert page.locator("#world-canvas").is_visible()
+    page.wait_for_selector("#world-canvas", state="visible", timeout=20000)
     assert page.locator(".world-fallback").is_hidden()
     assert "Shreyas" in page.locator("h1").inner_text()
     assert page.get_by_role("link", name="View resume").get_attribute("href") == "resume.pdf"
     assert page.locator("#world-canvas").count() == 1
     page.evaluate("document.fonts.ready")
+    page.locator(".project-index").scroll_into_view_if_needed()
+    page.wait_for_function("Array.from(document.querySelectorAll('.project-index img')).every(img => img.naturalWidth > 0)")
+    go_chapter(page, 0)
     for index, name in enumerate(CHAPTERS):
         go_chapter(page, index)
         assert page.locator(f'#{name} h1, #{name} h2').is_visible()
         assert page.locator(f'[data-rail="{index}"]').get_attribute("aria-current") == "location"
         page.screenshot(path=str(ART / f"desktop-{index + 1:02}-{name}.png"), animations="disabled")
     go_chapter(page, 0)
+    assert int(page.locator(".world").get_attribute("data-draw-calls")) > 0
     audit(page)
     page.get_by_role("button", name="Pause motion").click()
     assert page.locator("#world-canvas").is_hidden()
@@ -92,6 +100,8 @@ with sync_playwright() as p:
     page.wait_for_function("document.querySelector('#done-count').textContent === '6'", timeout=12000)
     page.goto(URL+"projects/fintrack.html")
     page.wait_for_function("document.querySelector('.product-figure img').naturalWidth > 0")
+    page.locator(".auth-figures").scroll_into_view_if_needed()
+    page.wait_for_function("Array.from(document.querySelectorAll('.auth-figures img')).every(img => img.naturalWidth > 0)")
     audit(page)
     width_ok(page, 1440, 900)
     page.screenshot(path=str(ART / "desktop-fintrack-case.png"), full_page=True)
@@ -121,9 +131,28 @@ with sync_playwright() as p:
           return type.startsWith('webgl') ? null : getContext.call(this, type, ...args);
         };""")
     no_gpu.goto(URL, wait_until="networkidle")
+    no_gpu.get_by_role("button", name="Start 3D").click()
+    no_gpu.wait_for_selector('.world[data-renderer="fallback"]')
     assert no_gpu.locator('.world[data-renderer="fallback"]').count() == 1
     assert no_gpu.locator("#world-canvas").is_hidden()
     assert no_gpu.get_by_role("link", name="View resume").is_visible()
+    mobile_start = browser.new_page(viewport={"width":390,"height":844}, is_mobile=True, has_touch=True)
+    # The same mobile layout must be present before and after the deferred script runs.
+    pre_js = browser.new_page(viewport={"width":390,"height":844}, is_mobile=True, has_touch=True)
+    pre_js.route("**/journey.mjs", lambda route: route.abort())
+    pre_js.goto(URL, wait_until="networkidle")
+    pre_js.evaluate("document.fonts.ready")
+    initial_top = pre_js.locator("#arrival .copy").bounding_box()["y"]
+    pre_js.close()
+    mobile_start.goto(URL, wait_until="networkidle")
+    mobile_start.evaluate("document.fonts.ready")
+    assert abs(mobile_start.locator("#arrival .copy").bounding_box()["y"] - initial_top) <= 1
+    assert mobile_start.locator("#world-canvas").is_hidden()
+    assert not mobile_start.evaluate("performance.getEntriesByType('resource').some(e=>e.name.includes('three.module'))")
+    assert mobile_start.get_by_role("button", name="Start 3D").is_visible()
+    mobile_start.screenshot(path=str(ART / "mobile-startup.png"))
+    mobile_start.get_by_role("button", name="Start 3D").click()
+    mobile_start.wait_for_selector("#world-canvas", state="visible", timeout=20000)
     browser.close()
 
     # Independent content and layout checks on other browser engines.

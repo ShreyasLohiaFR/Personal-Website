@@ -24,10 +24,20 @@ Use Node 22. For the full browser suite, install Python 3.12, Playwright 1.51.0,
 - public/path.css: shared typography, layout, responsive and print styling.
 - public/resume.pdf: approved public one-page US Letter resume; private application details omitted.
 
-Assets: original procedural geometry and logo; authentic FinTrack screenshot from its source repository, blob 31ba5d5c2a2385b7964e707085509ef054fc665c. Three.js r180 is vendored with MIT license. Space Grotesk and Inter are compressed local variable WOFF2 fonts from their upstream repositories (floriankarsten/space-grotesk and rsms/inter), with SIL OFL licenses included. No external CDN or analytics.
+Assets: original procedural geometry and logo; authentic FinTrack screenshot from its source repository, blob 31ba5d5c2a2385b7964e707085509ef054fc665c. Three.js r180 is vendored with MIT license. Space Grotesk is a compressed local variable WOFF2 font from floriankarsten/space-grotesk with the SIL OFL license included; body copy uses the system UI font. No external CDN or analytics.
 
 Metrics refer to linked recorded CI evidence, not production workload or guarantees. Development is AI-assisted; understand the code and project trade-offs before interviews.
 
 Render serves public/ directly; no bundler or framework migration needed. Existing deployment configuration is preserved. Verify the main CI and actual deployed SHA after release.
 
 The Nexus case study also includes a six-step lease-recovery trace with explicit stale-commit rejection. It is a simplified instructional state sequence, not a second implementation of the real queue.
+
+Refinement: the gallery uses a lightweight contact-shadow shader, capped render pixel count and idle initialization. FinTrack sign-in and registration images come from its repository (blobs 26d92a13dfc171c8f6bc0d954c45df7512603b79 and 1494976bbe90d01f05e12282edf7f5687ffbcecf). Public landing-page structured data uses only existing public profile facts.
+
+CI also records Lighthouse mobile audits for both routes and desktop for the immersive homepage. Reports are synthetic runner measurements, not real-device FPS or field Core Web Vitals; the initial audit establishes a baseline before enforcing score targets.
+
+Startup policy: the initial desktop view uses original SVG artwork, then loads the persistent gallery on scroll or Start 3D. Phones initially use a compact reading layout; the visitor can explicitly enable the full scene. Reduced-motion and data-saving preferences suppress automatic graphics loading. The Lighthouse navigation audit measures actual startup, not the cost or FPS of the active WebGL scene.
+
+Art direction refinement: distinct chapter compositions, varied camera heights, brushed-metal detail, HDR studio reflections, instanced PCB connectors and cooling fins, and a thin-bezel display. Desktop pixel budget adapts to capability rather than guaranteeing native 4K.
+
+Choreography refinement: the project index includes a conceptual Nexus thumbnail and the real FinTrack landing image. The work station branches into a compute stack and interface; the background station is an exploded layered assembly, and contact is a floor-integrated threshold. Chapter-specific camera holds preserve reading time. These procedural assets are illustrative rather than photorealistic hardware photography.

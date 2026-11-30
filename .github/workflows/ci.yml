@@ -36,3 +36,30 @@ jobs:
           name: execution-path-previews
           path: artifacts/*.png
           if-no-files-found: ignore
+  performance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Lighthouse mobile and desktop audit
+        run: |
+          mkdir -p artifacts
+          python3 -m http.server 8000 --directory public &
+          curl --retry 5 --retry-connrefused --retry-delay 1 --fail --silent http://127.0.0.1:8000/ >/dev/null
+          npm install --no-save --no-package-lock lighthouse@12.8.0
+          for route in immersive overview; do
+            page=/
+            if [ "$route" = overview ]; then page=/overview.html; fi
+            npx --no-install lighthouse "http://127.0.0.1:8000$page" --quiet --chrome-flags="--headless=new --no-sandbox --use-angle=swiftshader --enable-unsafe-swiftshader" --output=json --output-path="artifacts/lighthouse-$route-mobile.json"
+          done
+          npx --no-install lighthouse http://127.0.0.1:8000/ --preset=desktop --quiet --chrome-flags="--headless=new --no-sandbox --use-angle=swiftshader --enable-unsafe-swiftshader" --output=json --output-path=artifacts/lighthouse-immersive-desktop.json
+          node scripts/report-performance.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lighthouse-reports
+          path: artifacts/lighthouse-*.json
+          if-no-files-found: ignore

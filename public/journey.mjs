@@ -8,14 +8,21 @@ const header = document.querySelector('.topbar');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const toggle = document.querySelector('#motion-toggle');
 let starts = [], frame = 0, current = -1;
-let enabled = !reduced.matches;
+let enabled = !reduced.matches && !navigator.connection?.saveData && !matchMedia('(max-width: 760px)').matches;
+let requested = false;
 try { if (sessionStorage.getItem('path-motion') === 'off') enabled = false; } catch {}
 let rendererState = "idle";
 let pending = null;
 
 function loadWorld() {
   if (rendererState !== "idle" || pending) return;
-  pending = import("./world.mjs").catch(() => document.dispatchEvent(new Event("path:fallback")));
+  // Let the main content paint before downloading and initializing the renderer.
+  pending = new Promise(resolve => {
+    const start = () => resolve(enabled ? import("./world.mjs") : null);
+    if ("requestIdleCallback" in window) requestIdleCallback(start, {timeout: 1000});
+    else requestAnimationFrame(() => setTimeout(start, 0));
+  }).then(result => { if (!result) { pending = null; if (enabled) loadWorld(); } })
+    .catch(() => document.dispatchEvent(new Event("path:fallback")));
 }
 
 function measure() {
@@ -25,7 +32,7 @@ function measure() {
 function refresh() {
   frame = 0;
   const progress = chapterProgress(scrollY, starts);
-  const active = Math.min(sections.length - 1, Math.floor(progress + .35));
+  const active = Math.min(sections.length - 1, Math.floor(progress + .2));
   bar.style.transform = 'scaleX(' + Math.min(1, Math.max(0, scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight))) + ')';
   if (active !== current) {
     current = active;
@@ -44,12 +51,20 @@ function refresh() {
   document.dispatchEvent(new CustomEvent('path:scroll', {detail: progress}));
 }
 function applyMotion() {
+  const anchor = sections[current];
+  const anchorOffset = anchor?.getBoundingClientRect().top;
+  const wasStatic = document.body.classList.contains('static');
   document.body.classList.toggle('static', !enabled);
-  toggle.textContent = enabled ? 'Pause motion' : 'Enable motion';
+  document.body.classList.toggle('immersive', enabled);
+  document.body.classList.toggle('standby', !requested && enabled);
+  if (wasStatic === enabled && anchor && anchorOffset !== undefined) {
+    scrollTo({top: scrollY + anchor.getBoundingClientRect().top - anchorOffset, behavior:'instant'});
+  }
+  toggle.textContent = !requested ? 'Start 3D' : enabled ? 'Pause motion' : 'Enable motion';
   toggle.setAttribute('aria-pressed', String(!enabled));
   toggle.hidden = rendererState === 'failed';
   document.dispatchEvent(new CustomEvent('path:motion', {detail: enabled}));
-  if (enabled) loadWorld();
+  if (enabled && requested) loadWorld();
   requestAnimationFrame(measure);
 }
 document.addEventListener('path:ready', () => {
@@ -63,12 +78,19 @@ document.addEventListener('path:fallback', () => {
 });
 toggle.addEventListener('click', () => {
   if (rendererState === "failed") return;
-  enabled = !enabled;
+  enabled = !requested || !enabled;
+  requested = true;
   try { sessionStorage.setItem('path-motion', enabled ? 'on' : 'off'); } catch {}
   applyMotion();
 });
-reduced.addEventListener('change', event => { enabled = !event.matches && rendererState !== "failed"; applyMotion(); });
-addEventListener('scroll', () => { if (!frame) frame = requestAnimationFrame(refresh); }, {passive: true});
+reduced.addEventListener('change', event => { enabled = !event.matches && rendererState !== "failed" && (requested || !matchMedia('(max-width: 760px)').matches); applyMotion(); });
+addEventListener('scroll', () => {
+  if (enabled && !requested && scrollY > 40) {
+    requested = true;
+    applyMotion();
+  }
+  if (!frame) frame = requestAnimationFrame(refresh);
+}, {passive: true});
 addEventListener('resize', measure);
 if ('ResizeObserver' in window) new ResizeObserver(measure).observe(document.querySelector('main'));
 document.fonts?.ready.then(measure);
