@@ -119,30 +119,27 @@ function studio(renderer) {
 
 // Continuous gallery structure: a single floor, channel and set of architectural ribs.
 function gallery(scene) {
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(28, 135), materials.carbon);
-  floor.rotation.x = -Math.PI/2;
-  floor.position.set(0,-.04,-45);
-  scene.add(floor);
-  box(scene,0,-.02,-45,13,.12,120,materials.graphite,false);
-  for (const x of [-5.9,5.9]) {
-    box(scene,x,.04,-45,.025,.018,120,materials.route,false);
-    box(scene,x + Math.sign(x)*.25,.07,-45,.42,.16,120,materials.carbon,false);
+  const terrain = new THREE.PlaneGeometry(54, 146, 100, 220);
+  terrain.rotateX(-Math.PI/2);
+  terrain.translate(0,-.12,-45);
+  const position=terrain.attributes.position;
+  for(let i=0;i<position.count;i++){
+    const x=position.getX(i),z=position.getZ(i);
+    const edge=Math.max(0,Math.abs(x)-5.3);
+    const ridge=(.42*Math.sin(z*.28+x*.72)+.18*Math.sin(z*.77-x*1.38)+.10*Math.sin(z*1.7+x*3.2));
+    position.setY(i,-.12+Math.min(edge*.27,3.8)*(1.15+ridge));
   }
-  // A route through all six stations; its branch traces carry the same visual language.
-  strip(scene, [[0,.085,12],[0,.085,-100]], .045);
-  for (let i=0;i<6;i++) {
-    const z = -i*STATION_SPACING;
-    box(scene,0,.055,z,12.2,.14,12.8,materials.graphite,false);
-    for (const side of [-1,1]) {
-      box(scene,side*6.3,2.55,z-4, .28,5.1,.42,materials.graphite,false);
-      box(scene,side*6.1,2.55,z-4,.045,4.65,.04,materials.route,false);
-      box(scene,side*6.6,1.15,z-5.4,.18,2.3,3.9,materials.carbon,false);
-    }
-    box(scene,0,5.1,z-4,12.9,.22,.42,materials.graphite,false);
-    box(scene,0,4.97,z-3.99,10.6,.025,.065,materials.white,false);
-    // Deliberate floor seams, rather than a decorative full-screen grid.
-    for (let j=0;j<5;j++) box(scene,0,.13,z-5.5+j*2.6,11.8,.012,.022,materials.carbon,false);
+  terrain.computeVertexNormals();
+  const stone=new THREE.MeshStandardMaterial({color:0x202631,roughness:.91,metalness:.09});
+  scene.add(new THREE.Mesh(terrain,stone));
+  // A fine single ribbon is the only guiding line through the landscape.
+  const points=[];
+  for(let i=0;i<=120;i++){
+    const z=12-i;
+    points.push(new THREE.Vector3(.50*Math.sin(z*.11),.035,z));
   }
+  const path=new THREE.CatmullRomCurve3(points);
+  scene.add(new THREE.Mesh(new THREE.TubeGeometry(path,160,.022,6,false),materials.route));
 }
 
 const contactShade = new THREE.ShaderMaterial({
@@ -152,12 +149,12 @@ const contactShade = new THREE.ShaderMaterial({
   fragmentShader: 'varying vec2 vUv; uniform float opacity; void main(){vec2 p=abs(vUv-.5)*2.;float a=1.-smoothstep(.46,1.,max(p.x,p.y));gl_FragColor=vec4(.015,.02,.03,opacity*a);}'
 });
 function pedestal(parent, width, depth) {
-  const shadow=new THREE.Mesh(new THREE.PlaneGeometry(width+1.2,depth+1.2),contactShade);
+  const shadow=new THREE.Mesh(new THREE.PlaneGeometry(width+2.2,depth+2.2),contactShade);
   shadow.rotation.x=-Math.PI/2;
-  shadow.position.y=.016;
+  shadow.position.y=-.10;
   parent.add(shadow);
   box(parent,0,.19,0,width+.26,.27,depth+.26,materials.carbon);
-  box(parent,0,.38,0,width,.13,depth,materials.nickel);
+  box(parent,0,.38,0,width,.13,depth,materials.graphite);
   box(parent,0,.457,0,width-.12,.04,depth-.12,materials.graphite);
   for(const x of [-width/2+.20,width/2-.20])for(const z of [-depth/2+.20,depth/2-.20]){
     const screw=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,.012,12),materials.nickel);
@@ -349,24 +346,24 @@ function contact(group) {
 }
 
 function mount() {
-  const renderer = new THREE.WebGLRenderer({canvas, antialias:true, powerPreference:'low-power'});
+  const renderer = new THREE.WebGLRenderer({canvas, antialias:true, powerPreference:'high-performance'});
   renderer.setClearColor(0x101216);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure=1.12;
   renderer.outputColorSpace=THREE.SRGBColorSpace;
   const scene = new THREE.Scene();
   scene.background=new THREE.Color(0x101216);
-  scene.fog=new THREE.Fog(0x101216,12,32);
+  scene.fog=new THREE.FogExp2(0x101216,.055);
   const environment=studio(renderer);
   scene.environment=environment.texture;
   scene.environmentIntensity=.85;
-  scene.add(new THREE.HemisphereLight(0xdbe5ff,0x41454f,1.2));
-  const light=new THREE.DirectionalLight(0xf2ede4,1.75);
+  scene.add(new THREE.HemisphereLight(0xdbe5ff,0x242833,.75));
+  const light=new THREE.DirectionalLight(0xffe9d2,2.45);
   light.position.set(-4,8,6);
-  scene.add(light);
+  scene.add(light,light.target);
   const rim=new THREE.DirectionalLight(0x9db4f5,1.05);
   rim.position.set(6,4,-6);
-  scene.add(rim);
+  scene.add(rim,rim.target);
   gallery(scene);
 
   const groups=[];
@@ -385,7 +382,8 @@ function mount() {
     groups.push(group);
     if(i===2) packetMeshes=make(group);
     else make(group,()=>{dirty=true;requestFrame();});
-    strip(scene,[[0,.16,-i*STATION_SPACING],[i===3?-2.65:2.65,.16,-i*STATION_SPACING]],.034);
+    if(i===0)group.scale.setScalar(1.18);
+    // Station geometry shares the ground rather than a surrounding frame.
   });
 
   function draw() {
@@ -393,6 +391,11 @@ function mount() {
     const pose=cameraAt(progress,mobile);
     camera.position.set(pose.camera[0]+ox*.3,pose.camera[1]+oy*.15,pose.camera[2]);
     camera.lookAt(pose.target[0],pose.target[1],pose.target[2]);
+    const stationZ=-progress*STATION_SPACING;
+    light.position.set(-3.5,7,stationZ+3.5);
+    light.target.position.set(1.8,1,stationZ);
+    rim.position.set(5,4,stationZ-4);
+    rim.target.position.set(1.5,1.8,stationZ);
     const current=Math.round(progress);
     groups.forEach((group,i)=>{
       group.visible=Math.abs(i-current)<=1;

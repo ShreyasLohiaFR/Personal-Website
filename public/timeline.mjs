@@ -1,7 +1,7 @@
 // Camera locations are in world units; the single corridor runs along negative Z.
 export const STATION_SPACING = 18;
 export const poses = [
-  { camera: [-1.8, 3.4, 9], target: [-.35, 2.2, -.8] },
+  { camera: [-1.4, 3.2, 9.8], target: [.0, 2.35, -.7] },
   { camera: [-2.1, 4.65, -9.3], target: [.12, 1.55, -18.9] },
   { camera: [-1.8, 5.2, -27.1], target: [.25, 1.55, -36.8] },
   { camera: [1.45, 3.2, -44.4], target: [0, 2.15, -54.8] },

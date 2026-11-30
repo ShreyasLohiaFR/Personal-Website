@@ -1,0 +1,79 @@
+/* Homepage art direction. Shared reading pages retain path.css. */
+.journey { --paper:#f5f3ed; --muted:#c3c3c2; --accent:#a9beff; --line:#ffffff26; }
+.journey .topbar { background:#101216d9; border:0; backdrop-filter:blur(18px); }
+.journey .nav-inner { min-height:72px; }
+.journey .brand { font-family:var(--display); font-size:15px; letter-spacing:-.03em; text-transform:none; }
+.journey .brand svg { width:27px; height:27px; }
+.journey nav { gap:clamp(16px,2.25vw,34px); font-weight:500; font-size:14px; }
+.journey .resume-nav { border-radius:100px; padding:8px 17px; }
+.journey nav a[aria-current="location"] { text-decoration:none; color:var(--paper); }
+.journey nav a:hover { color:var(--accent); }
+.journey .progress { height:1px; opacity:.5; }
+.journey .shell { width:min(1580px,calc(100% - 144px)); }
+.journey .chapter-inner { min-height:max(680px,calc(100svh - 72px)); padding:80px 0; }
+.journey .chapter .copy { width:min(44%,590px); padding:0; margin:0; }
+.journey .chapter { background:linear-gradient(90deg,#101216 0%,#101216ef 24%,#101216b5 39%,#10121624 57%,transparent 75%); }
+.journey .chapter.reverse { background:linear-gradient(270deg,#101216 0%,#101216ed 24%,#101216b5 39%,#10121624 57%,transparent 75%); }
+.journey .chapter h1 { font-size:clamp(58px,6.1vw,108px); font-weight:500; letter-spacing:-.075em; }
+.journey .chapter h2 { font-size:clamp(58px,6.6vw,106px); font-weight:500; letter-spacing:-.07em; }
+.journey .arrival .copy { width:min(52%,680px); }
+.journey .arrival .hero-role { font-size:clamp(16px,1.25vw,21px); font-weight:450; color:var(--paper); margin:25px 0 11px; }
+.journey .copy .intro { max-width:375px; font-size:clamp(17px,1.3vw,20px); line-height:1.55; }
+.journey .availability { font-family:var(--body); color:var(--muted); font-size:12px; letter-spacing:0; margin-top:25px; text-transform:none; }
+.journey .signal-dot { background:#a7cbb5; box-shadow:none; width:6px; height:6px; flex-basis:6px; }
+.journey .lead { font-size:clamp(20px,1.9vw,27px); line-height:1.25; margin:20px 0 14px; max-width:460px; }
+.journey .copy > p:not(.lead):not(.availability):not(.hero-role) { font-size:16px; max-width:430px; line-height:1.65; }
+.journey .button { border-radius:100px; padding:12px 19px; font-size:13px; min-height:46px; }
+.journey .button.outline { border-color:#ffffff40; }
+.journey .metrics { margin:30px 0 24px; padding:17px 0; gap:24px; border-top:1px solid var(--line); border-bottom:0; }
+.journey .metrics strong { font-size:clamp(35px,4vw,62px); font-weight:500; letter-spacing:-.07em; }
+.journey .metrics span { font-size:13px; max-width:155px; }
+.journey .metrics > div:first-child strong { color:var(--paper); }
+.journey .fintrack .metrics { grid-template-columns:1fr; }
+.journey .project-index { margin-top:33px; }
+.journey .project-index a { padding:20px 0; grid-template-columns:minmax(94px,128px) minmax(0,1fr) 20px; }
+.journey .project-index img { border:0; border-radius:4px; }
+.journey .project-index a strong { font-weight:500; }
+.journey .project-index a small { font-size:13px; }
+.journey .skills dt { font-family:var(--body); font-size:12px; text-transform:none; letter-spacing:0; color:var(--muted); }
+.journey .skills dd { font-size:14px; }
+.journey .skills > div { padding:14px 0; }
+.journey .contact-links { margin-top:36px; }
+.journey .contact-links a { font-size:17px; font-weight:450; padding:18px 0; }
+.journey .view-tools { background:transparent; border:0; box-shadow:none; right:24px; bottom:20px; font-family:var(--body); letter-spacing:0; font-size:12px; }
+.journey .view-tools button { border:1px solid #ffffff38; border-radius:100px; backdrop-filter:blur(12px); background:#101216aa; padding:9px 16px; }
+.journey .site-footer { position:relative; z-index:1; display:flex; justify-content:space-between; align-items:center; padding:24px 0 80px; border-top:1px solid var(--line); font-size:12px; color:var(--muted); background:transparent; }
+.journey .world-vignette { background:radial-gradient(ellipse at 60% 42%,transparent 38%,#10121666 100%); }
+.journey.standby .world-fallback { background-color:#101216; }
+.journey.static .chapter,.journey.static .chapter.reverse { background:#101216; }
+.journey.static .chapter-inner { min-height:auto; padding:65px 0; }
+.journey.static .chapter .copy { width:min(100%,720px); }
+@media(max-width:1050px){
+ .journey .shell { width:calc(100% - 72px); }
+ .journey .chapter h1 { font-size:clamp(46px,6.2vw,72px); }
+ .journey .chapter h2 { font-size:clamp(50px,6.5vw,83px); }
+ .journey .chapter .copy { width:49%; }
+ .journey .arrival .copy { width:54%; }
+}
+@media(max-width:760px){
+ .journey .shell { width:calc(100% - 40px); }
+ .journey .nav-inner { min-height:63px; flex-wrap:wrap; gap:0; padding:10px 0 12px; }
+ .journey .brand { font-size:13px; }
+ .journey .brand svg { width:24px;height:24px; }
+ .journey nav { gap:12px;font-size:12px; }
+ .journey nav a[href="#about"],.journey nav a[href="#contact"] { display:none; }
+ .journey nav .resume-nav { padding:6px 10px; }
+ .journey .chapter,.journey .chapter.reverse { background:linear-gradient(180deg,#101216 0%,#101216 49%,#101216ba 60%,transparent 90%); }
+ .journey .chapter-inner { min-height:max(760px,calc(100svh - 63px));padding:42px 0 280px; }
+ .journey .chapter .copy,.journey .arrival .copy { width:100%;max-width:580px; }
+ .journey .chapter h1 { font-size:clamp(45px,10.8vw,75px); }
+ .journey .chapter h2 { font-size:clamp(52px,12vw,82px); }
+ .journey .view-tools { right:12px; bottom:12px; }
+ .journey .contact .chapter-inner { padding-bottom:280px; }
+ .journey.static .chapter-inner,.journey:not(.immersive) .chapter-inner { min-height:auto;padding:52px 0; }
+ .journey:not(.immersive) .chapter,.journey:not(.immersive) .chapter.reverse { background:#101216; }
+ .journey .site-footer { padding-bottom:85px; }
+}
+@media(max-width:350px){.journey .brand span{display:none}.journey .project-index a{grid-template-columns:76px 1fr 15px}.journey nav{gap:10px}}
+@media(prefers-reduced-motion:reduce){.journey .chapter-inner{min-height:auto;padding:65px 0}.journey .chapter .copy{width:min(100%,720px)}}
+@media print{.journey .chapter,.journey .chapter.reverse,.journey .site-footer{background:white!important}.journey .chapter-inner{min-height:0;padding:20px 0}.journey .chapter .copy{width:100%}.journey .chapter h1,.journey .chapter h2{font-size:30pt}}

@@ -5,6 +5,7 @@
   <link rel="icon" href="mark.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="path.css">
+  <link rel="stylesheet" href="studio.css">
   <noscript><style>.chapter,.chapter.reverse{background:#101216d9}.chapter-inner{min-height:auto;padding-block:65px 85px;justify-content:flex-start}.chapter .copy{width:min(100%,760px)}.scene-label,.chapter-rail{display:none}</style></noscript>
   <script type="module" src="journey.mjs"></script>
 </head>
@@ -17,107 +18,80 @@
   </div>
   <header class="topbar">
     <div class="nav-inner shell">
-      <a class="brand" href="#arrival" aria-label="Shreyas Lohia home"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 8h21l-9 9H8v6h17l-9 9H5" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linejoin="miter"/><path d="M29 8h6v6h-6z" fill="#86a2ff"/></svg><span>SHREYAS<span class="brand-light"> / LOHIA</span></span></a>
-      <nav aria-label="Primary navigation"><a href="#work">Work</a><a href="#about">About</a><a href="#contact">Contact</a><a class="resume-nav" href="resume.pdf">Resume <span aria-hidden="true">↗</span></a></nav>
+      <a class="brand" href="#arrival" aria-label="Shreyas Lohia home"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 8h21l-9 9H8v6h17l-9 9H5" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linejoin="miter"/><path d="M29 8h6v6h-6z" fill="#86a2ff"/></svg><span>Shreyas Lohia</span></a>
+      <nav aria-label="Primary navigation"><a href="#work">Work</a><a href="#about">About</a><a href="#contact">Contact</a><a href="overview.html">Quick view</a><a class="resume-nav" href="resume.pdf">Resume <span aria-hidden="true">↗</span></a></nav>
     </div>
     <div class="progress" aria-hidden="true"></div>
   </header>
-  <aside class="chapter-rail" aria-label="Chapters">
-    <a href="#arrival" aria-label="Arrival" data-rail="0">01</a>
-    <a href="#work" aria-label="Selected work" data-rail="1">02</a>
-    <a href="#nexus" aria-label="Nexus" data-rail="2">03</a>
-    <a href="#fintrack" aria-label="FinTrack" data-rail="3">04</a>
-    <a href="#about" aria-label="About" data-rail="4">05</a>
-    <a href="#contact" aria-label="Contact" data-rail="5">06</a>
-  </aside>
   <main id="main">
     <section class="chapter arrival" id="arrival" data-chapter="0" aria-labelledby="name">
       <div class="shell chapter-inner">
         <div class="copy">
-          <p class="overline availability"><span class="signal-dot"></span> Available for Summer 2027 internships</p>
           <h1 id="name">Shreyas<br>Prakash Lohia<span>.</span></h1>
-          <p class="hero-role">Software engineering <span class="separator">/</span> NIT Warangal</p>
-          <p class="intro">I'm a computer science undergraduate interested in the parts of software you don't always see: scheduling work, recovering from failure and keeping data secure.</p>
+          <p class="hero-role">Software engineering · NIT Warangal</p>
+          <p class="intro">I build software to explore how systems behave, recover and serve people.</p>
           <div class="actions"><a class="button primary" href="#work">Explore my work <span aria-hidden="true">↓</span></a><a class="button outline" href="resume.pdf">View resume <span aria-hidden="true">↗</span></a></div>
-          <p class="fine hero-meta">B.Tech CSE · Class of 2028</p>
+          <p class="availability"><span class="signal-dot"></span> Available for Summer 2027 internships</p>
         </div>
-        <div class="scene-label" aria-hidden="true"><span>001</span><span>THE EXECUTION PATH</span><i></i></div>
-        <div class="chapter-foot"><span>PORTFOLIO / 2026</span><a href="#work">Selected work <span aria-hidden="true">↓</span></a><span>01 / 06</span></div>
       </div>
     </section>
     <section id="work" class="chapter work" data-chapter="1" aria-labelledby="work-title">
       <div class="shell chapter-inner">
         <div class="copy">
-          <p class="overline">02 / Selected work</p>
           <h2 id="work-title">Selected work<span>.</span></h2>
-          <p class="lead">From distributed computation to a complete application.</p>
+          <p class="lead">Two projects, from infrastructure to interface.</p>
           <div class="project-index">
-            <a href="#nexus"><img src="images/nexus-index.svg" width="144" height="96" alt="" loading="lazy"><span><strong>Nexus</strong><small>Distributed task execution &amp; ML inference</small><span class="index-proof">9,000 CI benchmark jobs</span></span><span aria-hidden="true">↓</span></a>
-            <a href="#fintrack"><img src="images/fintrack-landing.png" width="144" height="96" alt="" loading="lazy"><span><strong>FinTrack</strong><small>Full-stack personal finance</small><span class="index-proof">125 integration tests passed</span></span><span aria-hidden="true">↓</span></a>
+            <a href="#nexus"><img src="images/nexus-index.svg" width="144" height="96" alt="" loading="lazy"><span><strong>Nexus</strong><small>Distributed task execution &amp; ML inference</small></span><span aria-hidden="true">↓</span></a>
+            <a href="#fintrack"><img src="images/fintrack-landing.png" width="144" height="96" alt="" loading="lazy"><span><strong>FinTrack</strong><small>Full-stack personal finance</small></span><span aria-hidden="true">↓</span></a>
           </div>
         </div>
-        <div class="scene-label" aria-hidden="true"><span>002</span><span>INPUT / PROCESS / OUTPUT</span><i></i></div>
       </div>
     </section>
     <section id="nexus" class="chapter nexus" data-chapter="2" aria-labelledby="nexus-title">
       <div class="shell chapter-inner">
         <div class="copy">
-          <p class="overline">03 / Distributed systems</p>
           <h2 id="nexus-title">Nexus<span>.</span></h2>
           <p class="lead">What happens when a worker fails?</p>
-          <p>A self-hosted task service that uses a durable PostgreSQL queue, concurrent Java workers and lease-based recovery. A separate Python service runs digit inference.</p>
+          <p>A self-hosted task platform with a durable queue, concurrent workers and recovery from interrupted execution.</p>
           <div class="metrics"><div><strong>9,000</strong><span>jobs completed in nine CI trials</span></div><div><strong>97.78%</strong><span>accuracy on 450 held-out digits</span></div></div>
-          <p class="fine scope">Measured in recorded CI experiments, not production traffic. Two workers achieved a median 522.44 jobs/s; four workers did not improve throughput.</p>
-          <p class="stack">Java / Spring Boot / PostgreSQL / FastAPI / Docker</p>
           <div class="actions"><a class="button primary" href="projects/nexus.html">Read case study <span aria-hidden="true">↗</span></a><a class="button outline" href="https://github.com/ShreyasLohiaFR/Nexus-Distributed-Task-Execution-ML-Inference-Platform" target="_blank" rel="noopener noreferrer">Source <span aria-hidden="true">↗</span></a></div>
         </div>
-        <div class="scene-label" aria-hidden="true"><span>003</span><span>QUEUE / WORKERS / RESULTS</span><i></i></div>
-        <div class="chapter-foot"><span>SELF-HOSTED / NO PUBLIC BACKEND</span><a href="projects/nexus.html">Try the queue simulation ↗</a><span>03 / 06</span></div>
       </div>
     </section>
     <section id="fintrack" class="chapter fintrack reverse" data-chapter="3" aria-labelledby="fintrack-title">
       <div class="shell chapter-inner">
         <div class="copy">
-          <p class="overline">04 / Full-stack engineering</p>
           <h2 id="fintrack-title">FinTrack<span>.</span></h2>
-          <p class="lead">From a transaction to a clearer picture.</p>
-          <p>A deployed personal finance app for recording transactions, tracking monthly budgets and understanding spending. Account ownership is enforced by the API, not just by the interface.</p>
-          <div class="metrics"><div><strong>125/125</strong><span>integration tests passed</span></div><div><strong>2</strong><span>production dependency audits passed</span></div></div>
-          <p class="fine scope">Evidence from a verified merged release, not a guarantee of current uptime. The live demo may take a moment to wake.</p>
-          <p class="stack">React / Node.js / Express / MongoDB / Render</p>
+          <p class="lead">A clearer picture of personal finances.</p>
+          <p>Track transactions, budgets and spending through a deployed application with authenticated, account-scoped APIs.</p>
+          <div class="metrics"><div><strong>125/125</strong><span>integration tests passed in recorded CI</span></div></div>
           <div class="actions"><a class="button primary" href="projects/fintrack.html">Read case study <span aria-hidden="true">↗</span></a><a class="button outline" href="https://fintrack-tn0w.onrender.com/" target="_blank" rel="noopener noreferrer">Live app <span aria-hidden="true">↗</span></a></div>
         </div>
-        <div class="scene-label" aria-hidden="true"><span>004</span><span>INTERFACE / API / DATA</span><i></i></div>
-        <div class="chapter-foot"><span>FULL-STACK APPLICATION</span><a href="https://github.com/ShreyasLohiaFR/Fintrack" target="_blank" rel="noopener noreferrer">GitHub source ↗</a><span>04 / 06</span></div>
       </div>
     </section>
     <section id="about" class="chapter about" data-chapter="4" aria-labelledby="about-title">
       <div class="shell chapter-inner">
         <div class="copy">
-          <p class="overline">05 / Background</p>
           <h2 id="about-title">Learning by<br>building<span>.</span></h2>
           <p class="lead">Computer Science &amp; Engineering, NIT Warangal.</p>
-          <p>Coursework in algorithms, operating systems, databases, networks and distributed computing gives me a foundation for exploring how real applications work. I'm looking for a Summer 2027 internship where I can contribute, learn from experienced engineers and deepen that foundation.</p>
+          <p>B.Tech CSE, class of 2028. I’m exploring distributed systems, backend reliability and full-stack development through coursework and projects.</p>
           <dl class="skills"><div><dt>Languages</dt><dd>C++, Java, Python, JavaScript, SQL</dd></div><div><dt>Backend &amp; data</dt><dd>Spring Boot, FastAPI, Express, PostgreSQL, MongoDB, MySQL</dd></div><div><dt>Frontend &amp; tooling</dt><dd>React, Docker, Git, GitHub Actions</dd></div></dl>
           <div class="actions"><a class="button outline" href="resume.pdf">Full resume <span aria-hidden="true">↗</span></a></div>
         </div>
-        <div class="scene-label" aria-hidden="true"><span>005</span><span>FOUNDATIONS / CONNECTIONS</span><i></i></div>
       </div>
     </section>
     <section id="contact" class="chapter contact" data-chapter="5" aria-labelledby="contact-title">
       <div class="shell chapter-inner">
         <div class="copy">
-          <p class="overline">06 / Contact</p>
           <h2 id="contact-title">Let's connect<span>.</span></h2>
           <p class="lead">Open to Summer 2027 software engineering internships.</p>
-          <p>If my projects are relevant to your team, I'd be glad to connect.</p>
+          
           <div class="contact-links"><a href="https://www.linkedin.com/in/shreyas-prakash-lohia/" target="_blank" rel="noopener noreferrer">LinkedIn <span aria-hidden="true">↗</span></a><a href="https://github.com/ShreyasLohiaFR" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span></a><a href="https://leetcode.com/u/Shreyas_Lohia/" target="_blank" rel="noopener noreferrer">LeetCode <span aria-hidden="true">↗</span></a><a href="resume.pdf">Resume <span aria-hidden="true">↗</span></a></div>
         </div>
-        <div class="scene-label" aria-hidden="true"><span>006</span><span>OPEN / TO WHAT’S NEXT</span><i></i></div>
-        <footer class="chapter-foot"><span>© 2026 SHREYAS PRAKASH LOHIA</span><a href="#arrival">Back to top ↑</a><span>06 / 06</span></footer>
       </div>
     </section>
   </main>
-  <aside class="view-tools" aria-label="Display options"><button id="motion-toggle" type="button" hidden aria-pressed="false">Motion on</button><a href="overview.html">Quick view <span aria-hidden="true">↗</span></a></aside>
+  <aside class="view-tools" aria-label="Display options"><button id="motion-toggle" type="button" hidden aria-pressed="false">Start 3D</button></aside>
+  <footer class="site-footer shell"><span>© 2026 Shreyas Prakash Lohia</span><a href="#arrival">Back to top ↑</a></footer>
 </body>
 </html>
