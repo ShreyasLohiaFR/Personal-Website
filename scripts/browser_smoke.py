@@ -20,6 +20,7 @@ with sync_playwright() as p:
     assert page.locator("#atlas-canvas").is_visible()
     assert page.locator(".board-fallback").is_hidden()
     assert page.locator("h1").inner_text().split() == ["Shreyas", "Lohia."]
+    assert page.get_by_role("link", name="View resume").get_attribute("href") == "resume.pdf"
     page.get_by_role("button", name="Pause motion").click()
     assert page.get_by_role("button", name="Play motion").get_attribute("aria-pressed") == "true"
     page.evaluate("window.scrollTo({top: 0, behavior: 'instant'})")
@@ -54,15 +55,18 @@ with sync_playwright() as p:
     assert page.locator("#done-count").inner_text() == "6"
     page.goto(URL + "resume.html")
     assert page.locator("h1").is_visible()
-    assert page.get_by_role("button", name="Print / save PDF").is_visible()
-    page.emulate_media(media="print")
-    assert page.get_by_role("button", name="Print / save PDF").is_hidden()
+    assert page.get_by_role("link", name="Open / print PDF").get_attribute("href") == "resume.pdf"
+    assert page.get_by_role("link", name="Download PDF").get_attribute("download") == "Shreyas_Lohia_Resume.pdf"
+    response = page.request.get(URL + "resume.pdf")
+    assert response.ok
+    assert response.headers["content-type"].startswith("application/pdf")
+    assert response.body().startswith(b"%PDF-")
     assert not errors, errors
 
     fallback = browser.new_page(java_script_enabled=False)
     fallback.goto(URL)
     assert fallback.locator(".board-fallback").is_visible()
-    assert fallback.get_by_role("link", name="View résumé").is_visible()
+    assert fallback.get_by_role("link", name="View resume").is_visible()
     assert fallback.locator("#lab-controls").is_hidden()
     fallback.locator("#nexus summary").click()
     assert fallback.locator("#nexus details").get_attribute("open") is not None
@@ -76,7 +80,7 @@ with sync_playwright() as p:
     no_gpu.goto(URL, wait_until="networkidle")
     assert no_gpu.locator(".board-fallback").is_visible()
     assert no_gpu.locator("#atlas-canvas").is_hidden()
-    assert no_gpu.get_by_role("link", name="View résumé").is_visible()
+    assert no_gpu.get_by_role("link", name="View resume").is_visible()
     browser.close()
 
-print("Chromium: WebGL, navigation, queue, keyboard, 320–1440px layout, motion preferences, screenshot and résumé checks passed.")
+print("Chromium: WebGL, navigation, queue, keyboard, 320–1440px layout, motion preferences, screenshot and resume checks passed.")
