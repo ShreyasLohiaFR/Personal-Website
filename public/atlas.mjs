@@ -2,16 +2,25 @@ import { createQueue, startQueue, advanceQueue, JOB_COUNT } from './simulation.m
 
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const progress = document.querySelector('.progress');
+const sections = [...document.querySelectorAll('nav a[href^="#"]')].map(link => ({
+  link, section: document.querySelector(link.getAttribute('href'))
+}));
 let scrollFrame = 0;
 function updateProgress() {
   scrollFrame = 0;
   const distance = document.documentElement.scrollHeight - innerHeight;
   progress.style.transform = 'scaleX(' + Math.min(1, Math.max(0, scrollY / Math.max(distance, 1))) + ')';
+  const current = sections.findLast(({section}) => section.getBoundingClientRect().top <= 150);
+  for (const item of sections) {
+    if (item === current) item.link.setAttribute('aria-current', 'location');
+    else item.link.removeAttribute('aria-current');
+  }
 }
 addEventListener('scroll', () => {
   if (!scrollFrame) scrollFrame = requestAnimationFrame(updateProgress);
 }, { passive: true });
 addEventListener('resize', updateProgress);
+document.addEventListener('toggle', updateProgress, true);
 updateProgress();
 
 const controls = document.querySelector('#lab-controls');

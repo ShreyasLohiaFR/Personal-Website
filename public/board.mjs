@@ -64,8 +64,7 @@ function buildModel() {
     dark: new THREE.MeshStandardMaterial({color: 0x161e22, metalness: .36, roughness: .5}),
     cobalt: new THREE.MeshStandardMaterial({color: 0x2f55ef, metalness: .34, roughness: .28}),
     trace: new THREE.MeshStandardMaterial({color: 0x4b6ce9, metalness: .35, roughness: .45}),
-    signal: new THREE.MeshBasicMaterial({color: 0x3056ff}),
-    light: new THREE.MeshBasicMaterial({color: 0xb9d3ff})
+    signal: new THREE.MeshBasicMaterial({color: 0x3056ff})
   };
 
   function block(x, y, z, w, h, d, material, radius) {
@@ -115,7 +114,7 @@ function buildModel() {
   ];
 
   // Intake module.
-  block(...[input[0], .28, input[1]], 1.12, .24, 1.23, materials.nickel);
+  block(input[0], .28, input[1], 1.12, .24, 1.23, materials.nickel);
   block(input[0], .47, input[1], 1.00, .19, 1.10, materials.graphite);
   for (let i = 0; i < 3; i++) {
     block(input[0] - .28 + i * .28, .59, input[1], .11, .06, .63, materials.nickel, .02);
@@ -171,6 +170,9 @@ function mount() {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // The geometry and lighting are static; moving packets do not cast shadows.
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
 
   const scene = new THREE.Scene();
   const environment = makeEnvironment(renderer);
