@@ -26,7 +26,7 @@ function shot(progress){
  const p=clamp(progress,0,poses.length-1),a=Math.floor(p),b=Math.min(a+1,poses.length-1);
  const u=clamp((p-a-.24)/.66,0,1);
  // Zero velocity and acceleration at either end: reversible, no cut or jump.
- const t=u*u*u*(u*(u*6-15)+10);
+ const t=clamp(u*u*u*(u*(u*6-15)+10),0,1);
  return {a,b,t};
 }
 export function cameraAt(progress,mobile=false){
@@ -38,5 +38,13 @@ export function cameraAt(progress,mobile=false){
 }
 export function formAt(progress){
  const {a,b,t}=shot(progress);
- return Object.fromEntries(Object.keys(forms[a]).map(key=>[key,mix(forms[a][key],forms[b][key],t)]));
+ const interpolate=(from,to,p)=>Object.fromEntries(Object.keys(from).map(key=>[key,mix(from[key],to[key],p)]));
+ // The board retracts fully before the display emerges. Both are never staged on top of each other.
+ if(a===2&&b===3){
+   const middle={spread:.86,board:0,screen:0,scale:.8,lift:2.65,yaw:.1,pitch:.11,roll:.02,turn:.98};
+   const u=t<.5?t*2:(t-.5)*2;
+   const eased=clamp(u*u*(3-2*u),0,1);
+   return t<.5?interpolate(forms[a],middle,eased):interpolate(middle,forms[b],eased);
+ }
+ return interpolate(forms[a],forms[b],t);
 }

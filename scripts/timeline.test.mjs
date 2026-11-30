@@ -21,3 +21,7 @@ test('portrait framing and interpolated assembly states stay valid',()=>{
  for(let p=0;p<=5;p+=.025){const c=cameraAt(p,true),f=formAt(p);assert.ok([...c.camera,...c.target,...Object.values(f)].every(Number.isFinite));assert.ok(f.board>=0&&f.board<=1&&f.screen>=0&&f.screen<=1&&f.scale>0);}
  assert.equal(formAt(2).board,1);assert.equal(formAt(3).screen,1);assert.equal(formAt(5).spread,0);
 });
+
+test('the board retracts before the display emerges in the shared space',()=>{
+ for(let p=2;p<=3;p+=.005){const f=formAt(p);assert.ok(f.board*f.screen===0);}
+});
