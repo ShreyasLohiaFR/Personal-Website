@@ -20,6 +20,19 @@ def go_chapter(page, index):
     page.wait_for_function("""index => Math.abs(Number(document.querySelector('.world').dataset.position) - index) < .025""",
                            arg=index, timeout=15000)
 
+def go_fraction(page, progress):
+    page.evaluate("""p => {
+        const sections = Array.from(document.querySelectorAll('[data-chapter]'));
+        const header = document.querySelector('.topbar').offsetHeight;
+        const a = Math.floor(p), b = Math.min(a + 1, sections.length - 1);
+        const from = sections[a].getBoundingClientRect().top + scrollY - header;
+        const to = sections[b].getBoundingClientRect().top + scrollY - header;
+        scrollTo({top: from + (to - from) * (p - a), behavior: 'instant'});
+    }""", progress)
+    page.wait_for_function("""p => Math.abs(Number(document.querySelector('.world').dataset.position) - p) < .018""",
+                           arg=progress, timeout=15000)
+    return [float(v) for v in page.locator(".world").get_attribute("data-form").split(",")]
+
 def audit(page):
     axe = Path("node_modules/axe-core/axe.min.js")
     if not axe.exists():
@@ -58,6 +71,15 @@ with sync_playwright() as p:
         assert abs(form[1] - (1 if index == 2 else 0)) < .03
         assert abs(form[2] - (1 if index == 3 else 0)) < .03
         page.screenshot(path=str(ART / f"desktop-{index + 1:02}-{name}.png"), animations="disabled")
+    # Capture the actual handoff, including reverse scroll, not just endpoints.
+    for progress in (0.57, 1.57, 2.40, 2.57, 2.77, 3.57, 4.57):
+        form = go_fraction(page, progress)
+        assert not (form[1] > .005 and form[2] > .005), (progress, form)
+        page.screenshot(path=str(ART / f"transition-{progress:.2f}.png"))
+    before = go_fraction(page, 2.57)
+    go_fraction(page, 2.77)
+    after = go_fraction(page, 2.57)
+    assert all(abs(a-b)<.13 for a,b in zip(before, after)), (before, after)
     go_chapter(page, 0)
     assert int(page.locator(".world").get_attribute("data-draw-calls")) > 0
     audit(page)

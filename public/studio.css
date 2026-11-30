@@ -97,3 +97,10 @@
 .journey .chapter .copy{overflow-wrap:normal;}
 @media(max-height:740px) and (min-width:761px){.journey.immersive .chapter-inner{min-height:680px;position:relative;top:auto;}}
 @media(max-width:760px){.journey .copy::before{background:linear-gradient(180deg,#101216 0%,#101216 calc(100% - 25px),transparent 100%);}}
+
+/* Let the scene emerge between reading beats, preserving contrast at the text. */
+@media screen and (min-width:761px) and (min-height:741px) and (prefers-reduced-motion:no-preference){
+ .journey.immersive .chapter .copy { transform:translateY(calc(var(--departure,0) * -12px)); }
+ .journey.immersive .chapter { background:linear-gradient(90deg,#101216f5 0%,#101216df 23%,#10121680 40%,#1012160a 59%,transparent 74%); }
+ .journey.immersive .chapter.reverse { background:linear-gradient(270deg,#101216f5 0%,#101216df 23%,#10121680 40%,#1012160a 59%,transparent 74%); }
+}
