@@ -343,15 +343,16 @@ function mount() {
   function requestFrame(){if(!frame&&enabled&&!document.hidden&&!lost)frame=requestAnimationFrame(tick);}
   function tick(now){
     frame=0;if(!enabled||document.hidden||lost){last=0;return;}
-    const dt=last?Math.min((now-last)/1000,.1):0;last=now;elapsed+=dt;
+    const wallTime=last?Math.max(0,(now-last)/1000):0;
+    const dt=Math.min(wallTime,.1);last=now;elapsed+=dt;
     if(dt>.045)slow++;else slow=Math.max(0,slow-1);
     if(slow>24&&resolution>.78){resolution=Math.max(.75,resolution*.78);renderer.setPixelRatio(resolution);renderer.setSize(backdrop.clientWidth,backdrop.clientHeight,false);slow=0;dirty=true;}
-    const delta=desired-progress,ease=1-Math.exp(-Math.max(dt,.016)*11);
+    const delta=desired-progress,ease=1-Math.exp(-Math.max(wallTime,.016)*11);
     progress+=delta*ease;if(Math.abs(delta)<.001)progress=desired;
     ox+=(px-ox)*ease;oy+=(py-oy)*ease;
     const moving=Math.abs(delta)>.001||Math.abs(px-ox)>.01||Math.abs(py-oy)>.01;
     const queueActive=formAt(progress).board>.65;
-    if(dirty||moving||queueActive)draw();
+    if(dirty||moving||queueActive||progress===desired&&backdrop.dataset.position!==progress.toFixed(3))draw();
     if(moving||queueActive)requestFrame();else last=0;
   }
   function setMotion(value){
@@ -360,7 +361,7 @@ function mount() {
     dirty=true;requestFrame();
   }
   addEventListener('resize',resize);
-  document.addEventListener('path:scroll',event=>{desired=event.detail;dirty=true;requestFrame();});
+  document.addEventListener('path:scroll',event=>{desired=event.detail;backdrop.dataset.desired=desired.toFixed(3);dirty=true;requestFrame();});
   document.addEventListener('path:motion',event=>setMotion(event.detail));
   document.addEventListener('visibilitychange',()=>{last=0;dirty=true;requestFrame();});
   addEventListener('pointermove',event=>{

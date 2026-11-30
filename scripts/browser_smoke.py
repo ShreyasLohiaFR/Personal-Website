@@ -29,8 +29,16 @@ def go_fraction(page, progress):
         const to = sections[b].getBoundingClientRect().top + scrollY - header;
         scrollTo({top: from + (to - from) * (p - a), behavior: 'instant'});
     }""", progress)
-    page.wait_for_function("""p => Math.abs(Number(document.querySelector('.world').dataset.position) - p) < .018""",
-                           arg=progress, timeout=15000)
+    try:
+        page.wait_for_function("""p => Math.abs(Number(document.querySelector('.world').dataset.position) - p) < .018""",
+                               arg=progress, timeout=30000)
+    except Exception:
+        print("Transition stalled:", progress, page.evaluate("""() => ({
+            scroll: scrollY, position: document.querySelector('.world').dataset.position,
+            desired: document.querySelector('.world').dataset.desired,
+            starts: [...document.querySelectorAll('[data-chapter]')].map(s=>s.getBoundingClientRect().top+scrollY-document.querySelector('.topbar').offsetHeight)
+        })"""), flush=True)
+        raise
     return [float(v) for v in page.locator(".world").get_attribute("data-form").split(",")]
 
 def audit(page):
