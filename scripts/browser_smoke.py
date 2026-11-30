@@ -1,14 +1,33 @@
-"""Exercise the portfolio as a recruiter would, with and without WebGL."""
+"""Exercise the immersive route and independent recruiter pages."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 URL = "http://127.0.0.1:8000/"
-Path("artifacts").mkdir(exist_ok=True)
+ART = Path("artifacts")
+ART.mkdir(exist_ok=True)
+CHAPTERS = ["arrival", "work", "nexus", "fintrack", "about", "contact"]
 
-def check_width(page, width, height):
+def width_ok(page, width, height):
     page.set_viewport_size({"width": width, "height": height})
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), width
-    assert page.locator("h1").is_visible()
+
+def go_chapter(page, index):
+    page.evaluate("""id => {
+        const section = document.getElementById(id);
+        const top = section.getBoundingClientRect().top + scrollY - document.querySelector('.topbar').offsetHeight;
+        scrollTo({top, behavior: 'instant'});
+    }""", CHAPTERS[index])
+    page.wait_for_function("""index => Math.abs(Number(document.querySelector('.world').dataset.position) - index) < .025""",
+                           arg=index, timeout=15000)
+
+def audit(page):
+    axe = Path("node_modules/axe-core/axe.min.js")
+    if not axe.exists():
+        return
+    page.add_script_tag(path=str(axe))
+    result = page.evaluate("async () => (await axe.run()).violations.map(v => ({id: v.id, impact: v.impact, nodes: v.nodes.map(n => n.target)}))")
+    print("Accessibility:", result)
+    assert not [item for item in result if item["impact"] in ("critical", "serious")], result
 
 with sync_playwright() as p:
     browser = p.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
@@ -16,61 +35,78 @@ with sync_playwright() as p:
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(URL, wait_until="networkidle")
-    page.wait_for_selector('.board-stage[data-renderer="webgl"]', timeout=20000)
-    assert page.locator("#atlas-canvas").is_visible()
-    assert page.locator(".board-fallback").is_hidden()
-    assert page.locator("h1").inner_text().split() == ["Shreyas", "Lohia."]
+    page.wait_for_selector('.world[data-renderer="webgl"]', timeout=20000)
+    assert page.locator("#world-canvas").is_visible()
+    assert page.locator(".world-fallback").is_hidden()
+    assert "Shreyas" in page.locator("h1").inner_text()
     assert page.get_by_role("link", name="View resume").get_attribute("href") == "resume.pdf"
+    assert page.locator("#world-canvas").count() == 1
+    page.evaluate("document.fonts.ready")
+    for index, name in enumerate(CHAPTERS):
+        go_chapter(page, index)
+        assert page.locator(f'#{name} h1, #{name} h2').is_visible()
+        assert page.locator(f'[data-rail="{index}"]').get_attribute("aria-current") == "location"
+        page.screenshot(path=str(ART / f"desktop-{index + 1:02}-{name}.png"), animations="disabled")
+    go_chapter(page, 0)
+    audit(page)
     page.get_by_role("button", name="Pause motion").click()
-    assert page.get_by_role("button", name="Play motion").get_attribute("aria-pressed") == "true"
-    page.evaluate("window.scrollTo({top: 0, behavior: 'instant'})")
-    page.screenshot(path="artifacts/desktop-hero.png", animations="disabled")
-    page.get_by_role("link", name="Work", exact=True).click()
-    page.wait_for_function("document.querySelector('nav a[href=\"#work\"]').getAttribute('aria-current') === 'location'")
-    detail = page.locator("#nexus details")
-    detail.locator("summary").focus()
-    page.keyboard.press("Enter")
-    assert detail.get_attribute("open") is not None
-    assert page.get_by_text("522.44 jobs/s", exact=False).is_visible()
-    detail.locator("summary").click()
+    assert page.locator("#world-canvas").is_hidden()
+    assert page.locator(".world-fallback").is_visible()
+    assert page.get_by_role("button", name="Enable motion").get_attribute("aria-pressed") == "true"
+    page.get_by_role("button", name="Enable motion").click()
+    assert page.locator("#world-canvas").is_visible()
+    go_chapter(page, 0)
+
+    for width, height in ((1920,1080),(1366,768),(1024,768),(768,1024),(390,844),(375,812),(320,568)):
+        width_ok(page, width, height)
+    width_ok(page, 390, 844)
+    for index, name in enumerate(CHAPTERS):
+        go_chapter(page, index)
+        page.screenshot(path=str(ART / f"mobile-{index + 1:02}-{name}.png"), animations="disabled")
+    page.emulate_media(reduced_motion="reduce")
+    assert page.locator("#world-canvas").is_hidden()
+    assert page.locator("body").evaluate("el => el.classList.contains('static')")
+    page.goto(URL+"overview.html")
+    assert page.get_by_role("heading", name="Selected work").is_visible()
+    assert page.get_by_role("link", name="Resume").first.is_visible()
+    assert page.locator("canvas").count() == 0
+    audit(page)
+
+    page.goto(URL+"projects/nexus.html")
     page.get_by_role("button", name="Run six jobs").click()
-    page.wait_for_function("document.querySelector('#model-status').textContent.includes('6 of 6')", timeout=12000)
     assert page.locator("#done-count").inner_text() == "6"
     page.get_by_role("button", name="Reset").click()
     assert page.locator("#done-count").inner_text() == "0"
-    page.locator(".product img").scroll_into_view_if_needed()
-    page.wait_for_function("document.querySelector('.product img').naturalWidth > 0")
-    page.evaluate("window.scrollTo({top: 0, behavior: 'instant'})")
-    page.screenshot(path="artifacts/desktop.png", full_page=True, animations="disabled")
-
-    page.emulate_media(reduced_motion="reduce")
-    assert page.get_by_role("button", name="Play motion").is_visible()
-    for width in (1024, 768, 390, 375, 320):
-        check_width(page, width, 900)
-    check_width(page, 390, 844)
-    page.evaluate("window.scrollTo({top: 0, behavior: 'instant'})")
-    page.screenshot(path="artifacts/mobile-hero.png", animations="disabled")
-    page.screenshot(path="artifacts/mobile.png", full_page=True, animations="disabled")
+    assert page.get_by_text("428.24", exact=True).is_visible()
+    page.screenshot(path=str(ART / "mobile-nexus-case.png"), full_page=True)
+    audit(page)
+    page.emulate_media(reduced_motion="no-preference")
     page.get_by_role("button", name="Run six jobs").click()
-    assert page.locator("#done-count").inner_text() == "6"
-    page.goto(URL + "resume.html")
-    assert page.locator("h1").is_visible()
-    assert page.get_by_role("link", name="Open / print PDF").get_attribute("href") == "resume.pdf"
-    assert page.get_by_role("link", name="Download PDF").get_attribute("download") == "Shreyas_Lohia_Resume.pdf"
-    response = page.request.get(URL + "resume.pdf")
-    assert response.ok
-    assert response.headers["content-type"].startswith("application/pdf")
+    page.wait_for_function("document.querySelector('#done-count').textContent === '6'", timeout=12000)
+    page.goto(URL+"projects/fintrack.html")
+    page.wait_for_function("document.querySelector('.product-figure img').naturalWidth > 0")
+    audit(page)
+    width_ok(page, 1440, 900)
+    page.screenshot(path=str(ART / "desktop-fintrack-case.png"), full_page=True)
+    page.goto(URL+"projects/nexus.html")
+    page.screenshot(path=str(ART / "desktop-nexus-case.png"), full_page=True)
+
+    response = page.request.get(URL+"resume.pdf")
+    assert response.ok and response.headers["content-type"].startswith("application/pdf")
     assert response.body().startswith(b"%PDF-")
+    page.goto(URL+"resume.html")
+    assert page.get_by_role("link", name="Download PDF").get_attribute("download") == "Shreyas_Lohia_Resume.pdf"
     assert not errors, errors
 
-    fallback = browser.new_page(java_script_enabled=False)
+    fallback = browser.new_page(java_script_enabled=False, viewport={"width":390,"height":844})
     fallback.goto(URL)
-    assert fallback.locator(".board-fallback").is_visible()
+    assert fallback.locator(".world-fallback").is_visible()
     assert fallback.get_by_role("link", name="View resume").is_visible()
+    fallback.get_by_role("link", name="Quick view").click()
+    assert fallback.get_by_role("heading", name="Selected work").is_visible()
+    fallback.goto(URL+"projects/nexus.html")
     assert fallback.locator("#lab-controls").is_hidden()
-    fallback.locator("#nexus summary").click()
-    assert fallback.locator("#nexus details").get_attribute("open") is not None
-    fallback.screenshot(path="artifacts/no-js.png", full_page=True)
+    assert fallback.get_by_role("heading", name="Recovering from failure").is_visible()
 
     no_gpu = browser.new_page()
     no_gpu.add_init_script("""const getContext = HTMLCanvasElement.prototype.getContext;
@@ -78,9 +114,22 @@ with sync_playwright() as p:
           return type.startsWith('webgl') ? null : getContext.call(this, type, ...args);
         };""")
     no_gpu.goto(URL, wait_until="networkidle")
-    assert no_gpu.locator(".board-fallback").is_visible()
-    assert no_gpu.locator("#atlas-canvas").is_hidden()
+    assert no_gpu.locator('.world[data-renderer="fallback"]').count() == 1
+    assert no_gpu.locator("#world-canvas").is_hidden()
     assert no_gpu.get_by_role("link", name="View resume").is_visible()
     browser.close()
 
-print("Chromium: WebGL, navigation, queue, keyboard, 320–1440px layout, motion preferences, screenshot and resume checks passed.")
+    # Independent content and layout checks on other browser engines.
+    for engine in (p.firefox, p.webkit):
+        other = engine.launch()
+        page = other.new_page(viewport={"width":390,"height":844}, reduced_motion="reduce")
+        page.goto(URL)
+        assert page.get_by_role("link", name="View resume").is_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        page.goto(URL+"overview.html")
+        assert page.get_by_role("heading", name="Selected work").is_visible()
+        page.goto(URL+"projects/nexus.html")
+        assert page.get_by_role("heading", name="Architecture").is_visible()
+        other.close()
+
+print("Browser checks passed: six WebGL chapters, one persistent canvas, responsive layout, motion, quick view, case studies, PDF, fallbacks, Firefox and WebKit reading paths.")
