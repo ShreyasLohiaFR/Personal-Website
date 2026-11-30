@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://shreyas-lohia-portfolio.onrender.com/sitemap.xml

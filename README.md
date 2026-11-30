@@ -1,29 +1,33 @@
-# Personal engineering portfolio
+# The Execution Path
 
-An editorial, static portfolio with a procedural Three.js hardware model and a deterministic interactive task queue. The typography, blue routing motif, project figures and printable resume share one visual language. Content and native disclosure controls remain usable without JavaScript or WebGL.
+A recruiter-first portfolio with one continuous Three.js gallery. Six connected stations follow the normal document scroll; text and direct navigation are semantic HTML. An independent Quick view and two detailed project pages work without WebGL. The fixed one-page public resume PDF remains unchanged.
 
 ## Local development
 
 ```sh
-python -m http.server 8080 --directory public
+python -m http.server 8000 --directory public
 node scripts/check.mjs
-node --check public/atlas.mjs
-node --check public/board.mjs
-node --test scripts/simulation.test.mjs
+node --test scripts/*.test.mjs
 ```
 
-Use Node.js 22. To reproduce browser checks, install Python 3.12, Playwright 1.51.0 and Chromium, serve public at port 8000 and run scripts/browser_smoke.py. CI captures screenshots.
+Use Node 22. For the full browser suite, install Python 3.12, Playwright 1.51.0, pypdf 5.4.0 and axe-core 4.10.3. Install Chromium, Firefox and WebKit with Playwright. Run scripts/check_resume.py and scripts/browser_smoke.py from the repository root while the local server is running.
 
-## Structure
+## Design and code
 
-- public/index.html and atlas.css — homepage, case studies, resume styles and responsive layout.
-- public/board.mjs — procedural hardware geometry, lighting and motion controls; decorative illustration, not a live hardware system.
-- public/atlas.mjs and simulation.mjs — navigation progress and deterministic shared-queue illustration.
-- public/resume.pdf — fixed one-page US Letter public SWE resume, based on the approved November 25 application variant. Public professional links are retained; private email and citizenship are omitted.
-- public/resume.html — compatibility page with PDF preview and download. Update the PDF, not an HTML print layout, when a new resume is approved.
-- public/vendor/three/ — Three.js r180 from https://github.com/mrdoob/three.js/tree/r180/build; MIT license included.
-- public/images/fintrack-landing.png — repository screenshot from FinTrack, blob 31ba5d5c2a2385b7964e707085509ef054fc665c.
+- public/index.html: six narrative chapters, direct project and resume links.
+- public/overview.html: compact recruiter view, no 3D dependency.
+- public/projects/: independent case studies with evidence and technical limitations.
+- public/world.mjs: shared gallery, procedural station geometry, studio materials, adaptive resolution, idle rendering and context-loss handling.
+- public/timeline.mjs: pure camera interpolation and chapter progress.
+- public/journey.mjs: native-scroll navigation and motion preferences.
+- public/lab.mjs and simulation.mjs: independent deterministic queue demo, not live data.
+- public/path.css: shared typography, layout, responsive and print styling.
+- public/resume.pdf: approved public one-page US Letter resume; private application details omitted.
 
-No third-party CDN, analytics or backend is required. Project metrics refer to linked, recorded CI runs, not production traffic. Update public claims only when supported by actual evidence. The portfolio is AI-assisted; code, tests and trade-offs should be understood before interviews.
+Assets: original procedural geometry and logo; authentic FinTrack screenshot from its source repository, blob 31ba5d5c2a2385b7964e707085509ef054fc665c. Three.js r180 is vendored with MIT license. Space Grotesk and Inter are compressed local variable WOFF2 fonts from their upstream repositories (floriankarsten/space-grotesk and rsms/inter), with SIL OFL licenses included. No external CDN or analytics.
 
-Render serves public/ directly. Verify GitHub main, CI and the live deployed SHA after updates.
+Metrics refer to linked recorded CI evidence, not production workload or guarantees. Development is AI-assisted; understand the code and project trade-offs before interviews.
+
+Render serves public/ directly; no bundler or framework migration needed. Existing deployment configuration is preserved. Verify the main CI and actual deployed SHA after release.
+
+The Nexus case study also includes a six-step lease-recovery trace with explicit stale-commit rejection. It is a simplified instructional state sequence, not a second implementation of the real queue.

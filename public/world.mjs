@@ -1,0 +1,389 @@
+import * as THREE from './vendor/three/three.module.min.js';
+import { cameraAt, STATION_SPACING } from './timeline.mjs';
+
+const canvas = document.querySelector('#world-canvas');
+const backdrop = document.querySelector('.world');
+const fallback = document.querySelector('.world-fallback');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const geometryCache = new Map();
+
+function blockGeometry(w, h, d) {
+  const key = [w, h, d].join('/');
+  if (geometryCache.has(key)) return geometryCache.get(key);
+  const r = Math.min(.075, w / 5, h / 5, d / 5);
+  const x = w / 2 - r, y = d / 2 - r;
+  const shape = new THREE.Shape();
+  shape.moveTo(-x, -y); shape.lineTo(x, -y); shape.lineTo(x, y);
+  shape.lineTo(-x, y); shape.closePath();
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    depth: h - 2 * r, bevelEnabled: true, bevelThickness: r, bevelSize: r,
+    bevelSegments: 2, curveSegments: 3, steps: 1
+  });
+  geometry.translate(0, 0, -(h - 2 * r) / 2);
+  geometry.rotateX(-Math.PI / 2);
+  geometryCache.set(key, geometry);
+  return geometry;
+}
+
+const materials = {
+  graphite: new THREE.MeshStandardMaterial({color: 0x252a33, roughness: .62, metalness: .42}),
+  carbon: new THREE.MeshStandardMaterial({color: 0x111720, roughness: .65, metalness: .15}),
+  nickel: new THREE.MeshStandardMaterial({color: 0xb6bec9, roughness: .27, metalness: .88}),
+  ceramic: new THREE.MeshStandardMaterial({color: 0xc5cbd0, roughness: .48, metalness: .18}),
+  cobalt: new THREE.MeshStandardMaterial({color: 0x4562c9, roughness: .28, metalness: .5}),
+  route: new THREE.MeshBasicMaterial({color: 0x759bff}),
+  white: new THREE.MeshBasicMaterial({color: 0xe4e9ef}),
+  screen: new THREE.MeshBasicMaterial({color: 0x202a3d})
+};
+
+function box(parent, x, y, z, w, h, d, material, bevel = true) {
+  const geometry = bevel ? blockGeometry(w, h, d) : new THREE.BoxGeometry(w,h,d);
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.set(x, y, z);
+  parent.add(mesh);
+  return mesh;
+}
+
+function strip(parent, points, width = .034, material = materials.route) {
+  const vectors = points.map(p => new THREE.Vector3(...p));
+  for (let i = 1; i < vectors.length; i++) {
+    const from = vectors[i - 1], to = vectors[i];
+    const length = from.distanceTo(to);
+    const segment = new THREE.Mesh(new THREE.BoxGeometry(width, width, length + width), material);
+    segment.position.copy(from).lerp(to, .5);
+    segment.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1), to.clone().sub(from).normalize());
+    parent.add(segment);
+  }
+  const path = new THREE.CurvePath();
+  for (let i = 1; i < vectors.length; i++) path.add(new THREE.LineCurve3(vectors[i-1],vectors[i]));
+  return path;
+}
+
+function studio(renderer) {
+  const room = new THREE.Scene();
+  room.background = new THREE.Color(0x444d5b);
+  const lights = [
+    [[-5,5,3],[5,8],0xe8edf5,3.3],
+    [[5,3,2],[3,7],0xa8bfff,2.3],
+    [[0,5,-5],[7,3],0xffffff,3.6],
+    [[0,-4,0],[6,5],0x67778e,.8]
+  ];
+  for (const [pos,size,color,power] of lights) {
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(...size),
+      new THREE.MeshBasicMaterial({color: new THREE.Color(color).multiplyScalar(power),
+        toneMapped: false, side: THREE.DoubleSide}));
+    panel.position.set(...pos); panel.lookAt(0,0,0); room.add(panel);
+  }
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const target = pmrem.fromScene(room,.05,.1,30);
+  pmrem.dispose();
+  room.traverse(object => { if (object.isMesh) { object.geometry.dispose(); object.material.dispose(); } });
+  return target;
+}
+
+// Continuous gallery structure: a single floor, channel and set of architectural ribs.
+function gallery(scene) {
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(28, 135), materials.carbon);
+  floor.rotation.x = -Math.PI/2;
+  floor.position.set(0,-.04,-45);
+  scene.add(floor);
+  box(scene,0,-.02,-45,13,.12,120,materials.graphite,false);
+  for (const x of [-5.9,5.9]) {
+    box(scene,x,.04,-45,.025,.018,120,materials.route,false);
+    box(scene,x + Math.sign(x)*.25,.07,-45,.42,.16,120,materials.carbon,false);
+  }
+  // A route through all six stations; its branch traces carry the same visual language.
+  strip(scene, [[0,.085,12],[0,.085,-100]], .045);
+  for (let i=0;i<6;i++) {
+    const z = -i*STATION_SPACING;
+    box(scene,0,.055,z,12.2,.14,12.8,materials.graphite,false);
+    for (const side of [-1,1]) {
+      box(scene,side*6.3,2.55,z-4, .28,5.1,.42,materials.graphite,false);
+      box(scene,side*6.1,2.55,z-4,.045,4.65,.04,materials.route,false);
+      box(scene,side*6.6,1.15,z-5.4,.18,2.3,3.9,materials.carbon,false);
+    }
+    box(scene,0,5.1,z-4,12.9,.22,.42,materials.graphite,false);
+    box(scene,0,4.97,z-3.99,10.6,.025,.065,materials.white,false);
+    // Deliberate floor seams, rather than a decorative full-screen grid.
+    for (let j=0;j<5;j++) box(scene,0,.13,z-5.5+j*2.6,11.8,.012,.022,materials.carbon,false);
+  }
+}
+
+function pedestal(parent, width, depth) {
+  box(parent,0,.19,0,width+.26,.27,depth+.26,materials.carbon);
+  box(parent,0,.38,0,width,.13,depth,materials.nickel);
+  box(parent,0,.457,0,width-.12,.04,depth-.12,materials.graphite);
+}
+
+function portal(parent, x,y,z,w,h,depth,mat) {
+  const t=.23;
+  box(parent,x-w/2,y+h/2,z,t,h,depth,mat);
+  box(parent,x+w/2,y+h/2,z,t,h,depth,mat);
+  box(parent,x,y+h,z,w+t,t,depth,mat);
+  box(parent,x,y,z,w+t,t,depth,mat);
+}
+
+function arrival(group) {
+  pedestal(group,4.4,3.15);
+  // A folded, continuous ribbon with a machined rectangular cross-section.
+  const curve = new THREE.CatmullRomCurve3([
+    [-1.65,.57,.92],[-1.55,1.45,.55],[-1.08,2.65,-.18],
+    [.1,3.85,-.54],[1.45,3.45,-.22],[1.72,2.24,.52],
+    [.72,1.68,.8],[-.62,1.83,.1],[-1.16,2.75,-.64],
+    [.17,3.08,-1.12],[1.47,2.48,-.92],[1.63,.57,-.78]
+  ].map(p=>new THREE.Vector3(...p)));
+  const frames=curve.computeFrenetFrames(160,false);
+  const profile=[[-.28,-.09],[-.23,-.14],[.23,-.14],[.28,-.09],[.28,.09],[.23,.14],[-.23,.14],[-.28,.09]];
+  const positions=[],indices=[],accent=[];
+  for(let i=0;i<=160;i++){
+    const center=curve.getPointAt(i/160);
+    for(const [x,y] of profile){
+      const p=center.clone().addScaledVector(frames.normals[i],x).addScaledVector(frames.binormals[i],y);
+      positions.push(p.x,p.y,p.z);
+    }
+  }
+  for(let i=0;i<160;i++)for(let j=0;j<8;j++){
+    const a=i*8+j,b=i*8+(j+1)%8,c=b+8,d=a+8;
+    (j===3?accent:indices).push(a,b,d,b,c,d);
+  }
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geometry.setIndex(indices.concat(accent));
+  geometry.addGroup(0,indices.length,0);
+  geometry.addGroup(indices.length,accent.length,1);
+  geometry.computeVertexNormals();
+  const metal=materials.nickel.clone();metal.side=THREE.DoubleSide;
+  const edge=materials.cobalt.clone();edge.side=THREE.DoubleSide;
+  group.add(new THREE.Mesh(geometry,[metal,edge]));
+  for(const [x,z] of [[-1.65,.92],[1.63,-.78]])box(group,x,.54,z,.8,.16,.55,materials.carbon);
+  strip(group,[[-2,.48,1.35],[0,.48,1.35],[0,.48,-1.4],[1.7,.48,-1.4]],.034);
+  box(group,-1.78,.53,1.1,.2,.08,.38,materials.cobalt);
+}
+
+function connection(group) {
+  pedestal(group,4.8,3.5);
+  const points=[[-1.5,-.82],[0,0],[1.5,.82]];
+  for(let i=0;i<points.length;i++) {
+    const [x,z]=points[i];
+    const h=1.1+i*.43;
+    box(group,x,.48+h/2,z,1.12,h,1.18,materials.nickel);
+    box(group,x,.51+h,z,.98,.13,1.04,materials.graphite);
+    box(group,x,.59+h,z,.8,.06,.86,materials.cobalt);
+    for(let j=0;j<3;j++) box(group,x-.27+j*.27,.65+h,z,.12,.06,.45,materials.nickel);
+  }
+  strip(group,[[-1.5,.5,-.82],[-.75,.5,-.82],[-.75,.5,0],[.75,.5,0],[.75,.5,.82],[1.5,.5,.82]],.04);
+}
+
+function nexus(group) {
+  pedestal(group,5.15,3.75);
+  const queue=[-.75,-.25], input=[-1.88,.95], workers=[[1.2,-1.05],[1.2,.65]], result=[-.65,1.25];
+  const routes=[
+    [[input[0],.51,input[1]],[input[0],.51,queue[1]],[queue[0],.51,queue[1]]],
+    [[queue[0],.51,queue[1]],[.28,.51,queue[1]],[.28,.51,-1.05],[1.2,.51,-1.05]],
+    [[queue[0],.51,queue[1]],[.28,.51,queue[1]],[.28,.51,.65],[1.2,.51,.65]],
+    [[1.2,.51,-1.05],[2.08,.51,-1.05],[2.08,.51,1.25],[result[0],.51,1.25]],
+    [[1.2,.51,.65],[2.08,.51,.65],[2.08,.51,1.25],[result[0],.51,1.25]]
+  ];
+  const packets=[];
+  for(const path of routes) {
+    const route=strip(group,path,.038);
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(.075,10,8), materials.white);
+    group.add(mesh); packets.push({mesh,route});
+  }
+  box(group,input[0],.73,input[1],.77,.45,.75,materials.nickel);
+  box(group,input[0],1.01,input[1],.64,.13,.64,materials.cobalt);
+  for(let i=0;i<4;i++){
+    box(group,queue[0],.64+i*.22,queue[1],1.33,.16,1.24,i===3?materials.cobalt:materials.nickel);
+  }
+  for (const [x,z] of workers) {
+    box(group,x,.66,z,1.32,.32,1.14,materials.nickel);
+    box(group,x,.97,z,1.18,.24,1.03,materials.graphite);
+    for(let i=0;i<6;i++) box(group,x-.45+i*.18,1.26,z,.09,.35,.92,materials.nickel);
+    box(group,x,1.01,z+.59,.62,.075,.05,materials.route);
+  }
+  for(let i=0;i<3;i++) box(group,result[0],.63+i*.15,result[1],1.25,.11,.66,materials.nickel);
+  return packets;
+}
+
+function fintrack(group, onTexture) {
+  pedestal(group,4.9,3.0);
+  const display = new THREE.Group();
+  display.position.set(0,2.12,-.35);
+  display.rotation.y = .12;
+  box(display,0,0,0,4.3,2.78,.19,materials.nickel);
+  box(display,0,0,.115,4.09,2.57,.055,materials.carbon);
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(3.98,2.48), materials.screen.clone());
+  screen.position.z=.153;
+  display.add(screen);
+  group.add(display);
+  box(group,0,.87,-.35,.2,.78,.26,materials.nickel);
+  box(group,0,.54,-.35,1.7,.10,1.1,materials.nickel);
+  strip(group,[[-2.18,.49,1.1],[-1.1,.49,1.1],[-1.1,.49,-.35],[0,.49,-.35]],.037);
+  // The actual repository screenshot is used as the display's texture.
+  new THREE.TextureLoader().load('images/fintrack-landing.png', texture=>{
+    texture.colorSpace=THREE.SRGBColorSpace;
+    texture.anisotropy=2;
+    screen.material.map=texture;
+    screen.material.color.set(0xffffff);
+    screen.material.toneMapped=false;
+    screen.material.needsUpdate=true;
+    onTexture();
+  },undefined,()=>{ /* A failed image leaves a simple monitor; case-study text remains available. */ });
+}
+
+function background(group) {
+  pedestal(group,4.65,3.6);
+  const positions=[[-1.27,-.8],[.1,-.8],[1.38,-.8],[-.73,.72],[.73,.72]];
+  for(let i=0;i<positions.length;i++){
+    const [x,z]=positions[i], height=1.15+(i%3)*.4;
+    box(group,x,.48+height/2,z,1.0,height,.95,i===2?materials.cobalt:materials.nickel);
+    box(group,x,.52+height,z,.87,.08,.83,materials.graphite);
+    box(group,x,.59+height,z,.55,.05,.54,materials.ceramic);
+  }
+  strip(group,[[-1.3,.5,-.8],[-1.3,.5,.72],[-.73,.5,.72],[.73,.5,.72],[1.38,.5,.72],[1.38,.5,-.8]],.038);
+}
+
+function contact(group) {
+  pedestal(group,4.5,3.4);
+  // One open frame, the final station of the same continuous route.
+  portal(group,0,.6,-.55,3.25,3.7,.34,materials.nickel);
+  portal(group,0,.66,-.88,2.9,3.35,.13,materials.cobalt);
+  box(group,0,.48,0,2.85,.045,2.8,materials.graphite);
+  strip(group,[[0,.52,1.55],[0,.52,-1.45]],.07);
+  box(group,0,.53,-1.4,.34,.07,.12,materials.white);
+}
+
+function mount() {
+  const renderer = new THREE.WebGLRenderer({canvas, antialias:true, powerPreference:'low-power'});
+  renderer.setClearColor(0x101216);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1.24;
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+  const scene = new THREE.Scene();
+  scene.background=new THREE.Color(0x101216);
+  scene.fog=new THREE.Fog(0x101216,12,32);
+  const environment=studio(renderer);
+  scene.environment=environment.texture;
+  scene.environmentIntensity=1.02;
+  scene.add(new THREE.HemisphereLight(0xdbe5ff,0x41454f,1.2));
+  const light=new THREE.DirectionalLight(0xe3e8f2,2.5);
+  light.position.set(-4,8,6);
+  scene.add(light);
+  const rim=new THREE.DirectionalLight(0x809bff,1.25);
+  rim.position.set(6,4,-6);
+  scene.add(rim);
+  gallery(scene);
+
+  const groups=[];
+  let packetMeshes=[];
+  let frame=0, last=0, elapsed=0, progress=0, desired=0, dirty=true, lost=false;
+  let enabled=!reduced.matches && !document.body.classList.contains('static');
+  let px=0,py=0,ox=0,oy=0;
+  const camera=new THREE.PerspectiveCamera(47,1,.1,55);
+  let resolution=1;
+  const makers=[arrival,connection,nexus,fintrack,background,contact];
+  makers.forEach((make,i)=>{
+    const group=new THREE.Group();
+    group.position.set(i===3?-2.65:2.65,.13,-i*STATION_SPACING);
+    scene.add(group);
+    groups.push(group);
+    if(i===2) packetMeshes=make(group);
+    else make(group,()=>{dirty=true;requestFrame();});
+    strip(scene,[[0,.16,-i*STATION_SPACING],[i===3?-2.65:2.65,.16,-i*STATION_SPACING]],.034);
+  });
+
+  function draw() {
+    const mobile=innerWidth<=760;
+    const pose=cameraAt(progress,mobile);
+    camera.position.set(pose.camera[0]+ox*.3,pose.camera[1]+oy*.15,pose.camera[2]);
+    camera.lookAt(pose.target[0],pose.target[1],pose.target[2]);
+    const current=Math.round(progress);
+    groups.forEach((group,i)=>{group.visible=Math.abs(i-current)<=1;});
+    packetMeshes.forEach(({mesh,route},i)=>{
+      mesh.position.copy(route.getPointAt((elapsed*.19+i*.19)%1));
+      mesh.position.y+=.055;
+    });
+    renderer.render(scene,camera);
+    backdrop.dataset.position=progress.toFixed(3);
+    dirty=false;
+  }
+
+  function resize() {
+    if(lost) return;
+    const {width,height}=backdrop.getBoundingClientRect();
+    resolution=Math.min(devicePixelRatio||1,width<=760?1.05:1.45);
+    renderer.setPixelRatio(resolution);
+    renderer.setSize(width,height,false);
+    camera.aspect=width/Math.max(height,1);
+    camera.fov=width<=760?39:47;
+    camera.updateProjectionMatrix();
+    dirty=true; requestFrame();
+  }
+
+  function requestFrame() {
+    if(!frame && enabled && !document.hidden && !lost) frame=requestAnimationFrame(tick);
+  }
+
+  let slowFrames=0;
+  function tick(now) {
+    frame=0;
+    if(!enabled||document.hidden||lost){last=0;return;}
+    const dt=last?Math.min((now-last)/1000,.1):0;
+    last=now;
+    elapsed+=dt;
+    // Software-rendered and lower-power devices should not sustain excessive pixel work.
+    if(dt>.045) slowFrames++; else slowFrames=Math.max(0,slowFrames-1);
+    if(slowFrames>24 && resolution>.78){
+      resolution=Math.max(.75,resolution*.78);
+      renderer.setPixelRatio(resolution); renderer.setSize(backdrop.clientWidth,backdrop.clientHeight,false);
+      slowFrames=0; dirty=true;
+    }
+    const delta=desired-progress;
+    const ease=1-Math.exp(-Math.max(dt,.016)*10);
+    progress+=delta*ease;
+    if(Math.abs(delta)<.001) progress=desired;
+    ox+=(px-ox)*ease; oy+=(py-oy)*ease;
+    if(dirty||Math.abs(delta)>.001||Math.abs(px-ox)>.01||Math.abs(py-oy)>.01||Math.round(progress)===2) draw();
+    // Outside the queue station, stop drawing once the camera has settled.
+    if(Math.abs(desired-progress)>.001||Math.abs(px-ox)>.01||Math.abs(py-oy)>.01||Math.round(progress)===2) requestFrame();
+    else last=0;
+  }
+
+  function setMotion(value) {
+    enabled=!!value&&!lost;
+    canvas.hidden=!enabled;
+    fallback.hidden=enabled;
+    if(!enabled){cancelAnimationFrame(frame);frame=last=0;return;}
+    dirty=true; requestFrame();
+  }
+
+  addEventListener('resize',resize);
+  document.addEventListener('path:scroll',event=>{desired=event.detail;dirty=true;requestFrame();});
+  document.addEventListener('path:motion',event=>setMotion(event.detail));
+  document.addEventListener('visibilitychange',()=>{last=0;dirty=true;requestFrame();});
+  addEventListener('pointermove',event=>{
+    if(event.pointerType==='touch'||!enabled) return;
+    px=event.clientX/Math.max(innerWidth,1)-.5;
+    py=event.clientY/Math.max(innerHeight,1)-.5;
+    requestFrame();
+  },{passive:true});
+  canvas.addEventListener('webglcontextlost',event=>{
+    event.preventDefault();lost=true;setMotion(false);
+    backdrop.dataset.renderer='fallback';
+    document.dispatchEvent(new Event('path:fallback'));
+  });
+  resize();
+  backdrop.dataset.renderer='webgl';
+  setMotion(enabled);
+  document.dispatchEvent(new Event('path:ready'));
+}
+
+try {
+  mount();
+} catch(error) {
+  console.warn('3D environment unavailable; using the accessible overview.',error);
+  canvas.hidden=true;
+  fallback.hidden=false;
+  backdrop.dataset.renderer='fallback';
+  document.dispatchEvent(new Event('path:fallback'));
+}

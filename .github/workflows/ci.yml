@@ -7,26 +7,32 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-24.04
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --check public/site.js
       - run: node scripts/check.mjs
-      - run: node --check public/atlas.mjs && node --check public/board.mjs && node --test scripts/simulation.test.mjs
+      - run: |
+          node --check public/site.js
+          node --check public/journey.mjs
+          node --check public/world.mjs
+          node --check public/lab.mjs
+          node --test scripts/*.test.mjs
+      - run: npm install --no-save --no-package-lock axe-core@4.10.3
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install playwright==1.51.0 pypdf==5.4.0 && python -m playwright install --with-deps chromium
+      - run: pip install playwright==1.51.0 pypdf==5.4.0 && python -m playwright install --with-deps chromium firefox webkit
       - run: python scripts/check_resume.py
-      - name: Verify real browser rendering and interaction
+      - name: Verify browser rendering and interaction
         run: |
           python -m http.server 8000 --directory public &
           python scripts/browser_smoke.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: portfolio-browser-previews
+          name: execution-path-previews
           path: artifacts/*.png
           if-no-files-found: ignore
