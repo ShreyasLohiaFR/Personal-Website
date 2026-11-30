@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 700">
+  <defs>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#333a36"/><stop offset=".22" stop-color="#e2e6db"/><stop offset=".39" stop-color="#6e7870"/><stop offset=".59" stop-color="#161e19"/><stop offset=".79" stop-color="#b9c7b8"/><stop offset="1" stop-color="#505b51"/></linearGradient>
+    <linearGradient id="edge" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#414d42"/><stop offset=".6" stop-color="#d5e3ce"/><stop offset="1" stop-color="#7a8d71"/></linearGradient>
+    <radialGradient id="shadow"><stop stop-color="#000" stop-opacity=".75"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+  </defs>
+  <ellipse cx="352" cy="594" rx="230" ry="42" fill="url(#shadow)"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M352 199C110 83 64 436 259 466C422 492 565 359 478 224C386 77 186 165 184 337C182 532 484 621 543 425C611 202 361 110 267 292C174 470 339 581 442 444C544 309 470 143 352 199Z" stroke="#151b16" stroke-width="82"/>
+    <path d="M352 199C110 83 64 436 259 466C422 492 565 359 478 224C386 77 186 165 184 337C182 532 484 621 543 425C611 202 361 110 267 292C174 470 339 581 442 444C544 309 470 143 352 199Z" stroke="url(#metal)" stroke-width="65"/>
+    <path d="M352 199C110 83 64 436 259 466C422 492 565 359 478 224C386 77 186 165 184 337C182 532 484 621 543 425C611 202 361 110 267 292C174 470 339 581 442 444C544 309 470 143 352 199Z" stroke="url(#edge)" stroke-width="2" transform="translate(-17 -12)"/>
+    <path d="M184 337C182 532 484 621 543 425" stroke="#bbdba1" stroke-width="3" transform="translate(-17 -12)"/>
+  </g>
+</svg>

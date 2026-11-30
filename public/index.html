@@ -3,34 +3,75 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Shreyas Prakash Lohia — computer science undergraduate at NIT Warangal. Selected software engineering projects, systems and full-stack development.">
-  <meta name="theme-color" content="#101713">
+  <meta name="description" content="Shreyas Prakash Lohia — computer science at NIT Warangal. Distributed systems, reliable backends and full-stack engineering.">
+  <meta name="theme-color" content="#111311">
   <title>Shreyas Prakash Lohia — Software Engineering</title>
   <link rel="icon" href="mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css">
-  <script defer src="site.js"></script>
+  <link rel="stylesheet" href="studio.css">
+  <script type="module" src="relay.mjs"></script>
   <script type="module" src="scene.mjs"></script>
 </head>
-<body class="portfolio">
+<body>
   <a class="skip" href="#main">Skip to content</a>
-  <header class="site-header">
-    <a class="wordmark" href="#top" aria-label="Shreyas Lohia home"><span class="monogram">sl<span>.</span></span><span class="wordmark-text">Shreyas Lohia<small>Software engineering</small></span></a>
+  <header class="header shell">
+    <a class="signature" href="#top" aria-label="Shreyas Lohia home">SL<span>.</span></a>
+    <span class="header-location">NIT WARANGAL / CSE</span>
     <nav aria-label="Primary navigation">
-      <a href="#work">Work</a><a href="#about">About</a><a href="#contact">Contact</a><a class="resume-link" href="resume.html">Résumé <span aria-hidden="true">↗</span></a>
+      <a href="#work">Work</a>
+      <a href="#about">About</a>
+      <a href="#contact">Contact</a>
+      <a class="nav-resume" href="resume.html">Résumé <span aria-hidden="true">↗</span></a>
     </nav>
   </header>
   <main id="main">
     <section class="hero shell" id="top" aria-labelledby="intro">
       <div class="hero-copy">
-        <div class="kicker"><span class="availability-dot"></span> OPEN TO SUMMER 2027 INTERNSHIPS</div>
+        <p class="eyebrow"><span class="dot"></span> AVAILABLE / SUMMER 2027</p>
         <p class="hero-name">Shreyas Prakash Lohia</p>
-        <h1 id="intro">Building systems<br>that <em>work.</em></h1>
-        <p class="hero-sub">Computer science at NIT Warangal. Interested in reliable backends, distributed computing and the interfaces that make them useful.</p>
-        <div class="hero-actions"><a class="button primary" href="#work">Explore my work <span aria-hidden="true">↓</span></a><a class="button quiet" href="resume.html">View résumé <span aria-hidden="true">↗</span></a></div>
-        <div class="hero-meta"><span>NIT Warangal · B.Tech CSE</span><span>Expected graduation 2028</span></div>
+        <h1 id="intro">Systems.<br> <em>In motion.</em></h1>
+        <p class="intro">Computer science at NIT Warangal. I’m interested in the engineering behind dependable software — from distributed task execution to useful, secure interfaces.</p>
+        <div class="hero-actions">
+          <a class="pill primary" href="#work">Explore projects <span aria-hidden="true">↘</span></a>
+          <a class="pill secondary" href="resume.html">View résumé <span aria-hidden="true">↗</span></a>
+        </div>
       </div>
-      <figure class="hero-art" id="system-model" aria-labelledby="model-caption">
-        <div class="art-head"><span>FIG. 01 / SYSTEMS IN MOTION</span><span>01 — 2026</span></div>
+      <figure class="relay" aria-labelledby="relay-caption">
+        <div class="relay-stage">
+          <img class="relay-fallback" src="relay.svg" alt="" width="700" height="700">
+          <canvas id="relay-canvas" aria-hidden="true" hidden></canvas>
+          <div class="relay-index" aria-hidden="true"><span>OBJECT 01</span><span>RELAY / Ti</span></div>
+        </div>
+        <figcaption id="relay-caption"><span>01 / Relay</span><span>Procedural 3D study of continuous flow</span></figcaption>
+        <button id="motion-toggle" class="motion-toggle" type="button" hidden aria-pressed="false">Pause motion</button>
+      </figure>
+      <div class="hero-footer"><span>B.TECH CSE · CLASS OF 2028</span><a href="#work">SCROLL TO EXPLORE <span aria-hidden="true">↓</span></a><span>PORTFOLIO / 2026</span></div>
+    </section>
+
+    <section class="work" id="work" aria-labelledby="work-title">
+      <div class="shell">
+        <div class="section-head">
+          <div><p class="eyebrow">01 / ENGINEERING</p><h2 id="work-title">Selected work<span>.</span></h2></div>
+          <p>Two projects with source code, design decisions and reproducible test evidence. Built around real engineering constraints.</p>
+        </div>
+        <article class="case nexus">
+          <div class="case-head"><span>01 — DISTRIBUTED SYSTEMS / ML</span><span>SELF-HOSTED</span></div>
+          <div class="case-grid">
+            <div class="case-copy">
+              <h3>Nexus</h3>
+              <p class="lead">Durable task execution and ML inference</p>
+              <p>A Java service with a PostgreSQL-backed priority queue, concurrent workers, retries, lease-based recovery and Python digit classification.</p>
+              <div class="metrics">
+                <div><strong>9,000</strong><span>benchmark jobs completed</span></div>
+                <div><strong>0</strong><span>failed benchmark jobs</span></div>
+                <div><strong>97.78%</strong><span>held-out digit accuracy</span></div>
+              </div>
+              <p class="detail-copy">Nine 1,000-job CI trials across 1, 2 and 4 worker processes. Median observed throughput at two workers: 522.44 jobs/s. Short CI workloads, not production capacity. Accuracy on 450 held-out digits, not general handwriting.</p>
+              <p class="detail-copy">Lease fencing prevents stale writes after worker failure. At-least-once execution, deliberately side-effect-free tasks. Authenticated Prometheus metrics and Grafana monitoring verified locally; no public backend deployment.</p>
+              <ul class="stack"><li>Java</li><li>Spring Boot</li><li>PostgreSQL</li><li>FastAPI</li><li>Docker</li></ul>
+              <div class="case-links"><a href="https://github.com/ShreyasLohiaFR/Nexus-Distributed-Task-Execution-ML-Inference-Platform" target="_blank" rel="noopener noreferrer">Source ↗</a><a href="https://github.com/ShreyasLohiaFR/Nexus-Distributed-Task-Execution-ML-Inference-Platform/actions/runs/45570285078" target="_blank" rel="noopener noreferrer">Verified CI &amp; benchmarks ↗</a><a href="https://github.com/ShreyasLohiaFR/Nexus-Distributed-Task-Execution-ML-Inference-Platform/blob/main/docs/observability.md" target="_blank" rel="noopener noreferrer">Monitoring setup ↗</a></div>
+            </div>
+            <figure class="simulation" id="system-model" aria-labelledby="model-caption">
+        <div class="art-head"><span>NEXUS / QUEUE LAB</span><span>ILLUSTRATION</span></div>
         <div class="scene-stage" aria-hidden="true">
         <canvas id="system-canvas" hidden></canvas>
         <svg class="scene-fallback" viewBox="0 0 470 425" xmlns="http://www.w3.org/2000/svg">
@@ -50,70 +91,39 @@
           <p id="model-status" role="status">Ready. Two simulated workers, one shared queue.</p>
         </div>
       </figure>
-    </section>
-
-    <section id="work" class="shell work" aria-labelledby="work-title">
-      <div class="section-heading"><div><p class="kicker">01 / SELECTED WORK</p><h2 id="work-title">Selected <em>work.</em></h2></div><p>Two projects, with source code, design decisions and independently recorded test evidence.</p></div>
-      <article class="project reveal">
-        <div class="project-copy">
-          <div class="project-index">01 <span> / </span> SYSTEMS &amp; ML</div>
-          <h3>Nexus</h3>
-          <p class="project-lead">Distributed task execution and ML inference</p>
-          <p>A self-hosted Java platform with a PostgreSQL-backed priority queue, concurrent workers, retries, lease-based crash recovery and a Python digit-classification service.</p>
-          <div class="metrics"><div><strong>9,000</strong><span>benchmark jobs completed</span></div><div><strong>0</strong><span>failed benchmark jobs</span></div><div><strong>97.78%</strong><span>held-out model accuracy</span></div></div>
-          <p class="evidence">Measured in GitHub Actions on Nov 25, 2026: nine 1,000-job trials across 1, 2 and 4 worker processes; median observed throughput at two workers was 522.44 jobs/s. Short CI workloads, not production capacity. Accuracy is on 450 held-out digits, not general handwriting.</p>
-          <p>Lease fencing rejects stale worker writes after a crash. Execution is at least once, not exactly once; the supported tasks are deliberately side-effect-free. Authenticated Prometheus metrics and a six-panel Grafana dashboard were verified locally. No public Nexus deployment.</p>
-          <ul class="stack"><li>Java</li><li>Spring Boot</li><li>PostgreSQL</li><li>FastAPI</li><li>Docker</li></ul>
-          <div class="project-links"><a href="https://github.com/ShreyasLohiaFR/Nexus-Distributed-Task-Execution-ML-Inference-Platform" target="_blank" rel="noopener noreferrer">Source code ↗</a><a href="https://github.com/ShreyasLohiaFR/Nexus-Distributed-Task-Execution-ML-Inference-Platform/actions/runs/45570285078" target="_blank" rel="noopener noreferrer">Verified CI &amp; benchmarks ↗</a><a href="https://github.com/ShreyasLohiaFR/Nexus-Distributed-Task-Execution-ML-Inference-Platform/blob/main/docs/observability.md" target="_blank" rel="noopener noreferrer">Local monitoring setup ↗</a></div>
-        </div>
-        <div class="project-visual nexus-visual" role="img" aria-label="Nexus architectural diagram. Browser and API submit to PostgreSQL queue; concurrent workers claim jobs; a Python service handles digit inference.">
-          <div class="visual-top"><span>NEXUS / ARCHITECTURE</span><span>SCHEMATIC</span></div>
-          <svg viewBox="0 0 540 350" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0L6 3 0 6" fill="none" stroke="#a9c7df"/></marker><pattern id="nxgrid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" stroke="#a9c7df" opacity=".08" fill="none"/></pattern></defs>
-            <rect width="540" height="350" fill="url(#nxgrid)"/>
-            <g stroke="#a9c7df" stroke-width="1.5" fill="none" marker-end="url(#arrow)"><path d="M150 78H220"/><path d="M315 106V145"/><path d="M268 204V239"/><path d="M315 204V221H407V239"/><path d="M200 270H137"/></g>
-            <g fill="#172837" stroke="#597c99"><rect x="30" y="50" width="120" height="56" rx="5"/><rect x="220" y="50" width="190" height="56" rx="5"/><rect x="210" y="145" width="210" height="59" rx="5"/><rect x="200" y="239" width="135" height="62" rx="5"/><rect x="350" y="239" width="115" height="62" rx="5"/><rect x="15" y="239" width="122" height="62" rx="5"/></g>
-            <g fill="#e3eaf0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14"><text x="90" y="82">Console</text><text x="315" y="74">Spring Boot API</text><text x="315" y="91" fill="#9bb3c4" font-size="10">auth · validation · submit</text><text x="315" y="170">PostgreSQL queue</text><text x="315" y="189" font-size="10" fill="#9bb3c4">priority · leases · results</text><text x="267" y="266">Worker 01</text><text x="267" y="283" fill="#9bb3c4" font-size="10">concurrent execution</text><text x="407" y="266">Worker 02</text><text x="407" y="283" fill="#9bb3c4" font-size="10">parallel claims</text><text x="76" y="265">Python ML</text><text x="76" y="282" font-size="10" fill="#9bb3c4">digit inference</text></g>
-          </svg>
-          <div class="visual-bottom"><span class="tiny-dot"></span> CI-verified browser &amp; crash recovery <a href="https://github.com/ShreyasLohiaFR/Nexus-Distributed-Task-Execution-ML-Inference-Platform/actions/runs/45570285078" aria-label="Open Nexus verification" target="_blank" rel="noopener noreferrer">↗</a></div>
-        </div>
-      </article>
-      <article class="project reveal">
-        <div class="project-copy">
-          <div class="project-index">02 <span> / </span> FULL-STACK</div>
-          <h3>FinTrack</h3>
-          <p class="project-lead">Personal finance tracking</p>
-          <p>A deployed MERN application for recording transactions, monitoring monthly budgets and exploring spending patterns, with authenticated, account-scoped REST APIs.</p>
-          <p>Filtering, pagination, CSV export and aggregation support the workflow from transaction entry to analysis. Account ownership is checked server-side; a previous merged release passed 125 integration tests and both production dependency audits.</p>
-          <ul class="stack"><li>React</li><li>Node.js</li><li>Express</li><li>MongoDB</li><li>Render</li></ul>
-          <div class="project-links"><a href="https://fintrack-tn0w.onrender.com/" target="_blank" rel="noopener noreferrer">Live application ↗</a><a href="https://github.com/ShreyasLohiaFR/Fintrack" target="_blank" rel="noopener noreferrer">Source code ↗</a><a href="https://github.com/ShreyasLohiaFR/Fintrack/actions/runs/45575247634" target="_blank" rel="noopener noreferrer">Verified CI ↗</a></div>
-        </div>
-        <div class="project-visual finance-visual" role="img" aria-label="FinTrack workflow schematic, not real financial data: record transactions, aggregate data, analyze budgets.">
-          <div class="visual-top"><span>FINTRACK / DATA FLOW</span><span>SCHEMATIC</span></div>
-          <svg viewBox="0 0 540 350" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <defs><pattern id="ftgrid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" stroke="#e3bd86" opacity=".07" fill="none"/></pattern></defs><rect width="540" height="350" fill="url(#ftgrid)"/>
-            <g fill="#2b241b" stroke="#8b7659"><rect x="34" y="56" width="472" height="242" rx="7"/><path d="M34 91H506M186 91V298"/><rect x="205" y="112" width="280" height="81" rx="4"/><rect x="205" y="209" width="280" height="70" rx="4"/></g>
-            <g fill="#f0d4aa" font-family="system-ui,sans-serif"><text x="51" y="79" font-size="12" font-weight="700">FinTrack</text><text x="50" y="119" font-size="12">01 / Record</text><text x="50" y="157" font-size="12">02 / Categorize</text><text x="50" y="195" font-size="12">03 / Analyze</text><text x="50" y="233" font-size="12">04 / Export</text><text x="220" y="132" font-size="10" letter-spacing="1">BUDGET PROGRESS</text><text x="220" y="229" font-size="10" letter-spacing="1">TRANSACTION HISTORY</text></g>
-            <g fill="#bfa273"><rect x="220" y="145" width="160" height="7" rx="3"/><rect x="220" y="161" width="104" height="7" rx="3"/><rect x="220" y="177" width="208" height="7" rx="3"/></g>
-            <g stroke="#a99370" stroke-width="3" stroke-linecap="round"><path d="M222 244H365M414 244H467M222 258H335M423 258H467M222 271H385M405 271H467"/></g>
-            <g fill="#f0d4aa"><circle cx="480" cy="73" r="3"/><circle cx="469" cy="73" r="3"/><circle cx="458" cy="73" r="3"/></g>
-          </svg>
-          <div class="visual-bottom"><span class="tiny-dot"></span> Live deployment <a href="https://fintrack-tn0w.onrender.com/" aria-label="Open live FinTrack application" target="_blank" rel="noopener noreferrer">↗</a></div>
-        </div>
-      </article>
-    </section>
-
-    <section id="about" class="shell about reveal" aria-labelledby="about-title">
-      <div><p class="kicker">02 / BACKGROUND</p><h2 id="about-title">Learning by<br><em>building.</em></h2><p class="about-text">I study Computer Science and Engineering at the National Institute of Technology Warangal. My interests sit at the intersection of backend engineering, distributed systems and full-stack development. I’m looking for a Summer 2027 software engineering internship where I can learn from experienced engineers and contribute to real products.</p></div>
-      <div class="about-details">
-        <div class="detail"><span>EDUCATION</span><h3>NIT Warangal</h3><p>B.Tech · Computer Science &amp; Engineering<br>Expected graduation: 2028</p></div>
-        <div class="detail"><span>LANGUAGES</span><p>C++ · Java · Python · JavaScript · SQL</p></div>
-        <div class="detail"><span>FRAMEWORKS &amp; TOOLS</span><p>Spring Boot · FastAPI · React · Node.js · Express · PostgreSQL · MongoDB · MySQL · Docker · Git · GitHub Actions</p></div>
-        <div class="detail"><span>CORE COURSEWORK</span><p>Data structures and algorithms · Operating systems · Databases · Computer networks · Distributed computing · Software testing</p></div>
+          </div>
+        </article>
+        <article class="case finance">
+          <div class="case-head"><span>02 — FULL-STACK / FINANCE</span><span>LIVE APPLICATION</span></div>
+          <div class="case-grid">
+            <div class="case-copy">
+              <h3>FinTrack</h3>
+              <p class="lead">Personal finance, with clear boundaries</p>
+              <p>A deployed MERN application for recording transactions, monitoring monthly budgets and exploring spending patterns through authenticated, account-scoped REST APIs.</p>
+              <p>Filtering, pagination, CSV export and aggregation support the workflow from transaction entry to analysis. Account ownership is checked server-side.</p>
+              <div class="finance-stat"><strong>125</strong><span>integration tests passed in a verified merged release, plus both production dependency audits.</span></div>
+              <ul class="stack"><li>React</li><li>Node.js</li><li>Express</li><li>MongoDB</li><li>Render</li></ul>
+              <div class="case-links"><a href="https://fintrack-tn0w.onrender.com/" target="_blank" rel="noopener noreferrer">Live application ↗</a><a href="https://github.com/ShreyasLohiaFR/Fintrack" target="_blank" rel="noopener noreferrer">Source ↗</a><a href="https://github.com/ShreyasLohiaFR/Fintrack/actions/runs/45575247634" target="_blank" rel="noopener noreferrer">Verified CI ↗</a></div>
+            </div>
+            <figure class="product-shot">
+              <div class="product-stage"><div class="browser-frame"><div class="browser-top"><i></i><i></i><i></i><span>FINTRACK / APPLICATION</span></div><img src="images/fintrack-landing.png" alt="Actual FinTrack application landing page screenshot" loading="lazy" decoding="async"></div></div>
+              <figcaption>Actual application screenshot · from the FinTrack repository</figcaption>
+            </figure>
+          </div>
+        </article>
       </div>
     </section>
-    <section id="contact" class="shell contact reveal"><p class="kicker">03 / LET’S CONNECT</p><h2>Let’s build<br><em>something useful.</em></h2><p>Open to Summer 2027 software engineering opportunities.</p><div class="contact-links"><a href="https://www.linkedin.com/in/shreyas-prakash-lohia/" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a><a href="https://github.com/ShreyasLohiaFR" target="_blank" rel="noopener noreferrer">GitHub ↗</a><a href="https://leetcode.com/u/Shreyas_Lohia/" target="_blank" rel="noopener noreferrer">LeetCode ↗</a><a href="resume.html">View résumé ↗</a></div></section>
+    <section id="about" class="about shell" aria-labelledby="about-title">
+      <div><p class="eyebrow">02 / BACKGROUND</p><h2 id="about-title">Always<br> <em>learning.</em></h2><p>I study Computer Science and Engineering at the National Institute of Technology Warangal. I’m interested in backend engineering, distributed systems and full-stack development, and looking for a Summer 2027 internship where I can learn from experienced engineers and contribute to real products.</p></div>
+      <dl>
+        <div><dt>Education</dt><dd>NIT Warangal · B.Tech CSE<br>Expected graduation 2028</dd></div>
+        <div><dt>Languages</dt><dd>C++ · Java · Python · JavaScript · SQL</dd></div>
+        <div><dt>Frameworks &amp; tools</dt><dd>Spring Boot · FastAPI · React · Node.js · Express · PostgreSQL · MongoDB · MySQL · Docker · Git · GitHub Actions</dd></div>
+        <div><dt>Coursework</dt><dd>Data structures and algorithms · Operating systems · Databases · Computer networks · Distributed computing · Software testing</dd></div>
+      </dl>
+    </section>
+    <section id="contact" class="contact" aria-labelledby="contact-title"><div class="shell contact-inner"><div><p class="eyebrow">03 / CONTACT</p><h2 id="contact-title">Let’s talk<span>.</span></h2><p>Open to Summer 2027 software engineering opportunities.</p></div><div class="contact-links"><a href="https://www.linkedin.com/in/shreyas-prakash-lohia/" target="_blank" rel="noopener noreferrer">LinkedIn <span>↗</span></a><a href="https://github.com/ShreyasLohiaFR" target="_blank" rel="noopener noreferrer">GitHub <span>↗</span></a><a href="https://leetcode.com/u/Shreyas_Lohia/" target="_blank" rel="noopener noreferrer">LeetCode <span>↗</span></a><a href="resume.html">View résumé <span>↗</span></a></div></div></section>
   </main>
-  <footer class="shell footer"><span>© <span id="year">2026</span> Shreyas Prakash Lohia</span><span>Portfolio · Software engineering</span><a href="#top">Back to top ↑</a></footer>
+  <footer class="footer shell"><span>© 2026 Shreyas Prakash Lohia</span><span>Designed for clarity. Built for exploration.</span><a href="#top">Back to top ↑</a></footer>
 </body>
 </html>
