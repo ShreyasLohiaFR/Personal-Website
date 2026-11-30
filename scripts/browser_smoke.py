@@ -22,7 +22,7 @@ def go_chapter(page, index):
 
 def go_fraction(page, progress):
     page.evaluate("""p => {
-        const sections = Array.from(document.querySelectorAll('[data-chapter]'));
+        const sections = Array.from(document.querySelectorAll('main > section[data-chapter]'));
         const header = document.querySelector('.topbar').offsetHeight;
         const a = Math.floor(p), b = Math.min(a + 1, sections.length - 1);
         const from = sections[a].getBoundingClientRect().top + scrollY - header;
@@ -36,7 +36,7 @@ def go_fraction(page, progress):
         print("Transition stalled:", progress, page.evaluate("""() => ({
             scroll: scrollY, position: document.querySelector('.world').dataset.position,
             desired: document.querySelector('.world').dataset.desired,
-            starts: [...document.querySelectorAll('[data-chapter]')].map(s=>s.getBoundingClientRect().top+scrollY-document.querySelector('.topbar').offsetHeight)
+            starts: [...document.querySelectorAll('main > section[data-chapter]')].map(s=>s.getBoundingClientRect().top+scrollY-document.querySelector('.topbar').offsetHeight)
         })"""), flush=True)
         raise
     return [float(v) for v in page.locator(".world").get_attribute("data-form").split(",")]
@@ -66,6 +66,7 @@ with sync_playwright() as p:
     assert "Shreyas" in page.locator("h1").inner_text()
     assert page.get_by_role("link", name="View resume").get_attribute("href") == "resume.pdf"
     assert page.locator("#world-canvas").count() == 1
+    assert page.locator("main > section[data-chapter]").count() == 6
     assert page.locator(".scene-label, .chapter-foot, .chapter-rail").count() == 0
     assert page.locator("#about .about-stack").count() == 1
     page.evaluate("document.fonts.ready")

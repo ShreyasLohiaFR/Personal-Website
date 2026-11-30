@@ -1,6 +1,6 @@
 import { chapterProgress } from './timeline.mjs';
 
-const sections = [...document.querySelectorAll('[data-chapter]')];
+const sections = [...document.querySelectorAll('main > section[data-chapter]')];
 const nav = [...document.querySelectorAll('nav a[href^="#"]')];
 const bar = document.querySelector('.progress');
 const header = document.querySelector('.topbar');
