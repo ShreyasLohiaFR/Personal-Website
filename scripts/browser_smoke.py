@@ -45,6 +45,7 @@ with sync_playwright() as p:
     assert "Shreyas" in page.locator("h1").inner_text()
     assert page.get_by_role("link", name="View resume").get_attribute("href") == "resume.pdf"
     assert page.locator("#world-canvas").count() == 1
+    assert page.locator(".scene-label, .chapter-foot, .chapter-rail").count() == 0
     page.evaluate("document.fonts.ready")
     page.locator(".project-index").scroll_into_view_if_needed()
     page.wait_for_function("Array.from(document.querySelectorAll('.project-index img')).every(img => img.naturalWidth > 0)")
@@ -52,7 +53,7 @@ with sync_playwright() as p:
     for index, name in enumerate(CHAPTERS):
         go_chapter(page, index)
         assert page.locator(f'#{name} h1, #{name} h2').is_visible()
-        assert page.locator(f'[data-rail="{index}"]').get_attribute("aria-current") == "location"
+        assert page.locator("body").get_attribute("data-chapter") == str(index)
         page.screenshot(path=str(ART / f"desktop-{index + 1:02}-{name}.png"), animations="disabled")
     go_chapter(page, 0)
     assert int(page.locator(".world").get_attribute("data-draw-calls")) > 0

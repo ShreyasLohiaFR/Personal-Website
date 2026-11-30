@@ -12,7 +12,7 @@
               <div class="lab-node result"><span>Done</span><strong id="done-count">0</strong><div id="done-tiles" class="tiles" aria-hidden="true"></div></div>
             </div>
             <div id="lab-controls" hidden class="lab-controls"><button id="run-jobs" class="button solid" type="button">Run six jobs <span aria-hidden="true">↗</span></button><button id="reset-jobs" class="button outline" type="button">Reset</button></div>
-            <figcaption id="model-status" role="status">Illustration: one shared queue, two workers, one results store.</figcaption>
+            <figcaption id="model-status" aria-live="polite">Illustration: one shared queue, two workers, one results store.</figcaption>
           </figure></section>
 <section class="case-block"><h2>Recovering from failure</h2>
 <p>A worker may disappear after claiming a job. Step through an illustrative lease recovery scenario to see why the next worker can finish the task without accepting a stale result from the first one.</p>

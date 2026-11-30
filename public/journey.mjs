@@ -1,7 +1,6 @@
 import { chapterProgress } from './timeline.mjs';
 
 const sections = [...document.querySelectorAll('[data-chapter]')];
-const rails = [...document.querySelectorAll('[data-rail]')];
 const nav = [...document.querySelectorAll('nav a[href^="#"]')];
 const bar = document.querySelector('.progress');
 const header = document.querySelector('.topbar');
@@ -36,10 +35,6 @@ function refresh() {
   bar.style.transform = 'scaleX(' + Math.min(1, Math.max(0, scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight))) + ')';
   if (active !== current) {
     current = active;
-    for (const rail of rails) {
-      if (Number(rail.dataset.rail) === active) rail.setAttribute('aria-current', 'location');
-      else rail.removeAttribute('aria-current');
-    }
     for (const link of nav) {
       const id = link.getAttribute('href');
       const selected = id === '#work' ? active >= 1 && active <= 3 : id === '#' + sections[active].id;

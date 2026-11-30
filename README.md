@@ -41,3 +41,5 @@ Startup policy: the initial desktop view uses original SVG artwork, then loads t
 Art direction refinement: distinct chapter compositions, varied camera heights, brushed-metal detail, HDR studio reflections, instanced PCB connectors and cooling fins, and a thin-bezel display. Desktop pixel budget adapts to capability rather than guaranteeing native 4K.
 
 Choreography refinement: the project index includes a conceptual Nexus thumbnail and the real FinTrack landing image. The work station branches into a compute stack and interface; the background station is an exploded layered assembly, and contact is a floor-integrated threshold. Chapter-specific camera holds preserve reading time. These procedural assets are illustrative rather than photorealistic hardware photography.
+
+Studio refinement: remove decorative chapter numbering, redundant scene labels and footer overlays; integrate navigation into a single header; shorten homepage copy while retaining evidence and caveats in dedicated case studies. The continuous landscape replaces the rectangular showroom structure. Scene and typography are independently accessible. No claim of photorealistic assets.
