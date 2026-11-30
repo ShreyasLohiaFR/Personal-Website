@@ -252,7 +252,7 @@ function mount() {
 
   canvas.hidden = false;
   resize();
-  fallback.hidden = true;
+  fallback.setAttribute('hidden', '');
   toggle.hidden = false;
   stage.dataset.renderer = 'webgl';
   updateMotion();
@@ -280,7 +280,7 @@ function mount() {
     lost = true;
     cancelAnimationFrame(frame);
     canvas.hidden = toggle.hidden = true;
-    fallback.hidden = false;
+    fallback.removeAttribute('hidden');
     stage.dataset.renderer = 'fallback';
   });
 }
@@ -291,7 +291,7 @@ if (canvas && stage && fallback && toggle) {
   } catch (error) {
     console.warn('3D model unavailable; using the static illustration.', error);
     canvas.hidden = toggle.hidden = true;
-    fallback.hidden = false;
+    fallback.removeAttribute('hidden');
     stage.dataset.renderer = 'fallback';
   }
 }
