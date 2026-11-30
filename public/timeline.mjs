@@ -8,10 +8,10 @@ export const poses=[
  {camera:[.1,3.3,11.8],target:[-1.8,2.2,0]}
 ];
 export const forms=[
- {spread:0,board:0,screen:0,scale:1.03,lift:2.45,yaw:-.34,pitch:.06,roll:-.13,turn:0},
+ {spread:0,board:0,screen:0,scale:1.11,lift:2.65,yaw:-.58,pitch:.13,roll:-.16,turn:0},
  {spread:.78,board:0,screen:0,scale:.97,lift:2.45,yaw:.48,pitch:.19,roll:-.23,turn:.45},
- {spread:.12,board:1,screen:0,scale:.42,lift:3.32,yaw:-.4,pitch:.08,roll:-.1,turn:.8},
- {spread:0,board:0,screen:1,scale:.39,lift:3.45,yaw:.36,pitch:.04,roll:.08,turn:1.15},
+ {spread:0,board:1,screen:0,scale:.44,lift:.10,yaw:0,pitch:-1.5707963267948966,roll:0,turn:.8},
+ {spread:0,board:0,screen:1,scale:.45,lift:.12,yaw:0,pitch:-1.5707963267948966,roll:0,turn:1.15},
  {spread:1.0,board:0,screen:0,scale:.93,lift:2.52,yaw:-.5,pitch:.2,roll:-.18,turn:1.6},
  {spread:0,board:0,screen:0,scale:1.03,lift:2.48,yaw:-.08,pitch:.04,roll:0,turn:2}
 ];

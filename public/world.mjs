@@ -199,11 +199,11 @@ function landscape(scene) {
   for(let i=0;i<a.count;i++){
     const x=a.getX(i),z=a.getZ(i),r=Math.hypot(x,z);
     const edge=Math.max(0,r-4.4);
-    const ridge=Math.sin(x*.8+z*.27)*.35+Math.sin(x*1.83-z*.73)*.14+Math.sin(x*3.1+z*2.2)*.055;
+    const ridge=Math.sin(x*.8+z*.27)*.35+Math.sin(x*1.83-z*.73)*.14+Math.sin(x*3.1+z*2.2)*.085+Math.sin(x*6.2-z*4.1)*.026;
     a.setY(i,-.22+Math.min(2.5,edge*.13)*(1+ridge));
   }
   g.computeVertexNormals();
-  const floor=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0x252a32,roughness:.96,metalness:.04,bumpMap:micro,bumpScale:.075}));
+  const floor=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0x333943,roughness:.94,metalness:.06,bumpMap:micro,bumpScale:.09}));
   floor.receiveShadow=true;scene.add(floor);
   // Soft grounding shadow remains available even when dynamic shadow maps are off.
   const mat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,
@@ -285,9 +285,9 @@ function fintrack(group, onTexture) {
 function mount() {
   const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure=1.18;renderer.outputColorSpace=THREE.SRGBColorSpace;
+  renderer.toneMappingExposure=1.09;renderer.outputColorSpace=THREE.SRGBColorSpace;
   const scene=new THREE.Scene();scene.background=new THREE.Color(0x101216);
-  scene.fog=new THREE.FogExp2(0x101216,.041);
+  scene.fog=new THREE.FogExp2(0x101216,.035);
   const env=studio(renderer);scene.environment=env.texture;scene.environmentIntensity=.85;
   scene.add(new THREE.HemisphereLight(0xe4e8ef,0x252831,.85));
   const key=new THREE.DirectionalLight(0xffe9d3,2.65);
@@ -307,7 +307,7 @@ function mount() {
     const mobile=innerWidth<=760,pose=cameraAt(progress,mobile),form=formAt(progress);
     camera.position.set(pose.camera[0]+ox*.22,pose.camera[1]+oy*.12,pose.camera[2]);
     camera.lookAt(...pose.target);
-    core.root.position.set(0,form.lift,-1.4*Math.max(form.board,form.screen));
+    core.root.position.set(0,form.lift,.45*Math.max(form.board,form.screen));
     core.root.scale.setScalar(form.scale);
     core.root.rotation.set(form.pitch,form.yaw,form.roll);
     core.rear.position.z=-.4-form.spread*.7;
@@ -315,10 +315,10 @@ function mount() {
     core.face.position.z=.43+form.spread*.8;
     core.rotor.rotation.z=form.turn;
     board.visible=form.board>.005;board.scale.setScalar(Math.max(.005,form.board));
-    board.position.set(0,lerp(-.3,.14,form.board),lerp(-1.5,.55,form.board));
+    board.position.set(0,lerp(-.3,.36,form.board),lerp(-1.5,.45,form.board));
     board.rotation.y=lerp(-.45,.14,form.board);
     display.visible=form.screen>.005;display.scale.setScalar(Math.max(.005,form.screen));
-    display.position.set(0,lerp(-.25,.3,form.screen),lerp(-1.2,.4,form.screen));
+    display.position.set(0,lerp(-.25,.45,form.screen),lerp(-1.2,.45,form.screen));
     display.rotation.y=lerp(.5,-.06,form.screen);
     key.position.set(lerp(-5,-2,form.screen),7.5,5.5);
     rim.intensity=lerp(2.0,.75,form.screen);

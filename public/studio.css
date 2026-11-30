@@ -104,3 +104,6 @@
  .journey.immersive .chapter { background:linear-gradient(90deg,#101216f5 0%,#101216df 23%,#10121680 40%,#1012160a 59%,transparent 74%); }
  .journey.immersive .chapter.reverse { background:linear-gradient(270deg,#101216f5 0%,#101216df 23%,#10121680 40%,#1012160a 59%,transparent 74%); }
 }
+
+.journey .about .about-stack{border-top:1px solid var(--line);padding-top:18px;line-height:1.65;}
+@media(max-width:760px){.journey.immersive .about .chapter-inner{min-height:max(760px,100svh);padding-bottom:300px;}}

@@ -59,6 +59,7 @@ with sync_playwright() as p:
     assert page.get_by_role("link", name="View resume").get_attribute("href") == "resume.pdf"
     assert page.locator("#world-canvas").count() == 1
     assert page.locator(".scene-label, .chapter-foot, .chapter-rail").count() == 0
+    assert page.locator("#about .about-stack").count() == 1
     page.evaluate("document.fonts.ready")
     page.locator(".project-index").scroll_into_view_if_needed()
     page.wait_for_function("Array.from(document.querySelectorAll('.project-index img')).every(img => img.naturalWidth > 0)")
