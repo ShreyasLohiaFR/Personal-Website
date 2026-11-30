@@ -1,6 +1,6 @@
 # Personal engineering portfolio
 
-An editorial, static portfolio with a procedural Three.js hardware model and a deterministic interactive task queue. The typography, blue routing motif, project figures and printable résumé share one visual language. Content and native disclosure controls remain usable without JavaScript or WebGL.
+An editorial, static portfolio with a procedural Three.js hardware model and a deterministic interactive task queue. The typography, blue routing motif, project figures and printable resume share one visual language. Content and native disclosure controls remain usable without JavaScript or WebGL.
 
 ## Local development
 
@@ -16,10 +16,11 @@ Use Node.js 22. To reproduce browser checks, install Python 3.12, Playwright 1.5
 
 ## Structure
 
-- public/index.html and atlas.css — homepage, case studies, résumé styles and responsive layout.
+- public/index.html and atlas.css — homepage, case studies, resume styles and responsive layout.
 - public/board.mjs — procedural hardware geometry, lighting and motion controls; decorative illustration, not a live hardware system.
 - public/atlas.mjs and simulation.mjs — navigation progress and deterministic shared-queue illustration.
-- public/resume.html and site.js — public, printable résumé.
+- public/resume.pdf — fixed one-page US Letter public SWE resume, based on the approved November 25 application variant. Public professional links are retained; private email and citizenship are omitted.
+- public/resume.html — compatibility page with PDF preview and download. Update the PDF, not an HTML print layout, when a new resume is approved.
 - public/vendor/three/ — Three.js r180 from https://github.com/mrdoob/three.js/tree/r180/build; MIT license included.
 - public/images/fintrack-landing.png — repository screenshot from FinTrack, blob 31ba5d5c2a2385b7964e707085509ef054fc665c.
 

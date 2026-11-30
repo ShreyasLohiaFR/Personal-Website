@@ -1,0 +1,157 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /Lang (en-US) >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R /F2 5 0 R /F3 6 0 R >> >> /Contents 7 0 R /Annots [8 0 R 9 0 R 10 0 R 11 0 R 12 0 R 13 0 R 14 0 R 15 0 R 16 0 R] >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>
+endobj
+7 0 obj
+<< /Length 6987 >>
+stream
+0.35 G 0.45 w
+46.8 657.70 m 565.2 657.70 l S
+46.8 594.00 m 565.2 594.00 l S
+46.8 497.00 m 565.2 497.00 l S
+46.8 214.50 m 565.2 214.50 l S
+46.8 152.80 m 565.2 152.80 l S
+BT /F2 24 Tf 0.12 0.12 0.12 rg 1 0 0 1 174.1 728.40 Tm (Shreyas Prakash Lohia) Tj ET
+BT /F1 10.5 Tf 0.04 0.29 0.48 rg 1 0 0 1 140 707.20 Tm (shreyas-lohia-portfolio.onrender.com) Tj ET
+BT /F1 10.5 Tf 0.12 0.12 0.12 rg 1 0 0 1 310.9 707.20 Tm (  |  ) Tj ET
+BT /F1 10.5 Tf 0.04 0.29 0.48 rg 1 0 0 1 325.3 707.20 Tm (LinkedIn) Tj ET
+BT /F1 10.5 Tf 0.12 0.12 0.12 rg 1 0 0 1 365 707.20 Tm (  |  ) Tj ET
+BT /F1 10.5 Tf 0.04 0.29 0.48 rg 1 0 0 1 379.4 707.20 Tm (GitHub) Tj ET
+BT /F1 10.5 Tf 0.12 0.12 0.12 rg 1 0 0 1 412.1 707.20 Tm (  |  ) Tj ET
+BT /F1 10.5 Tf 0.04 0.29 0.48 rg 1 0 0 1 426.5 707.20 Tm (LeetCode) Tj ET
+BT /F1 10.5 Tf 0.12 0.12 0.12 rg 1 0 0 1 242.7 690.00 Tm (Available for Summer 2027) Tj ET
+BT /F2 11 Tf 0.12 0.12 0.12 rg 1 0 0 1 46.9 663.30 Tm (EDUCATION) Tj ET
+BT /F2 10.5 Tf 0.12 0.12 0.12 rg 1 0 0 1 46.9 641.40 Tm (National Institute of Technology, Warangal) Tj ET
+BT /F1 10.5 Tf 0.12 0.12 0.12 rg 1 0 0 1 439.8 641.40 Tm (Expected graduation: 2028) Tj ET
+BT /F1 10.5 Tf 0.12 0.12 0.12 rg 1 0 0 1 46.9 626.20 Tm (Bachelor of Technology \(B.Tech\), Computer Science and Engineering) Tj ET
+BT /F2 11 Tf 0.12 0.12 0.12 rg 1 0 0 1 46.9 599.70 Tm (TECHNICAL SKILLS) Tj ET
+BT /F2 10.5 Tf 0.12 0.12 0.12 rg 1 0 0 1 46.9 577.80 Tm (Languages: ) Tj ET
+BT /F1 10.5 Tf 0.12 0.12 0.12 rg 1 0 0 1 108.7 577.80 Tm (C++, Java, Python, JavaScript, SQL) Tj ET
+BT /F2 10.5 Tf 0.12 0.12 0.12 rg 1 0 0 1 46.9 561.60 Tm (Backend & Frontend: ) Tj ET
+BT /F1 10.5 Tf 0.12 0.12 0.12 rg 1 0 0 1 155.9 561.60 Tm (Spring Boot, FastAPI, Node.js, Express.js, React.js, REST APIs) Tj ET
+BT /F2 10.5 Tf 0.12 0.12 0.12 rg 1 0 0 1 46.9 545.50 Tm (Databases: ) Tj ET
+BT /F1 10.5 Tf 0.12 0.12 0.12 rg 1 0 0 1 105.8 545.50 Tm (PostgreSQL, MongoDB, MySQL) Tj ET
+BT /F2 10.5 Tf 0.12 0.12 0.12 rg 1 0 0 1 46.9 529.30 Tm (Tools & Testing: ) Tj ET
+BT /F1 10.5 Tf 0.12 0.12 0.12 rg 1 0 0 1 132.1 529.30 Tm (Git, GitHub Actions, Docker, Jest, Supertest, Prometheus, Grafana) Tj ET
+BT /F2 11 Tf 0.12 0.12 0.12 rg 1 0 0 1 46.9 502.70 Tm (PROJECTS) Tj ET
+BT /F2 11 Tf 0.12 0.12 0.12 rg 1 0 0 1 46.9 477.40 Tm (Nexus \227 Distributed Task Execution & ML Inference) Tj ET
+BT /F1 11 Tf 0.12 0.12 0.12 rg 1 0 0 1 320.7 477.40 Tm (  |  ) Tj ET
+BT /F2 10.5 Tf 0.04 0.29 0.48 rg 1 0 0 1 335.8 477.40 Tm (GitHub) Tj ET
+BT /F1 11 Tf 0.12 0.12 0.12 rg 1 0 0 1 370.7 477.40 Tm (  |  ) Tj ET
+BT /F2 10.5 Tf 0.04 0.29 0.48 rg 1 0 0 1 385.8 477.40 Tm (CI evidence) Tj ET
+BT /F3 10 Tf 0.12 0.12 0.12 rg 1 0 0 1 46.9 463.50 Tm (Java, Spring Boot, PostgreSQL, Python, FastAPI, Docker | AI-assisted portfolio project) Tj ET
+BT /F1 10.5 Tf 0.12 0.12 0.12 rg 1 0 0 1 46.9 446.50 Tm (\225 Completed ) Tj ET
+BT /F2 10.5 Tf 0.12 0.12 0.12 rg 1 0 0 1 112.1 446.50 Tm (9,000/9,000 jobs) Tj ET
+BT /F1 10.5 Tf 0.12 0.12 0.12 rg 1 0 0 1 192 446.50 Tm ( across nine CI benchmark trials \(1, 2 and 4 worker processes\); measured ) Tj ET
+BT /F1 10.5 Tf 0.12 0.12 0.12 rg 1 0 0 1 58.4 433.40 Tm (median 522.44 jobs/s at two workers, with no failed jobs.) Tj ET
+BT /F1 10.5 Tf 0.12 0.12 0.12 rg 1 0 0 1 46.9 416.20 Tm (\225 Built a PostgreSQL priority queue with transactional claims, idempotency, retries and lease fencing; verified ) Tj ET
+BT /F1 10.5 Tf 0.12 0.12 0.12 rg 1 0 0 1 58.4 403.10 Tm (SIGKILL recovery on a replacement worker.) Tj ET
+BT /F1 10.5 Tf 0.12 0.12 0.12 rg 1 0 0 1 46.9 386.00 Tm (\225 Integrated FastAPI/scikit-learn inference \() Tj ET
+BT /F2 10.5 Tf 0.12 0.12 0.12 rg 1 0 0 1 251.6 386.00 Tm (97.78% held-out accuracy) Tj ET
+BT /F1 10.5 Tf 0.12 0.12 0.12 rg 1 0 0 1 379.9 386.00 Tm ( on 450 digit samples\); verified browser ) Tj ET
+BT /F1 10.5 Tf 0.12 0.12 0.12 rg 1 0 0 1 58.4 372.80 Tm (workflows and authenticated Prometheus/Grafana monitoring.) Tj ET
+BT /F2 11 Tf 0.12 0.12 0.12 rg 1 0 0 1 46.9 351.20 Tm (FinTrack \227 Personal Finance Tracker) Tj ET
+BT /F1 11 Tf 0.12 0.12 0.12 rg 1 0 0 1 243.8 351.20 Tm (  |  ) Tj ET
+BT /F2 10.5 Tf 0.04 0.29 0.48 rg 1 0 0 1 258.8 351.20 Tm (GitHub) Tj ET
+BT /F1 11 Tf 0.12 0.12 0.12 rg 1 0 0 1 293.8 351.20 Tm (  |  ) Tj ET
+BT /F2 10.5 Tf 0.04 0.29 0.48 rg 1 0 0 1 308.8 351.20 Tm (Live demo) Tj ET
+BT /F1 11 Tf 0.12 0.12 0.12 rg 1 0 0 1 360.7 351.20 Tm (  |  ) Tj ET
+BT /F2 10.5 Tf 0.04 0.29 0.48 rg 1 0 0 1 375.8 351.20 Tm (Test evidence) Tj ET
+BT /F3 10 Tf 0.12 0.12 0.12 rg 1 0 0 1 46.9 337.40 Tm (React.js, Node.js, Express.js, MongoDB, Render) Tj ET
+BT /F1 10.5 Tf 0.12 0.12 0.12 rg 1 0 0 1 46.9 320.40 Tm (\225 Deployed a MERN finance application on Render with MongoDB Atlas, JWT authentication, account-scoped ) Tj ET
+BT /F1 10.5 Tf 0.12 0.12 0.12 rg 1 0 0 1 58.4 307.20 Tm (transactions, monthly budgets and spending analytics.) Tj ET
+BT /F1 10.5 Tf 0.12 0.12 0.12 rg 1 0 0 1 46.9 290.10 Tm (\225 Validated REST API and account isolation with ) Tj ET
+BT /F2 10.5 Tf 0.12 0.12 0.12 rg 1 0 0 1 279 290.10 Tm (125/125 passing integration tests) Tj ET
+BT /F1 10.5 Tf 0.12 0.12 0.12 rg 1 0 0 1 444.1 290.10 Tm (; hardened JWT ) Tj ET
+BT /F1 10.5 Tf 0.12 0.12 0.12 rg 1 0 0 1 58.4 277.00 Tm (verification and password validation, and resolved production dependency audit findings.) Tj ET
+BT /F1 10.5 Tf 0.12 0.12 0.12 rg 1 0 0 1 46.9 259.80 Tm (\225 Implemented Express REST APIs with MongoDB aggregations, filtering, pagination and CSV export; built ) Tj ET
+BT /F1 10.5 Tf 0.12 0.12 0.12 rg 1 0 0 1 58.4 246.70 Tm (React dashboards for six-month cash flow, category trends and budget utilization.) Tj ET
+BT /F2 11 Tf 0.12 0.12 0.12 rg 1 0 0 1 46.9 220.00 Tm (ACHIEVEMENTS) Tj ET
+BT /F1 10.5 Tf 0.12 0.12 0.12 rg 1 0 0 1 46.9 198.20 Tm (\225 Solved ) Tj ET
+BT /F2 10.5 Tf 0.12 0.12 0.12 rg 1 0 0 1 93.4 198.20 Tm (400+ algorithmic programming problems) Tj ET
+BT /F1 10.5 Tf 0.12 0.12 0.12 rg 1 0 0 1 297.3 198.20 Tm ( across LeetCode and university coursework, focusing on ) Tj ET
+BT /F1 10.5 Tf 0.12 0.12 0.12 rg 1 0 0 1 58.4 185.00 Tm (data structures, algorithms and coding interview patterns.) Tj ET
+BT /F2 11 Tf 0.12 0.12 0.12 rg 1 0 0 1 46.9 158.40 Tm (RELEVANT COURSEWORK) Tj ET
+BT /F1 10.5 Tf 0.12 0.12 0.12 rg 1 0 0 1 46.9 136.50 Tm (Data Structures and Algorithms, Object-Oriented Programming, Operating Systems, Database Management ) Tj ET
+BT /F1 10.5 Tf 0.12 0.12 0.12 rg 1 0 0 1 46.9 123.30 Tm (Systems, Computer Networks, Distributed Computing, Software Engineering, Software Testing) Tj ET
+0.04 0.29 0.48 RG 0.4 w 375.6 348.90 m 445.1 348.90 l S
+0.04 0.29 0.48 RG 0.4 w 308.7 348.90 m 360.7 348.90 l S
+0.04 0.29 0.48 RG 0.4 w 258.7 348.90 m 293.7 348.90 l S
+0.04 0.29 0.48 RG 0.4 w 385.6 475.00 m 444.1 475.00 l S
+0.04 0.29 0.48 RG 0.4 w 335.6 475.00 m 370.7 475.00 l S
+0.04 0.29 0.48 RG 0.4 w 140 704.60 m 310.9 704.60 l S
+0.04 0.29 0.48 RG 0.4 w 325.3 704.60 m 365 704.60 l S
+0.04 0.29 0.48 RG 0.4 w 379.4 704.60 m 412.1 704.60 l S
+0.04 0.29 0.48 RG 0.4 w 426.5 704.60 m 472 704.60 l S
+endstream
+endobj
+8 0 obj
+<< /Type /Annot /Subtype /Link /Rect [375.6 348.90 445.1 361.50] /Border [0 0 0] /A << /S /URI /URI (https://github.com/ShreyasLohiaFR/Fintrack/actions/runs/45575247634) >> >>
+endobj
+9 0 obj
+<< /Type /Annot /Subtype /Link /Rect [308.7 348.90 360.7 361.50] /Border [0 0 0] /A << /S /URI /URI (https://fintrack-tn0w.onrender.com/) >> >>
+endobj
+10 0 obj
+<< /Type /Annot /Subtype /Link /Rect [258.7 348.90 293.7 361.50] /Border [0 0 0] /A << /S /URI /URI (https://github.com/ShreyasLohiaFR/Fintrack) >> >>
+endobj
+11 0 obj
+<< /Type /Annot /Subtype /Link /Rect [385.6 475.00 444.1 487.60] /Border [0 0 0] /A << /S /URI /URI (https://github.com/ShreyasLohiaFR/Nexus-Distributed-Task-Execution-ML-Inference-Platform/actions/runs/45570285078) >> >>
+endobj
+12 0 obj
+<< /Type /Annot /Subtype /Link /Rect [335.6 475.00 370.7 487.60] /Border [0 0 0] /A << /S /URI /URI (https://github.com/ShreyasLohiaFR/Nexus-Distributed-Task-Execution-ML-Inference-Platform) >> >>
+endobj
+13 0 obj
+<< /Type /Annot /Subtype /Link /Rect [140 704.60 310.9 717.70] /Border [0 0 0] /A << /S /URI /URI (https://shreyas-lohia-portfolio.onrender.com/) >> >>
+endobj
+14 0 obj
+<< /Type /Annot /Subtype /Link /Rect [325.3 704.60 365 717.70] /Border [0 0 0] /A << /S /URI /URI (https://www.linkedin.com/in/shreyas-prakash-lohia/) >> >>
+endobj
+15 0 obj
+<< /Type /Annot /Subtype /Link /Rect [379.4 704.60 412.1 717.70] /Border [0 0 0] /A << /S /URI /URI (https://github.com/ShreyasLohiaFR/) >> >>
+endobj
+16 0 obj
+<< /Type /Annot /Subtype /Link /Rect [426.5 704.60 472 717.70] /Border [0 0 0] /A << /S /URI /URI (https://leetcode.com/u/Shreyas_Lohia/) >> >>
+endobj
+17 0 obj
+<< /Title (Shreyas Prakash Lohia - Software Engineering Resume) /Author (Shreyas Prakash Lohia) >>
+endobj
+xref
+0 18
+0000000000 65535 f 
+0000000009 00000 n 
+0000000072 00000 n 
+0000000129 00000 n 
+0000000346 00000 n 
+0000000443 00000 n 
+0000000545 00000 n 
+0000000650 00000 n 
+0000007688 00000 n 
+0000007879 00000 n 
+0000008038 00000 n 
+0000008205 00000 n 
+0000008443 00000 n 
+0000008656 00000 n 
+0000008824 00000 n 
+0000008997 00000 n 
+0000009156 00000 n 
+0000009316 00000 n 
+trailer
+<< /Size 18 /Root 1 0 R /Info 17 0 R >>
+startxref
+9431
+%%EOF
