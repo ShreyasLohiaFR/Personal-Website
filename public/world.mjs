@@ -60,24 +60,26 @@ function strip(parent, points, width = .034, material = materials.route) {
 }
 
 function studio(renderer) {
-  const room = new THREE.Scene();
-  room.background = new THREE.Color(0x343d49);
-  const lights = [
-    [[-5,5,3],[5,8],0xe8edf5,3.3],
-    [[5,3,2],[3,7],0xa8bfff,2.3],
-    [[0,5,-5],[7,3],0xffffff,3.6],
-    [[0,-4,0],[6,5],0x67778e,.8]
-  ];
-  for (const [pos,size,color,power] of lights) {
-    const panel = new THREE.Mesh(new THREE.PlaneGeometry(...size),
-      new THREE.MeshBasicMaterial({color: new THREE.Color(color).multiplyScalar(power),
-        toneMapped: false, side: THREE.DoubleSide}));
-    panel.position.set(...pos); panel.lookAt(0,0,0); room.add(panel);
+  const width=128,height=64;
+  const pixels=new Uint8Array(width*height*4);
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+    const u=x/width,v=y/height;
+    const key=Math.exp(-Math.pow((u-.22)/.12,8)-Math.pow((v-.30)/.22,8));
+    const fill=Math.exp(-Math.pow((u-.75)/.09,8)-Math.pow((v-.35)/.27,8));
+    const top=Math.exp(-Math.pow((v-.12)/.075,4));
+    const i=(y*width+x)*4;
+    pixels[i]=Math.min(255,38+key*175+fill*90+top*100);
+    pixels[i+1]=Math.min(255,44+key*178+fill*120+top*100);
+    pixels[i+2]=Math.min(255,57+key*174+fill*176+top*100);
+    pixels[i+3]=255;
   }
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const target = pmrem.fromScene(room,.05,.1,30);
-  pmrem.dispose();
-  room.traverse(object => { if (object.isMesh) { object.geometry.dispose(); object.material.dispose(); } });
+  const texture=new THREE.DataTexture(pixels,width,height);
+  texture.mapping=THREE.EquirectangularReflectionMapping;
+  texture.colorSpace=THREE.SRGBColorSpace;
+  texture.needsUpdate=true;
+  const pmrem=new THREE.PMREMGenerator(renderer);
+  const target=pmrem.fromEquirectangular(texture);
+  pmrem.dispose();texture.dispose();
   return target;
 }
 

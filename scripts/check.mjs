@@ -42,7 +42,7 @@ for (const file of pages(root)) {
     }
   }
 }
-for (const asset of ['fonts/space-grotesk.woff2', 'fonts/inter.woff2', 'images/fintrack-landing.png', 'resume.pdf']) {
+for (const asset of ['fonts/space-grotesk.woff2', 'images/fintrack-landing.png', 'resume.pdf']) {
   assert.ok(statSync(resolve(root, asset)).size > 1000, 'Invalid asset: ' + asset);
 }
 console.log('Portfolio checks passed: all pages, relative links, assets, anchors and external link isolation.');

@@ -8,7 +8,8 @@ const header = document.querySelector('.topbar');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const toggle = document.querySelector('#motion-toggle');
 let starts = [], frame = 0, current = -1;
-let enabled = !reduced.matches && !navigator.connection?.saveData;
+let enabled = !reduced.matches && !navigator.connection?.saveData && !matchMedia('(max-width: 760px)').matches;
+let requested = false;
 try { if (sessionStorage.getItem('path-motion') === 'off') enabled = false; } catch {}
 let rendererState = "idle";
 let pending = null;
@@ -54,14 +55,15 @@ function applyMotion() {
   const anchorOffset = anchor?.getBoundingClientRect().top;
   const wasStatic = document.body.classList.contains('static');
   document.body.classList.toggle('static', !enabled);
+  document.body.classList.toggle('standby', !requested && enabled);
   if (wasStatic === enabled && anchor && anchorOffset !== undefined) {
     scrollTo({top: scrollY + anchor.getBoundingClientRect().top - anchorOffset, behavior:'instant'});
   }
-  toggle.textContent = enabled ? 'Pause motion' : 'Enable motion';
+  toggle.textContent = !requested ? 'Start 3D' : enabled ? 'Pause motion' : 'Enable motion';
   toggle.setAttribute('aria-pressed', String(!enabled));
   toggle.hidden = rendererState === 'failed';
   document.dispatchEvent(new CustomEvent('path:motion', {detail: enabled}));
-  if (enabled) loadWorld();
+  if (enabled && requested) loadWorld();
   requestAnimationFrame(measure);
 }
 document.addEventListener('path:ready', () => {
@@ -75,12 +77,19 @@ document.addEventListener('path:fallback', () => {
 });
 toggle.addEventListener('click', () => {
   if (rendererState === "failed") return;
-  enabled = !enabled;
+  enabled = !requested || !enabled;
+  requested = true;
   try { sessionStorage.setItem('path-motion', enabled ? 'on' : 'off'); } catch {}
   applyMotion();
 });
-reduced.addEventListener('change', event => { enabled = !event.matches && rendererState !== "failed"; applyMotion(); });
-addEventListener('scroll', () => { if (!frame) frame = requestAnimationFrame(refresh); }, {passive: true});
+reduced.addEventListener('change', event => { enabled = !event.matches && rendererState !== "failed" && (requested || !matchMedia('(max-width: 760px)').matches); applyMotion(); });
+addEventListener('scroll', () => {
+  if (enabled && !requested && scrollY > 40) {
+    requested = true;
+    applyMotion();
+  }
+  if (!frame) frame = requestAnimationFrame(refresh);
+}, {passive: true});
 addEventListener('resize', measure);
 if ('ResizeObserver' in window) new ResizeObserver(measure).observe(document.querySelector('main'));
 document.fonts?.ready.then(measure);
