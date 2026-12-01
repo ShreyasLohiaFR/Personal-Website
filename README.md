@@ -67,3 +67,8 @@ Core finish: separately inspectable layered hub with opening cover, recessed opt
 ### Strata art direction
 
 The six-shot sequence now sits within an original procedural mineral amphitheatre, with deterministic fractured terraces, a machined stage, softer generated studio lighting and a separately inspectable segmented suspension frame. The artwork is made from Three.js geometry and generated materials; no downloaded Igloo assets or paid rendering services are used. The lightweight vector poster is aligned with the scene's visual language. The dynamic resolution controller preserves native-resolution resting frames and reduces motion resolution only when sustained slow frames warrant it. The scroll distances, direct native anchors, reduced-motion mode, and recruiter reading route are retained.
+
+
+### Signal closing sequence and complete responsive polish
+
+The closing scene dissolves the mechanical core into an original 2,600-point signal sculpture. One shader-driven draw call morphs between a sphere, distributed network, intertwined waves and document wireframe; GitHub, LinkedIn and Resume links retain their actual destinations and support keyboard focus as well as pointer hover. Static and reduced-motion visitors retain the semantic contact links. The homepage starts with a locally stored still from the actual WebGL scene, rather than an unrelated illustration. Mobile users have a native keyboard-accessible navigation disclosure and 44px motion controls. The reading pages share the same identity, type and buttons while avoiding WebGL altogether. No external paid assets or runtime service dependencies were introduced.

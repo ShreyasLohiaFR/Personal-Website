@@ -55,9 +55,12 @@ with sync_playwright() as p:
     page = browser.new_page(viewport={"width": 1440, "height": 900}, device_scale_factor=1)
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
+    page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" and ("Shader Error" in msg.text or "VALIDATE_STATUS" in msg.text or "THREE.WebGLProgram" in msg.text) else None)
     page.goto(URL, wait_until="networkidle")
     assert page.locator("#world-canvas").is_hidden()
     assert page.locator(".world-fallback").is_visible()
+    assert 'rendered-startup.svg' in page.locator('.world-fallback').evaluate('el => getComputedStyle(el).backgroundImage')
+    assert page.evaluate("""async () => {const img=new Image();img.src='images/rendered-startup.svg';await img.decode();return img.naturalWidth===1440&&img.naturalHeight===900;}""")
     page.screenshot(path=str(ART / "desktop-startup.png"))
     page.get_by_role("button", name="Start 3D").click()
     page.wait_for_selector('.world[data-renderer="webgl"]', timeout=20000)
@@ -84,6 +87,23 @@ with sync_playwright() as p:
         assert abs(form[1] - (1 if index == 2 else 0)) < .03
         assert abs(form[2] - (1 if index == 3 else 0)) < .03
         page.screenshot(path=str(ART / f"desktop-{index + 1:02}-{name}.png"), animations="disabled")
+    # The closing artwork responds to keyboard focus without changing hrefs.
+    go_chapter(page, 5)
+    page.wait_for_function("Number(document.querySelector('.world').dataset.signalVisibility) > .98")
+    assert page.locator('#model-inspector').is_hidden()
+    for label,mode,index in [('GitHub','network',1),('LinkedIn','collaboration',2),('Resume','document',3)]:
+        link=page.locator('#contact .contact-links a').filter(has_text=label)
+        link.focus()
+        page.wait_for_function("([mode,i]) => {const d=document.querySelector('.world').dataset;return d.signalTarget===mode && Number(d.signalWeights.split(',')[i])>.98}",arg=[mode,index],timeout=20000)
+        page.screenshot(path=str(ART / ('closing-'+mode+'.png')))
+    page.locator('#contact .contact-links a').last.evaluate('el => el.blur()')
+    page.mouse.move(20,20)
+    page.wait_for_function("Number(document.querySelector('.world').dataset.signalWeights.split(',')[0])>.98",timeout=20000)
+    # Actual pointer hover must work independently of keyboard focus.
+    page.locator('#contact .contact-links a').filter(has_text='GitHub').hover()
+    page.wait_for_function("Number(document.querySelector('.world').dataset.signalWeights.split(',')[1])>.98",timeout=20000)
+    page.mouse.move(20,20)
+    page.wait_for_function("Number(document.querySelector('.world').dataset.signalWeights.split(',')[0])>.98",timeout=20000)
     # Independently inspect the inner hub and confirm it settles before proceeding.
     go_chapter(page, 0)
     page.mouse.move(20, 20)
@@ -168,6 +188,22 @@ with sync_playwright() as p:
     for width, height in ((1920,1080),(1366,768),(1024,768),(768,1024),(390,844),(375,812),(320,568)):
         width_ok(page, width, height)
     width_ok(page, 390, 844)
+    menu=page.locator('.mobile-menu')
+    menu.locator('summary').click()
+    assert menu.get_by_role('link',name='About').is_visible()
+    assert menu.get_by_role('link',name='Contact').is_visible()
+    page.keyboard.press('Escape')
+    assert not menu.evaluate('el => el.open')
+    menu.locator('summary').click()
+    menu.get_by_role('link',name='Contact').click()
+    assert not menu.evaluate('el => el.open')
+    go_chapter(page,5)
+    width_ok(page,320,568)
+    menu.locator('summary').click()
+    assert menu.get_by_role('link',name='Resume').is_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    page.keyboard.press('Escape')
+    width_ok(page,390,844)
     for index, name in enumerate(CHAPTERS):
         go_chapter(page, index)
         page.screenshot(path=str(ART / f"mobile-{index + 1:02}-{name}.png"), animations="disabled")

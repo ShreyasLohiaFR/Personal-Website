@@ -1,6 +1,7 @@
 import * as THREE from './vendor/three/three.module.min.js';
 import { cameraAt, formAt, lightingAt, advanceProgress } from './timeline.mjs';
 import { createInspector } from './inspect.mjs';
+import { signalPoints, signalVisibility, signalModes } from './signal.mjs';
 
 const canvas = document.querySelector('#world-canvas');
 const backdrop = document.querySelector('.world');
@@ -293,43 +294,47 @@ function atmosphere(scene){
 // The foundry is an original, quiet mineral amphitheatre rather than a blank
 // product turntable. A deterministic mesh gives the horizon real parallax.
 function strata(scene) {
-  const positions=[],colors=[],normal=new THREE.Vector3(),a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();
+  const positions=[],colors=[],uvs=[],normal=new THREE.Vector3(),a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();
   const dark=new THREE.Color(0x171d26),light=new THREE.Color(0x414b5a),tone=new THREE.Color();
   const rng=n=>{const v=Math.sin(n*127.1+311.7)*43758.5453123;return v-Math.floor(v);};
   function triangle(p,q,r,shade){
     a.set(...p);b.set(...q);c.set(...r);
     normal.subVectors(b,a).cross(c.clone().sub(a)).normalize();
     tone.copy(dark).lerp(light,Math.max(.02,Math.min(.85,shade+.14*normal.y+.10*normal.x)));
-    for(const v of [p,q,r]){positions.push(...v);colors.push(tone.r,tone.g,tone.b);}
+    for(const v of [p,q,r]){positions.push(...v);colors.push(tone.r,tone.g,tone.b);
+      const lateral=Math.abs(normal.x)>Math.abs(normal.z)?v[2]:v[0];
+      uvs.push(lateral*.42, v[1]*.48+(Math.abs(normal.y)>.7?v[2]*.32:0));
+    }
   }
   // Staggered irregular terraces at the rear and edges, with horizontal
   // fractured layers that read as natural rock rather than repetitive columns.
-  for(let i=0;i<26;i++){
-    const theta=Math.PI*(.94+i/25*1.12),radius=9.2+2.3*rng(i+71);
+  for(let i=0;i<34;i++){
+    const theta=Math.PI*(.94+i/33*1.12),radius=8.6+3.6*rng(i+71);
     const x=radius*Math.cos(theta),z=-Math.abs(radius*Math.sin(theta))-3.2;
-    const h=1.7+2.5*rng(i+18)+.7*Math.abs(x)/10;
+    const h=1.2+3.0*rng(i+18)+.6*Math.abs(x)/10;
     const width=.68+1.2*rng(i+27),depth=.8+1.4*rng(i+84),angle=rng(i+11)*.8;
     const rings=[];
-    for(let j=0;j<4;j++){
-      const y=-.28+h*[0,.34,.80,1][j];
-      const taper=[1.18,1.02,.89,.52][j];
-      rings.push(Array.from({length:6},(_,k)=>{
-        const t=k*Math.PI/3+angle,rough=.82+.34*rng(i*43+j*7+k);
-        return [x+Math.cos(t)*width*taper*rough+j*.07,y+(j===3?(rng(i*13+k)-.5)*.39:0),z+Math.sin(t)*depth*taper*rough];
+    for(let j=0;j<5;j++){
+      const y=-.28+h*[0,.23,.50,.79,1][j];
+      const taper=[1.18,1.07,.98,.82,.48][j];
+      rings.push(Array.from({length:8},(_,k)=>{
+        const t=k*Math.PI/4+angle,rough=.82+.32*rng(i*43+j*9+k);
+        return [x+Math.cos(t)*width*taper*rough+j*.10,y+(j===4?(rng(i*13+k)-.5)*.44:0),z+Math.sin(t)*depth*taper*rough];
       }));
     }
-    for(let j=0;j<3;j++)for(let k=0;k<6;k++){
-      const next=(k+1)%6,p=rings[j][k],q=rings[j+1][k],r=rings[j+1][next],t=rings[j][next];
+    for(let j=0;j<4;j++)for(let k=0;k<8;k++){
+      const next=(k+1)%8,p=rings[j][k],q=rings[j+1][k],r=rings[j+1][next],t=rings[j][next];
       const shade=.10+.28*rng(i*59+j*6+k)+(j===1?.08:0);
       triangle(p,q,r,shade);triangle(p,r,t,shade+.025);
     }
-    for(let k=1;k<5;k++)triangle(rings[3][0],rings[3][k+1],rings[3][k],.34+.18*rng(i+k));
+    for(let k=1;k<7;k++)triangle(rings[4][0],rings[4][k+1],rings[4][k],.34+.18*rng(i+k));
   }
   const geometry=new THREE.BufferGeometry();
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
   geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
   geometry.computeVertexNormals();
-  const stone=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:.06,side:THREE.DoubleSide});
+  const stone=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.94,metalness:.06,side:THREE.DoubleSide,bumpMap:micro,bumpScale:.055});
   scene.add(new THREE.Mesh(geometry,stone));
   // Precision-cut circular channels in the stage echo the same engineered
   // geometry as the central object, keeping the six scenes spatially connected.
@@ -555,6 +560,75 @@ function fintrack(group, onTexture, rendererAnisotropy, register) {
 }
 
 
+// A GPU-driven signal sculpture: every point travels continuously between
+// the four distributions. Link hover/focus changes weights, never the URL.
+function buildSignal(scene){
+  const {fields,seeds}=signalPoints();
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.BufferAttribute(fields.idle,3));
+  g.setAttribute('network',new THREE.BufferAttribute(fields.network,3));
+  g.setAttribute('collaboration',new THREE.BufferAttribute(fields.collaboration,3));
+  g.setAttribute('documentShape',new THREE.BufferAttribute(fields.document,3));
+  g.setAttribute('seed',new THREE.BufferAttribute(seeds,1));
+  const weights=new THREE.Vector4(1,0,0,0);
+  const m=new THREE.ShaderMaterial({
+    uniforms:{weights:{value:weights},visibility:{value:0},pixelScale:{value:1},clock:{value:0},pointer:{value:new THREE.Vector2()}},
+    transparent:true,depthWrite:false,
+    vertexShader:`
+      attribute vec3 network; attribute vec3 collaboration; attribute vec3 documentShape;
+      attribute float seed; uniform vec4 weights; uniform float visibility; uniform float pixelScale; uniform float clock; uniform vec2 pointer;
+      varying float intensity; varying float variation;
+      void main(){
+        vec3 p=position*weights.x+network*weights.y+collaboration*weights.z+documentShape*weights.w;
+        p.xy+=.08*vec2(sin(clock*.42+seed*6.283),cos(clock*.36+seed*9.0));
+        p.xy+=pointer*.11*(.4+seed);
+        vec4 mv=modelViewMatrix*vec4(p,1.);
+        gl_Position=projectionMatrix*mv;
+        gl_PointSize=clamp((2.6+3.1*seed)*pixelScale*10.5/max(1.,-mv.z),1.3,9.);
+        intensity=visibility*(.39+.61*seed);variation=seed;
+      }`,
+    fragmentShader:`
+      varying float intensity; varying float variation;
+      void main(){
+        float r=length(gl_PointCoord-.5)*2.;
+        float a=clamp((1.-smoothstep(.10,.48,r))*.78+(1.-smoothstep(.25,1.,r))*.33,0.,1.)*intensity;
+        vec3 c=mix(vec3(.28,.46,.77),vec3(.85,.93,1.),variation);
+        gl_FragColor=vec4(c,a);
+      }`
+  });
+  const points=new THREE.Points(g,m);points.frustumCulled=false;points.visible=false;points.position.set(0,2.35,.2);scene.add(points);
+  let target=0,clock=0;
+  const links=[...document.querySelectorAll('#contact .contact-links a')];
+  const index=link=>signalModes.indexOf(link.dataset.signal);
+  let hovered=null,focused=null;
+  function select(){const link=hovered||focused;target=link?Math.max(0,index(link)):0;backdrop.dataset.signalTarget=signalModes[target];}
+  for(const link of links){
+    link.addEventListener('pointerenter',()=>{hovered=link;select();wake();});
+    link.addEventListener('pointerleave',()=>{if(hovered===link)hovered=null;select();wake();});
+    link.addEventListener('focus',()=>{focused=link;select();wake();});
+    link.addEventListener('blur',()=>{if(focused===link)focused=null;select();wake();});
+  }
+  let wake=()=>{};
+  backdrop.dataset.signalTarget='idle';
+  return {
+    wake(fn){wake=fn;},
+    update(progress,dt,ratio,x,y){
+      const v=signalVisibility(progress);
+      points.visible=v>.002;
+      m.uniforms.visibility.value=v;
+      m.uniforms.pixelScale.value=ratio;
+      m.uniforms.pointer.value.set(x,y);
+      if(!points.visible){weights.set(1,0,0,0);backdrop.dataset.signalVisibility='0.000';return;}
+      clock+=Math.min(dt,.12);m.uniforms.clock.value=clock;
+      const ease=1-Math.exp(-Math.max(dt,.016)*6);
+      for(let i=0;i<4;i++){let n=weights.getComponent(i);const t=i===target?1:0;n+=(t-n)*ease;weights.setComponent(i,Math.abs(t-n)<.002?t:n);}
+      points.rotation.y=-.22+.12*x;
+      backdrop.dataset.signalVisibility=v.toFixed(3);
+      backdrop.dataset.signalWeights=weights.toArray().map(x=>x.toFixed(3)).join(',');
+    },
+    get animating(){return points.visible&&weights.getComponent(target)<.998;}
+  };
+}
 function mount() {
   const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
@@ -581,6 +655,7 @@ function mount() {
   rim.position.set(5,3,-4);scene.add(rim,rim.target);
   landscape(scene);strata(scene);
   const core=buildCore();scene.add(core.root);
+  const signal=buildSignal(scene);
   const board=new THREE.Group(), display=new THREE.Group();scene.add(board,display);
   const parts=[];const register=part=>parts.push(part);
   register({id:'ceramic',label:'Ceramic face',description:'Beveled ceramic sectors and fine calibration marks protect the conceptual assembly.',chapter:'core',root:core.face,exclude:[core.optics],anchor:[2.02,0,.17]});
@@ -604,12 +679,16 @@ function mount() {
   const routeParts=[['input','queue'],['queue','worker-1'],['queue','worker-2'],['worker-1','result'],['worker-2','result']];
   const baseRoute=new THREE.Color(0x759bff),brightRoute=new THREE.Color(0xb2d5ff);
   const inspect=createInspector(THREE,{parts,scene,camera,backdrop,request:()=>{dirty=true;requestFrame();}});
+  signal.wake(()=>{dirty=true;requestFrame();});
   function draw(wallTime=0){
     const mobile=innerWidth<=760,pose=cameraAt(progress,mobile),form=formAt(progress);
     camera.position.set(pose.camera[0]+ox*.22,pose.camera[1]+oy*.12,pose.camera[2]);
     camera.lookAt(...pose.target);
     core.root.position.set(0,form.lift,.45*Math.max(form.board,form.screen));
-    core.root.scale.setScalar(form.scale);
+    const closing=signalVisibility(progress);
+    core.root.visible=closing<.998;
+    core.root.scale.setScalar(form.scale*Math.max(.002,1-closing));
+    signal.update(progress,wallTime,resolution,ox,oy);
     core.root.rotation.set(form.pitch,form.yaw,form.roll);
     core.rear.position.z=-.4-form.spread*.7;
     core.cradle.position.z=-.32-form.spread*.79;
@@ -626,7 +705,7 @@ function mount() {
     key.position.set(...light.key);
     key.intensity=light.intensity;rim.intensity=light.rim;fill.intensity=light.fill;
     scene.environmentIntensity=light.environment;renderer.toneMappingExposure=light.exposure;
-    inspect.update(progress,desired,form,wallTime);
+    inspect.update(progress,desired,form,wallTime,closing>.02);
     // Different components emphasize their own conceptual job routes.
     // Skip off-stage packet work and reuse color objects across frames.
     if(board.visible)for(const [i,packet] of packets.entries()){
@@ -700,7 +779,7 @@ function mount() {
     progress=advanceProgress(progress,desired,wallTime||1/60);
     ox+=(px-ox)*ease;oy+=(py-oy)*ease;
     const moving=Math.abs(delta)>.001||Math.abs(px-ox)>.01||Math.abs(py-oy)>.01;
-    const queueActive=formAt(progress).board>.65,active=moving||queueActive||inspect.animating;
+    const queueActive=formAt(progress).board>.65,active=moving||queueActive||inspect.animating||signal.animating;
     // Lower resolution only during sustained motion on constrained devices.
     // Restore the full display-resolution still frame once a shot settles;
     // the visitor gets crisp materials instead of permanent dynamic blur.

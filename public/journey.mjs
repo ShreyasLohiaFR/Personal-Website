@@ -6,6 +6,14 @@ const bar = document.querySelector('.progress');
 const header = document.querySelector('.topbar');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const toggle = document.querySelector('#motion-toggle');
+const mobileMenu = document.querySelector('.mobile-menu');
+if (mobileMenu) {
+  const summary=mobileMenu.querySelector('summary');
+  mobileMenu.querySelectorAll('a').forEach(link=>link.addEventListener('click',()=>{mobileMenu.open=false;}));
+  document.addEventListener('pointerdown',event=>{if(mobileMenu.open&&!mobileMenu.contains(event.target))mobileMenu.open=false;},{passive:true});
+  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&mobileMenu.open){mobileMenu.open=false;summary.focus();}});
+  matchMedia('(min-width:761px)').addEventListener('change',event=>{if(event.matches)mobileMenu.open=false;});
+}
 let starts = [], frame = 0, current = -1;
 let enabled = !reduced.matches && !navigator.connection?.saveData && !matchMedia('(max-width: 760px)').matches;
 let requested = false;
@@ -66,11 +74,14 @@ function applyMotion() {
   const wasStatic = document.body.classList.contains('static');
   document.body.classList.toggle('static', !enabled);
   document.body.classList.toggle('immersive', enabled);
-  document.body.classList.toggle('standby', !requested && enabled);
+  // Keep the introductory art and readable copy during asynchronous setup.
+  document.body.classList.toggle('standby', enabled && rendererState !== 'ready');
   if (wasStatic === enabled && anchor && anchorOffset !== undefined) {
     scrollTo({top: scrollY + anchor.getBoundingClientRect().top - anchorOffset, behavior:'instant'});
   }
-  toggle.textContent = !requested ? 'Start 3D' : enabled ? 'Pause motion' : 'Enable motion';
+  const loading = enabled && requested && rendererState !== 'ready' && rendererState !== 'failed';
+  toggle.textContent = loading ? 'Loading 3D…' : !requested ? 'Start 3D' : enabled ? 'Pause motion' : 'Enable motion';
+  toggle.setAttribute('aria-busy', String(loading));
   toggle.setAttribute('aria-pressed', String(!enabled));
   toggle.hidden = rendererState === 'failed';
   document.dispatchEvent(new CustomEvent('path:motion', {detail: enabled}));

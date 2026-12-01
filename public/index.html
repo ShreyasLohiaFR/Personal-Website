@@ -19,7 +19,19 @@
   <header class="topbar">
     <div class="nav-inner shell">
       <a class="brand" href="#arrival" aria-label="Shreyas Lohia home"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 8h21l-9 9H8v6h17l-9 9H5" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linejoin="miter"/><path d="M29 8h6v6h-6z" fill="#86a2ff"/></svg><span>Shreyas Lohia</span></a>
-      <nav aria-label="Primary navigation"><a href="#work">Work</a><a href="#about">About</a><a href="#contact">Contact</a><a href="overview.html">Quick view</a><a class="resume-nav" href="resume.pdf">Resume <span aria-hidden="true">↗</span></a></nav>
+      <nav class="desktop-nav" aria-label="Primary navigation"><a href="#work">Work</a><a href="#about">About</a><a href="#contact">Contact</a><a href="overview.html">Quick view</a><a class="resume-nav" href="resume.pdf">Resume <span aria-hidden="true">↗</span></a></nav>
+      <div class="mobile-tools">
+        <a class="quick-mobile" href="overview.html">Quick view</a>
+        <details class="mobile-menu">
+          <summary>Menu <span aria-hidden="true"></span></summary>
+          <nav aria-label="Mobile navigation">
+            <a href="#work">Work <span aria-hidden="true">↓</span></a>
+            <a href="#about">About <span aria-hidden="true">↓</span></a>
+            <a href="#contact">Contact <span aria-hidden="true">↓</span></a>
+            <a href="resume.pdf">Resume <span aria-hidden="true">↗</span></a>
+          </nav>
+        </details>
+      </div>
     </div>
     <div class="progress" aria-hidden="true"></div>
   </header>
@@ -86,7 +98,7 @@
           <h2 id="contact-title">Let's connect<span>.</span></h2>
           <p class="lead">Open to Summer 2027 software engineering internships.</p>
           
-          <div class="contact-links"><a href="https://www.linkedin.com/in/shreyas-prakash-lohia/" target="_blank" rel="noopener noreferrer">LinkedIn <span aria-hidden="true">↗</span></a><a href="https://github.com/ShreyasLohiaFR" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span></a><a href="resume.pdf">Resume <span aria-hidden="true">↗</span></a></div>
+          <div class="contact-links"><a href="https://www.linkedin.com/in/shreyas-prakash-lohia/" data-signal="collaboration" target="_blank" rel="noopener noreferrer">LinkedIn <span aria-hidden="true">↗</span></a><a href="https://github.com/ShreyasLohiaFR" data-signal="network" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span></a><a href="resume.pdf" data-signal="document">Resume <span aria-hidden="true">↗</span></a></div>
         </div>
       </div>
     </section>

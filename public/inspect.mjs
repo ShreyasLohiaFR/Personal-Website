@@ -96,10 +96,10 @@ export function createInspector(THREE,{parts,scene,camera,backdrop,request}){
    get changed(){return changed;},
    get animating(){return enabled&&parts.some(p=>Math.abs(p.amount-(p.id===active?1:0))>.008);},
    strength(id){return parts.find(p=>p.id===id)?.amount||0;},
-   update(progress,desired,form,wallTime=0){
+   update(progress,desired,form,wallTime=0,closing=false){
      changed=false;
      const stable=Math.abs(progress-desired)<.08;
-     const next=!enabled||!stable?null:form.board>.97?2:form.screen>.97?3:form.board<.02&&form.screen<.02?'core':null;
+     const next=!enabled||!stable||closing?null:form.board>.97?2:form.screen>.97?3:form.board<.02&&form.screen<.02?'core':null;
      setChapter(next);
      scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);
      if(dirtyPick){hover=pointer&&enabled?hit(...pointer)?.id||null:null;dirtyPick=false;}
