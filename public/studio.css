@@ -194,3 +194,8 @@
  .journey .inspect-panel{position:fixed;right:12px;left:auto;bottom:64px;width:min(310px,calc(100vw - 24px));box-sizing:border-box;max-height:calc(100svh - 110px);overflow:auto;overscroll-behavior:contain;}
  .journey #model-inspector summary{padding:9px 12px;}
 }
+
+/* Contact closes with a concise set of professional links. */
+.journey .contact .contact-links a{padding-block:18px;}
+.journey .contact .contact-links a:first-child{border-top:1px solid var(--line);}
+.journey .contact .contact-links a:focus-visible{outline-offset:5px;}

@@ -70,6 +70,8 @@ with sync_playwright() as p:
     assert page.locator(".scene-label, .chapter-foot, .chapter-rail").count() == 0
     assert page.locator("#arrival").evaluate("el => getComputedStyle(el).backgroundImage") == "none"
     assert page.locator("#about .about-stack").count() == 1
+    assert page.locator("#contact a[href*=leetcode]").count() == 0
+    assert page.locator("#contact .contact-links a").count() == 3
     page.evaluate("document.fonts.ready")
     page.locator(".project-index").scroll_into_view_if_needed()
     page.wait_for_function("Array.from(document.querySelectorAll('.project-index img')).every(img => img.naturalWidth > 0)")
@@ -204,6 +206,8 @@ with sync_playwright() as p:
     assert fallback.get_by_role("link", name="View resume").is_visible()
     fallback.get_by_role("link", name="Quick view").click()
     assert fallback.get_by_role("heading", name="Selected work").is_visible()
+    assert fallback.locator(".case-intro a[href*=leetcode]").count() == 0
+    assert fallback.locator(".case-block a[href*=leetcode]").count() == 1
     fallback.goto(URL+"projects/nexus.html")
     assert fallback.locator("#lab-controls").is_hidden()
     assert fallback.get_by_role("heading", name="Recovering from failure").is_visible()
