@@ -101,7 +101,8 @@ export function createInspector(THREE,{parts,scene,camera,backdrop,request}){
      const stable=Math.abs(progress-desired)<.08;
      const next=!enabled||!stable||closing?null:form.board>.97?2:form.screen>.97?3:form.board<.02&&form.screen<.02?'core':null;
      setChapter(next);
-     scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);
+     // No inspection target during the contact finale: leave world updates to the renderer.
+     if(available.length){scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);}
      if(dirtyPick){hover=pointer&&enabled?hit(...pointer)?.id||null:null;dirtyPick=false;}
      active=enabled?(hover||pinned):null;
      if(hover)document.body.dataset.modelHot=hover;else delete document.body.dataset.modelHot;
@@ -122,7 +123,7 @@ export function createInspector(THREE,{parts,scene,camera,backdrop,request}){
        changed ||= before!==part.amount;
        part.motion?.(part.amount);
        strengths[part.id]=part.amount;
-       for(const m of part.materials){
+       if(before!==part.amount)for(const m of part.materials){
          m.clone.color.copy(m.color).lerp(accent,part.amount*.16);
          if(m.emissive){m.clone.emissive.copy(m.emissive).lerp(accent,part.amount*.24);m.clone.emissiveIntensity=(m.intensity||1)+part.amount*.22;}
        }
