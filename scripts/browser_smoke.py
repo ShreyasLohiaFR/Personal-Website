@@ -109,7 +109,7 @@ with sync_playwright() as p:
     go_chapter(page, 5)
     page.wait_for_function("Number(document.querySelector('.world').dataset.signalVisibility) > .98")
     assert page.locator('#model-inspector').is_hidden()
-    for label,mode,index in [('GitHub','network',1),('LinkedIn','collaboration',2),('Resume','document',3)]:
+    for label,mode,index in [('GitHub','github',1),('LinkedIn','linkedin',2),('Resume','resume',3)]:
         link=page.locator('#contact .contact-links a').filter(has_text=label)
         link.focus()
         page.wait_for_function("([mode,i]) => {const d=document.querySelector('.world').dataset;return d.signalTarget===mode && Number(d.signalWeights.split(',')[i])>.98}",arg=[mode,index],timeout=90000)
