@@ -40,7 +40,7 @@ function measure() {
 function refresh() {
   frame = 0;
   const progress = chapterProgress(scrollY, starts);
-  document.body.style.setProperty('--journey-accent',chromaAt(progress).accent);
+  if(rendererState!=='ready'||!enabled)document.body.style.setProperty('--journey-accent',chromaAt(progress).accent);
   const active = Math.min(sections.length - 1, Math.floor(progress + .2));
   bar.style.transform = 'scaleX(' + Math.min(1, Math.max(0, scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight))) + ')';
   if (active !== current) {

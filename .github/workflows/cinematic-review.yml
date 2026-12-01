@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   visual:
-    if: github.head_ref == 'studio/signal-chroma' && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.head_ref == 'studio/signal-editorial' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:

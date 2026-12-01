@@ -653,6 +653,7 @@ async function mount() {
     display.position.set(0,lerp(-.25,.45,form.screen),lerp(-1.2,.45,form.screen));
     display.rotation.y=lerp(.5,-.06,form.screen)+.055*inspect.strength('screen');
     const light=lightingAt(progress),chroma=chromaAt(progress);
+    document.body.style.setProperty('--journey-accent',chroma.accent);
     key.color.set(chroma.key);rim.color.set(chroma.rim);fill.color.set(chroma.sky);fill.groundColor.set(chroma.ground);scene.fog.color.set(chroma.fog);
     key.position.set(...light.key);
     key.intensity=light.intensity;rim.intensity=light.rim;fill.intensity=light.fill;
