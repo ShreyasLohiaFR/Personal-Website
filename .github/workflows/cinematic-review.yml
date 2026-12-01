@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   visual:
-    if: github.head_ref == 'studio/luminaire-final' && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.head_ref == 'studio/signal-atmosphere' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -24,6 +24,17 @@ jobs:
           for record in json.loads((root/'source.json').read_text())['maps']:
               data=(root/record['file']).read_bytes()
               assert hashlib.sha256(data).hexdigest()==record['sha256']
+          PY
+      - name: Verify local CC0 rock scans and matching loader
+        run: |
+          python - <<'PY'
+          import json, hashlib, pathlib
+          root=pathlib.Path('public/models/stone')
+          for record in json.loads((root/'source.json').read_text()):
+              for f in record['files']:
+                  assert hashlib.sha256((root/f['file']).read_bytes()).hexdigest()==f['sha256']
+          assert pathlib.Path('public/vendor/three/loaders/GLTFLoader.js').is_file()
+          assert pathlib.Path('public/vendor/three/utils/BufferGeometryUtils.js').is_file()
           PY
       - run: pip install playwright==1.51.0 && python -m playwright install --with-deps chromium
       - name: Render clean photographic preview

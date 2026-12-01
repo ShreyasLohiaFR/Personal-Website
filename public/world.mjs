@@ -3,7 +3,8 @@ import { cameraAt, formAt, lightingAt, advanceProgress, interludeAt } from './ti
 import { createInspector } from './inspect.mjs';
 import { signalPoints, signalVisibility, signalModes } from './signal.mjs';
 import { createCinema, createAtmosphericDust } from './cinema.mjs';
-import { createFoundry } from './foundry.mjs';
+import { createFoundry, foundryHeight } from './foundry.mjs';
+import { placeStoneScans, applyHeightHaze } from './stone-scans.mjs';
 import { chromaAt } from './chroma.mjs';
 
 const canvas = document.querySelector('#world-canvas');
@@ -301,9 +302,9 @@ function atmosphere(scene){
     const mist=Math.exp(-Math.pow((v-.548)/.021,2))*(.5+.5*Math.cos((u-.61)*Math.PI*2));
     const upper=Math.max(0,1-v);
     const i=(y*w+x)*4;
-    pixels[i]=Math.round(12+4*upper+15*horizon+7*halo+13*mist);
-    pixels[i+1]=Math.round(15+5*upper+19*horizon+10*halo+17*mist);
-    pixels[i+2]=Math.round(21+7*upper+28*horizon+14*halo+24*mist);
+    pixels[i]=Math.round(12+4*upper+20*horizon+10*halo+19*mist);
+    pixels[i+1]=Math.round(16+5*upper+26*horizon+15*halo+25*mist);
+    pixels[i+2]=Math.round(22+7*upper+32*horizon+18*halo+29*mist);
     pixels[i+3]=255;
   }
   const sky=new THREE.DataTexture(pixels,w,h);
@@ -618,7 +619,16 @@ async function mount() {
   const rim=new THREE.DirectionalLight(0x94b3ff,2.0);
   rim.position.set(5,3,-4);scene.add(rim,rim.target);
   const rock=await loadRock(renderer);backdrop.dataset.rockMaterial=rock?'scanned':'procedural';
-  createFoundry(THREE,scene,rock,micro);strata(scene);
+  const terrain=createFoundry(THREE,scene,rock,micro);strata(scene);
+  applyHeightHaze(terrain.floor.material);applyHeightHaze(terrain.walls.material);
+  try{
+    await placeStoneScans(THREE,scene,foundryHeight);
+    terrain.showScannedBackdrop();
+    backdrop.dataset.stoneGeometry='photogrammetry';
+  }catch(error){
+    console.warn('Scanned terrain unavailable; retaining complete Foundry environment.',error);
+    backdrop.dataset.stoneGeometry='foundry';
+  }
   const cinema=createCinema(THREE,renderer),dust=createAtmosphericDust(THREE,scene);
   backdrop.dataset.cinematic=cinema?'hdr':'direct';
   const core=buildCore();scene.add(core.root);
