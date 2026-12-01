@@ -35,8 +35,15 @@ def go_chapter(page, index):
         const top = section.getBoundingClientRect().top + scrollY - document.querySelector('.topbar').offsetHeight;
         scrollTo({top, behavior: 'instant'});
     }""", CHAPTERS[index])
-    page.wait_for_function("""index => Math.abs(Number(document.querySelector('.world').dataset.position) - index) < .025""",
-                           arg=index, timeout=90000)
+    # Wait for the actual rendered scene and native document copy together.
+    page.wait_for_function("""index => {
+        const d=document.querySelector('.world').dataset;
+        const section=document.querySelector('main > section[data-chapter="'+index+'"]');
+        const opacity=Number(getComputedStyle(section.querySelector('.copy')).opacity);
+        return Math.abs(Number(d.position)-index)<.003 &&
+          Math.abs(Number(d.desired)-index)<.003 &&
+          Number(document.body.dataset.chapter)===index && opacity>.98;
+    }""",arg=index,timeout=90000)
 
 def go_fraction(page, progress):
     page.evaluate("""p => {
