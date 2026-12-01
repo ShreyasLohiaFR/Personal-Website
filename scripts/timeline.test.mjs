@@ -61,7 +61,7 @@ test('cinematic motion is monotone with a restrained peak speed and flat endpoin
  assert.ok((1-cinematicEase(1-step))/step<.001);
 });
 test('fast wheel bursts settle without overshoot or direction reversal',()=>{
- for(const rate of [30,60,120]){
+ for(const rate of [2,5,10,30,60,120]){
    let p=0;
    for(let i=0;i<rate*5;i++){
      const next=advanceProgress(p,5,1/rate);
@@ -79,4 +79,15 @@ test('project handoff includes a fully separated middle composition',()=>{
  const mid=2+holds[2]+(.96-holds[2])*.5;
  const f=formAt(mid);
  assert.equal(f.board,0);assert.equal(f.screen,0);assert.ok(f.spread>.8);
+});
+
+
+test('the core is already docked when a project has meaningful visible scale',()=>{
+ for(let i=0;i<=5000;i++){
+   const f=formAt(i/1000);
+   if(Math.max(f.board,f.screen)>.12){
+      assert.ok(f.pitch < -1.10, 'pitch '+f.pitch+' at '+i/1000);
+      assert.ok(f.lift < .95, 'lift '+f.lift+' at '+i/1000);
+   }
+ }
 });
