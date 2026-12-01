@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {cameraAt,chapterProgress,poses,forms,formAt,lightingAt,copyAt,holds,rightMaskAt,cinematicEase,advanceProgress,interludeAt,maximumScrollLag,scrollPresentation} from '../public/timeline.mjs';
+import {cameraAt,chapterProgress,poses,forms,formAt,lightingAt,copyAt,holds,rightMaskAt,cinematicEase,advanceProgress,interludeAt,maximumScrollLag,scrollPresentation,scrollAtProgress} from '../public/timeline.mjs';
 test('progress respects uneven chapter heights and clamps',()=>{
  const s=[0,700,1700,2400,3300,4200];
  assert.equal(chapterProgress(-100,s),0);assert.equal(chapterProgress(700,s),1);
@@ -132,4 +132,14 @@ test('cinematic interludes preserve every original reading shot and stay bounded
  for(let i=0;i<6;i++){assert.equal(interludeAt(i),0);assert.deepEqual(cameraAt(i),poses[i]);}
  for(let p=0;p<=5;p+=.005){const g=interludeAt(p);assert.ok(g>=0&&g<=1);if(p-Math.floor(p)<=holds[Math.floor(p)])assert.equal(g,0);}
  assert.ok(interludeAt(.69)>.95);assert.ok(Math.abs(cameraAt(.69).target[0])<1);
+});
+
+test('mode changes preserve fractional chapter position on both layout scales',()=>{
+ const wide=[0,1422,2916,4662,6408,7902],compact=[0,650,1300,2050,2800,3450];
+ for(let i=0;i<=500;i++){
+  const p=i/100;
+  const a=scrollAtProgress(p,wide),b=scrollAtProgress(p,compact);
+  assert.ok(Math.abs(chapterProgress(a,wide)-p)<1e-9);
+  assert.ok(Math.abs(chapterProgress(b,compact)-p)<1e-9);
+ }
 });
