@@ -70,6 +70,7 @@ with sync_playwright() as p:
     assert page.locator(".scene-label, .chapter-foot, .chapter-rail").count() == 0
     assert page.locator("#arrival").evaluate("el => getComputedStyle(el).backgroundImage") == "none"
     assert page.locator("#about .about-stack").count() == 1
+    assert page.locator("#contact a[href*='leetcode.com']").count() == 0
     page.evaluate("document.fonts.ready")
     page.locator(".project-index").scroll_into_view_if_needed()
     page.wait_for_function("Array.from(document.querySelectorAll('.project-index img')).every(img => img.naturalWidth > 0)")
@@ -111,6 +112,9 @@ with sync_playwright() as p:
     page.keyboard.press("Escape")
     go_chapter(page, 3)
     page.locator("#model-inspector summary").click()
+    page.get_by_role("button", name="Display stand", exact=True).click()
+    page.wait_for_function("JSON.parse(document.querySelector('.world').dataset.partStrengths || '{}').stand > .92", timeout=15000)
+    page.screenshot(path=str(ART / "interactive-display-stand.png"))
     page.get_by_role("button", name="Screen", exact=True).click()
     page.wait_for_function("document.querySelector('.world').dataset.screenView === 'login'", timeout=15000)
     page.get_by_role("button", name="Screen", exact=True).click()
@@ -161,6 +165,7 @@ with sync_playwright() as p:
     assert page.get_by_role("heading", name="Selected work").is_visible()
     assert page.get_by_role("link", name="Resume").first.is_visible()
     assert page.locator("canvas").count() == 0
+    assert page.locator("a[href*='leetcode.com']").count() == 0
     audit(page)
 
     page.goto(URL+"projects/nexus.html")
