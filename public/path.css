@@ -340,3 +340,17 @@ h1 span, h2 span, h3 span { color: var(--accent); }
  .reading .resume-nav{padding:7px 10px;}
 }
 @media(max-width:380px){.reading .brand>span{display:none;}.reading nav{gap:10px;}}
+
+/* Editorial consistency for the direct recruiter and project-reading paths. */
+.reading{--paper:#f1eee5;--muted:#bdc9d0;--accent:#b9dce8;}
+.reading .case-intro h1{line-height:1.04;letter-spacing:-.06em;font-kerning:normal;}
+.reading .case-intro .lead{max-width:42ch;line-height:1.4;}
+.reading .case-intro p:not(.overline):not(.lead),.reading .case-block p{max-width:65ch;line-height:1.7;}
+.reading .case-block h2{line-height:1.13;letter-spacing:-.045em;text-wrap:balance;}
+.reading .case-block h3{line-height:1.25;letter-spacing:-.035em;}
+.reading .case-block{padding-block:clamp(28px,4vw,56px);}
+.reading .metrics strong{font-weight:500;letter-spacing:-.055em;}
+.reading .metrics span{font-size:.875rem;line-height:1.5;}
+.reading .button{min-height:48px;font-size:.875rem;}
+.reading .architecture>div{background:#17252c;}
+.reading a:focus-visible,.reading button:focus-visible{outline-color:var(--accent);}
