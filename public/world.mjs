@@ -140,7 +140,9 @@ function surfaceTexture() {
 }
 const micro=surfaceTexture();
 materials.nickel.bumpMap=micro;materials.nickel.bumpScale=.013;
-const ceramic=new THREE.MeshPhysicalMaterial({color:0xbcc3c5,roughness:.40,metalness:.15,clearcoat:.25,clearcoatRoughness:.32,bumpMap:micro,bumpScale:.009});
+const ceramic=new THREE.MeshPhysicalMaterial({color:0xb1b8bb,roughness:.46,metalness:.08,clearcoat:.29,clearcoatRoughness:.34,bumpMap:micro,bumpScale:.009});
+const vaneMetal=new THREE.MeshPhysicalMaterial({color:0x9da9b7,metalness:.92,roughness:.34,anisotropy:.48,clearcoat:.16,bumpMap:micro,bumpScale:.006});
+const inscribedMetal=new THREE.MeshStandardMaterial({color:0x535b67,metalness:.75,roughness:.44});
 const dark=new THREE.MeshStandardMaterial({color:0x171d26,metalness:.55,roughness:.38,bumpMap:micro,bumpScale:.018});
 const anodized=new THREE.MeshPhysicalMaterial({color:0x3150a0,metalness:.78,roughness:.32,clearcoat:.4});
 const glow=new THREE.MeshStandardMaterial({color:0xa9beff,emissive:0x426df5,emissiveIntensity:1.25,roughness:.45,metalness:.12});
@@ -200,8 +202,8 @@ function ceramicSector(){
   return new THREE.ExtrudeGeometry(shape,{depth:.027,bevelEnabled:true,bevelThickness:.009,bevelSize:.008,bevelSegments:2,curveSegments:20});
 }
 function buildCore() {
-  const root=new THREE.Group(), rear=new THREE.Group(), rotor=new THREE.Group(), face=new THREE.Group(), hub=new THREE.Group();
-  root.add(rear,rotor,face);rotor.add(hub);
+  const root=new THREE.Group(), rear=new THREE.Group(), rotor=new THREE.Group(), face=new THREE.Group(), hub=new THREE.Group(), optics=new THREE.Group();
+  root.add(rear,rotor,face);rotor.add(hub);face.add(optics);
   // The chamfered housing has an actual hollow section and stepped machining.
   profileRing(rear,[[1.63,-.36],[2.18,-.36],[2.30,-.24],[2.30,.20],[2.17,.33],[1.63,.33],[1.58,.27],[1.58,-.28],[1.63,-.36]],0,dark);
   profileRing(rear,[[2.09,-.21],[2.26,-.20],[2.31,-.12],[2.31,.03],[2.27,.10],[2.09,.10],[2.09,-.21]],0,materials.nickel);
@@ -217,14 +219,22 @@ function buildCore() {
   ring(face,2.19,.024,.125,materials.nickel);
   ring(face,2.24,.012,.107,dark);
   ring(face,1.92,.008,.118,materials.nickel);
-  ring(face,1.73,.018,.125,glow);
-  ring(face,1.81,.025,.12,anodized);
+  // Fine calibration marks are individual pieces in one instanced draw.
+  radial(face,72,2.035,new THREE.BoxGeometry(.036,.006,.004),inscribedMetal,.150);
+  // An optical track is a separate physical subassembly, with its own couplers.
+  profileRing(optics,[[1.64,.065],[1.84,.065],[1.87,.10],[1.84,.145],[1.64,.145],[1.61,.10],[1.64,.065]],0,dark);
+  ring(optics,1.73,.014,.149,glow);
+  ring(optics,1.81,.018,.15,anodized);
+  ring(optics,1.66,.009,.148,materials.nickel);
+  radial(optics,36,1.77,new THREE.BoxGeometry(.057,.018,.012),materials.copper,.158);
+  radial(optics,36,1.705,new THREE.BoxGeometry(.036,.009,.009),glow,.155);
+  radial(optics,12,1.84,new THREE.BoxGeometry(.055,.035,.016),materials.nickel,.161);
   radial(face,12,2.00,new THREE.BoxGeometry(.12,.012,.009),materials.nickel,.155);
   radial(face,12,2.10,new THREE.CylinderGeometry(.045,.045,.027,20).rotateX(Math.PI/2),materials.nickel,.159);
   radial(face,12,2.10,new THREE.BoxGeometry(.054,.012,.008),dark,.176);
   // Internal rotor: fins radiate around a solid machined hub.
   profileRing(rotor,[[.58,-.17],[1.54,-.17],[1.60,-.1],[1.60,.08],[1.54,.15],[.58,.15],[.58,-.17]],0,anodized);
-  radial(rotor,44,1.10,sweptVane(),materials.nickel,.22);
+  radial(rotor,44,1.10,sweptVane(),vaneMetal,.22);
   ring(rotor,1.49,.017,.29,materials.nickel);
   radial(rotor,32,1.43,new THREE.BoxGeometry(.10,.024,.06),dark,.321);
   ring(rotor,1.56,.032,.20,materials.copper);
@@ -242,19 +252,46 @@ function buildCore() {
   const lens=new THREE.Mesh(new THREE.SphereGeometry(.15,40,18),anodized);
   lens.scale.z=.20;lens.position.z=.417;cover.add(lens);
   radial(cover,6,.238,new THREE.CylinderGeometry(.018,.018,.012,12).rotateX(Math.PI/2),dark,.429);
-  return {root,rear,rotor,face,hub,cover};
+  return {root,rear,rotor,face,hub,cover,optics};
+}
+// A procedural horizon adds spatial depth without downloading any HDR image.
+function atmosphere(scene){
+  const w=512,h=256,pixels=new Uint8Array(w*h*4);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const u=x/w,v=y/(h-1);
+    const horizon=Math.exp(-Math.pow((v-.53)/.11,2));
+    const halo=(.5+.5*Math.cos((u-.64)*Math.PI*2))*horizon;
+    const upper=Math.max(0,1-v);
+    const i=(y*w+x)*4;
+    pixels[i]=Math.round(15+5*upper+8*horizon+5*halo);
+    pixels[i+1]=Math.round(17+6*upper+9*horizon+8*halo);
+    pixels[i+2]=Math.round(22+8*upper+12*horizon+13*halo);
+    pixels[i+3]=255;
+  }
+  const sky=new THREE.DataTexture(pixels,w,h);
+  sky.colorSpace=THREE.SRGBColorSpace;
+  sky.mapping=THREE.EquirectangularReflectionMapping;
+  sky.magFilter=sky.minFilter=THREE.LinearFilter;
+  sky.needsUpdate=true;
+  scene.background=sky;
 }
 function landscape(scene) {
   const g=new THREE.PlaneGeometry(46,46,104,104);g.rotateX(-Math.PI/2);
-  const a=g.attributes.position;
+  const a=g.attributes.position,colors=new Float32Array(a.count*3);
+  const base=new THREE.Color(0x292f37),ridgeColor=new THREE.Color(0x39404a),tone=new THREE.Color();
   for(let i=0;i<a.count;i++){
     const x=a.getX(i),z=a.getZ(i),r=Math.hypot(x,z);
     const edge=Math.max(0,r-4.4);
     const ridge=Math.sin(x*.53+z*.23)*.34+Math.sin(x*1.1-z*.48)*.11+Math.sin(x*1.9+z*1.2)*.055;
-    a.setY(i,-.22+Math.min(2.5,edge*.13)*(1+ridge));
+    const rise=Math.min(2.5,edge*.13)*(1+ridge);
+    a.setY(i,-.22+rise);
+    // Muted mineral variation tracks the ridges rather than random noise.
+    tone.copy(base).lerp(ridgeColor,Math.min(.64,Math.max(0,rise*.24+ridge*.14)));
+    tone.toArray(colors,i*3);
   }
+  g.setAttribute('color',new THREE.BufferAttribute(colors,3));
   g.computeVertexNormals();
-  const floor=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0x292f37,roughness:.92,metalness:.08,bumpMap:micro,bumpScale:.055}));
+  const floor=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.92,metalness:.08,bumpMap:micro,bumpScale:.055}));
   floor.receiveShadow=true;scene.add(floor);
   // Soft grounding shadow remains available even when dynamic shadow maps are off.
   const mat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,
@@ -433,8 +470,8 @@ function mount() {
   const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure=1.09;renderer.outputColorSpace=THREE.SRGBColorSpace;
-  const scene=new THREE.Scene();scene.background=new THREE.Color(0x101216);
-  scene.fog=new THREE.FogExp2(0x101216,.035);
+  const scene=new THREE.Scene();atmosphere(scene);
+  scene.fog=new THREE.FogExp2(0x1c222d,.040);
   const env=studio(renderer);scene.environment=env.texture;scene.environmentIntensity=.85;
   const fill=new THREE.HemisphereLight(0xe4e8ef,0x252831,.43);
   scene.add(fill);
@@ -457,10 +494,11 @@ function mount() {
   const core=buildCore();scene.add(core.root);
   const board=new THREE.Group(), display=new THREE.Group();scene.add(board,display);
   const parts=[];const register=part=>parts.push(part);
-  register({id:'ceramic',label:'Ceramic face',description:'The beveled ceramic sectors protect the conceptual assembly.',chapter:'core',root:core.face,anchor:[2.02,0,.17]});
+  register({id:'ceramic',label:'Ceramic face',description:'Beveled ceramic sectors and fine calibration marks protect the conceptual assembly.',chapter:'core',root:core.face,exclude:[core.optics],anchor:[2.02,0,.17]});
+  register({id:'optics',label:'Optical track',description:'Inspect the separate optical ring, copper couplers and recessed light guide.',chapter:'core',root:core.optics,anchor:[1.73,0,.16],motion:amount=>{core.optics.position.z=.11*amount;core.optics.rotation.z=.13*amount;}});
   register({id:'rotor',label:'Rotor',description:'Swept individual metal vanes rotate independently of the housing.',chapter:'core',root:core.rotor,exclude:[core.hub],anchor:[.95,0,.32]});
   register({id:'hub',label:'Core hub',description:'A removable face reveals the optical ring and machined contact assembly.',chapter:'core',root:core.hub,anchor:[0,0,.45],motion:amount=>{core.cover.position.z=.18*amount;core.cover.rotation.z=.14*amount;}});
-  register({id:'housing-core',label:'Machined housing',description:'A layered metal enclosure with recessed seams and fasteners.',chapter:'core',root:core.rear,anchor:[2.29,0,.12]});
+  register({id:'housing-core',label:'Machined housing',description:'A layered metal enclosure with recessed seams and fasteners.',chapter:'core',root:core.rear,anchor:[2.29,0,.12],motion:amount=>{core.rear.position.z-=.12*amount;}});
   const packets=nexus(board,register);fintrack(display,()=>{dirty=true;requestFrame();},()=>renderer.capabilities.getMaxAnisotropy(),register);
   for(const root of [core.root,board,display])root.traverse(o=>{
     if(o.isMesh && !o.material.isMeshBasicMaterial){o.castShadow=true;o.receiveShadow=true;}
