@@ -33,10 +33,14 @@ export function createCinema(THREE,renderer){
  const blur=make({source:{value:highlights.texture},direction:{value:new THREE.Vector2()}},`
  varying vec2 v;uniform sampler2D source;uniform vec2 direction;
  void main(){
-  vec3 c=vec3(0.);float sum=0.;
-  // Contiguous samples, not sparse bilinear taps on the downsampled target.
-  for(int i=-7;i<=7;i++){float x=float(i);float w=exp(-x*x/16.);c+=texture2D(source,v+direction*x).rgb*w;sum+=w;}
-  gl_FragColor=vec4(c/sum,1.);
+  // Linear-filtered adjacent tap pairs reconstruct the original 15-tap kernel.
+  // Same weights and radius, nine texture fetches instead of fifteen.
+  vec3 c=texture2D(source,v).rgb*0.142140052551;
+  c+=(texture2D(source,v+direction*1.453261848015).rgb+texture2D(source,v-direction*1.453261848015).rgb)*0.244227006348;
+  c+=(texture2D(source,v+direction*3.392336830167).rgb+texture2D(source,v-direction*3.392336830167).rgb)*0.133279363750;
+  c+=(texture2D(source,v+direction*5.334589441253).rgb+texture2D(source,v-direction*5.334589441253).rgb)*0.044775624903;
+  c+=(texture2D(source,v+direction*7.).rgb+texture2D(source,v-direction*7.).rgb)*0.006647978723;
+  gl_FragColor=vec4(c,1.);
  }`);
  const finish=make({source:{value:image.texture},halo:{value:vertical.texture},amount:{value:.17},shadowGrade:{value:new THREE.Vector3(1,1,1)},highlightGrade:{value:new THREE.Vector3(1,1,1)},saturation:{value:1}},`
  varying vec2 v;uniform sampler2D source;uniform sampler2D halo;uniform float amount;uniform vec3 shadowGrade;uniform vec3 highlightGrade;uniform float saturation;
