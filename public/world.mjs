@@ -584,14 +584,14 @@ function buildSignal(scene){
         p.xy+=pointer*.11*(.4+seed);
         vec4 mv=modelViewMatrix*vec4(p,1.);
         gl_Position=projectionMatrix*mv;
-        gl_PointSize=clamp((2.3+2.6*seed)*pixelScale*9.5/max(1.,-mv.z),1.,8.);
+        gl_PointSize=clamp((2.6+3.1*seed)*pixelScale*10.5/max(1.,-mv.z),1.3,9.);
         intensity=visibility*(.39+.61*seed);variation=seed;
       }`,
     fragmentShader:`
       varying float intensity; varying float variation;
       void main(){
         float r=length(gl_PointCoord-.5)*2.;
-        float a=(1.-smoothstep(.22,1.,r))*intensity;
+        float a=clamp((1.-smoothstep(.10,.48,r))*.78+(1.-smoothstep(.25,1.,r))*.33,0.,1.)*intensity;
         vec3 c=mix(vec3(.28,.46,.77),vec3(.85,.93,1.),variation);
         gl_FragColor=vec4(c,a);
       }`
