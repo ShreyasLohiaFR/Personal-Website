@@ -5,13 +5,13 @@
 export function buildComputationalCore(THREE, materials, blockGeometry, micro) {
   const root=new THREE.Group(),rear=new THREE.Group(),rotor=new THREE.Group(),face=new THREE.Group(),hub=new THREE.Group(),optics=new THREE.Group(),cradle=new THREE.Group(),cover=new THREE.Group();
   root.add(rear,rotor,face,cradle);rotor.add(hub);hub.add(cover);
-  const shell=new THREE.MeshPhysicalMaterial({color:0xc6c4bc,roughness:.41,metalness:.14,clearcoat:.24,clearcoatRoughness:.36,bumpMap:micro,bumpScale:.006});
+  const shell=new THREE.MeshPhysicalMaterial({color:0xa9adb0,roughness:.31,metalness:.32,clearcoat:.32,clearcoatRoughness:.31,bumpMap:micro,bumpScale:.009});
   const metal=new THREE.MeshStandardMaterial({color:0x555b65,roughness:.38,metalness:.85});
   const carbon=new THREE.MeshStandardMaterial({color:0x171b22,roughness:.65,metalness:.34,bumpMap:micro,bumpScale:.012});
   const substrate=new THREE.MeshStandardMaterial({color:0x17292d,roughness:.73,metalness:.22});
   const copper=materials.copper;
   const signal=new THREE.MeshStandardMaterial({color:0x8cb4d8,emissive:0x3b8dff,emissiveIntensity:1.5,roughness:.37,metalness:.25});
-  const glass=new THREE.MeshPhysicalMaterial({color:0x294d70,metalness:.72,roughness:.16,clearcoat:.68,clearcoatRoughness:.20,iridescence:.28,iridescenceIOR:1.36,emissive:0x0d2d48,emissiveIntensity:.35});
+  const glass=new THREE.MeshPhysicalMaterial({color:0x527d9d,metalness:.68,roughness:.19,clearcoat:.82,clearcoatRoughness:.17,iridescence:.44,iridescenceIOR:1.36,emissive:0x10344c,emissiveIntensity:.45});
   const outline=(radius,cut)=>[[-radius+cut,-radius],[radius-cut,-radius],[radius,-radius+cut],[radius,radius-cut],[radius-cut,radius],[-radius+cut,radius],[-radius,radius-cut],[-radius,-radius+cut]];
   function shape(points,holes=[]){
     const s=new THREE.Shape();s.moveTo(...points[0]);for(const p of points.slice(1))s.lineTo(...p);s.closePath();
@@ -75,13 +75,31 @@ export function buildComputationalCore(THREE, materials, blockGeometry, micro) {
   traces(rotor,[loop(1.73,.47,.134)],metal,.02);
   // Armor: four distinct tapered corner plates with a wide central aperture.
   // Their individual planar silhouettes create readable specular highlights.
-  const panel=[[-1.46,2.03],[1.46,2.03],[1.714,1.744],[1.41,1.44],[-1.41,1.44],[-1.714,1.744]];
+  const panel=[[-1.43,2.035],[1.43,2.035],[1.70,1.765],[1.39,1.48],[-1.39,1.48],[-1.70,1.765]];
+  const rail=[[-1.31,1.995],[1.31,1.995],[1.47,1.835],[1.26,1.59],[-1.26,1.59],[-1.47,1.835]];
+  const darkTrim=[],screws=[],indices=[],panelLines=[];
   for(let i=0;i<4;i++){
-    const a=i*Math.PI/2,points=panel.map(([x,y])=>[x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a)]);
-    // Leave deliberate seam space at each diagonal junction.
-    const scaled=points.map(([x,y])=>[x*.988,y*.988]);
-    extrude(face,scaled,.12,.03,shell,.026);
+    const a=i*Math.PI/2,rot=([x,y])=>[x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a)],v=(x,y,z)=>[...rot([x,y]),z];
+    // A graphite gasket, chamfered nickel edge, then a smaller ceramic
+    // inset. Each layer has a visible three-dimensional shoulder.
+    extrude(face,panel.map(rot),.12,.01,carbon,.023);
+    extrude(face,panel.map(rot),.045,.093,metal,.019);
+    const cutouts=[];
+    for(const x of [-1.07,1.07])cutouts.push([[x-.105,1.70],[x+.105,1.70],[x+.105,1.90],[x-.105,1.90]].map(rot));
+    extrude(face,rail.map(rot),.056,.126,shell,.022,cutouts);
+    for(const x of [-1.07,1.07]){
+      darkTrim.push([...v(x,1.80,.121),a]);
+      screws.push(v(x,1.80,.148));
+    }
+    panelLines.push([v(-.81,1.635,.168),v(.81,1.635,.168)]);
+    panelLines.push([v(-.84,1.944,.169),v(-.67,1.944,.169),v(-.59,1.88,.169)]);
+    panelLines.push([v(.84,1.944,.169),v(.67,1.944,.169),v(.59,1.88,.169)]);
+    for(let j=0;j<12;j++)indices.push([...v(-.48+j*.087,1.915,.169),a]);
   }
+  instances(face,new THREE.BoxGeometry(.17,.17,.034),carbon,darkTrim);
+  instances(face,new THREE.CylinderGeometry(.043,.043,.025,12).rotateX(Math.PI/2),materials.nickel,screws);
+  instances(face,new THREE.BoxGeometry(.024,.012,.005),copper,indices);
+  traces(face,panelLines,metal,.009);
   // A separate optical path moves in front of the substrate, not with the shell.
   face.add(optics);
   extrude(optics,outline(1.18,.34),.075,.05,carbon,.025,[outline(.91,.27)]);
@@ -95,8 +113,25 @@ export function buildComputationalCore(THREE, materials, blockGeometry, micro) {
   const contacts=[];
   for(let i=0;i<4;i++){const a=i*Math.PI/2;for(let j=0;j<12;j++){const x=-.49+j*.089,y=.59;contacts.push([x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a),.242,a]);}}
   instances(hub,new THREE.BoxGeometry(.045,.10,.025),copper,contacts);
-  extrude(cover,outline(.49,.145),.10,.29,glass,.055);
-  traces(cover,[loop(.41,.125,.404),[[0,-.28,.405],[0,.28,.405]],[[-.28,0,.405],[.28,0,.405]]],signal,.012);
+  // A genuinely faceted optical die: crisp beveled walls, a high crown,
+  // and narrow luminous edge channels instead of a flat emblem.
+  const facetRings=[outline(.48,.145).map(p=>[...p,.27]),outline(.53,.18).map(p=>[...p,.37]),outline(.36,.125).map(p=>[...p,.55])];
+  const facets=[];
+  for(let j=0;j<2;j++)for(let k=0;k<8;k++){
+    const n=(k+1)%8,a=facetRings[j][k],b=facetRings[j][n],c=facetRings[j+1][n],d=facetRings[j+1][k];
+    facets.push(...a,...b,...c,...a,...c,...d);
+  }
+  for(let k=1;k<7;k++)facets.push(...facetRings[2][0],...facetRings[2][k],...facetRings[2][k+1]);
+  const fg=new THREE.BufferGeometry();fg.setAttribute('position',new THREE.Float32BufferAttribute(facets,3));fg.computeVertexNormals();
+  const die=new THREE.Mesh(fg,glass);cover.add(die);
+  traces(cover,[loop(.52,.18,.375),loop(.35,.125,.556)],signal,.013);
+  const dieRoutes=[];
+  for(let i=0;i<4;i++){
+    const a=i*Math.PI/2,rot=(x,y,z)=>[x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a),z];
+    for(let j=0;j<3;j++){const x=-.10+j*.10;dieRoutes.push([rot(x,.24,.557),rot(x,.13,.557),rot(x*.45,.075,.557)]);}
+  }
+  traces(cover,dieRoutes,signal,.008);
+  instances(cover,new THREE.BoxGeometry(.07,.07,.018),copper,[[0,0,.558]]);
   // Sculptural corner brackets are spatially independent, forming a frame.
   const bracket=[[1.46,2.17],[1.65,2.17],[2.17,1.65],[2.17,1.46],[2.32,1.46],[2.32,1.72],[1.72,2.32],[1.46,2.32]];
   for(let i=0;i<4;i++){const a=i*Math.PI/2;extrude(cradle,bracket.map(([x,y])=>[x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a)]),.24,-.04,metal,.04);}
