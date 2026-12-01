@@ -9,26 +9,34 @@ export function createCinema(THREE,renderer){
   depthBuffer,stencilBuffer:false,colorSpace:THREE.LinearSRGBColorSpace
  });
  const image=target(1,1,true),highlights=target(1,1),horizontal=target(1,1),vertical=target(1,1);
- image.samples=Math.min(4,renderer.capabilities.maxSamples||0);
+ // Keep the HDR target single-sampled: some software WebGL backends expose
+ // incomplete or quantized multisample resolves for floating point color.
+ image.samples=0;
  const stage=new THREE.Scene(),camera=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
  const plane=new THREE.Mesh(new THREE.PlaneGeometry(2,2));plane.frustumCulled=false;stage.add(plane);
  const vertexShader='varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}';
  const make=(uniforms,fragmentShader,toneMapped=false)=>new THREE.ShaderMaterial({uniforms,vertexShader,fragmentShader,depthTest:false,depthWrite:false,toneMapped});
- const cut=make({source:{value:image.texture}},`
- varying vec2 v;uniform sampler2D source;
+ const cut=make({source:{value:image.texture},pixel:{value:new THREE.Vector2()}},`
+ varying vec2 v;uniform sampler2D source;uniform vec2 pixel;
+ vec3 highlight(vec3 c){
+  c=max(c,vec3(0.));float y=dot(c,vec3(.2126,.7152,.0722));
+  // Limit specular fireflies before filtering; soft knee avoids abrupt clipping.
+  float strength=smoothstep(1.08,2.7,y);
+  return c/max(1.,max(c.r,max(c.g,c.b))/2.2)*strength;
+ }
  void main(){
-  vec3 rgb=texture2D(source,v).rgb;
-  float luminance=max(max(rgb.r,rgb.g),rgb.b);
-  float soft=clamp((luminance-1.12)/.72,0.,1.);soft=soft*soft*(3.-2.*soft);
-  gl_FragColor=vec4(rgb*soft,1.);
+  vec3 rgb=vec3(0.);
+  for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)
+   rgb+=highlight(texture2D(source,v+vec2(float(x),float(y))*pixel).rgb);
+  gl_FragColor=vec4(rgb/9.,1.);
  }`);
  const blur=make({source:{value:highlights.texture},direction:{value:new THREE.Vector2()}},`
  varying vec2 v;uniform sampler2D source;uniform vec2 direction;
  void main(){
-  vec3 c=texture2D(source,v).rgb*.227027;
-  c+=(texture2D(source,v+direction*1.384615).rgb+texture2D(source,v-direction*1.384615).rgb)*.316216;
-  c+=(texture2D(source,v+direction*3.230769).rgb+texture2D(source,v-direction*3.230769).rgb)*.070270;
-  gl_FragColor=vec4(c,1.);
+  vec3 c=vec3(0.);float sum=0.;
+  // Contiguous samples, not sparse bilinear taps on the downsampled target.
+  for(int i=-7;i<=7;i++){float x=float(i);float w=exp(-x*x/16.);c+=texture2D(source,v+direction*x).rgb*w;sum+=w;}
+  gl_FragColor=vec4(c/sum,1.);
  }`);
  const finish=make({source:{value:image.texture},halo:{value:vertical.texture},amount:{value:.17}},`
  varying vec2 v;uniform sampler2D source;uniform sampler2D halo;uniform float amount;
@@ -48,13 +56,14 @@ export function createCinema(THREE,renderer){
   renderer.getDrawingBufferSize(size);
   if(size.x!==w||size.y!==h){
    w=Math.max(1,size.x);h=Math.max(1,size.y);image.setSize(w,h);
-   for(const t of [highlights,horizontal,vertical])t.setSize(Math.max(1,Math.floor(w/3)),Math.max(1,Math.floor(h/3)));
+   for(const t of [highlights,horizontal,vertical])t.setSize(Math.max(1,Math.floor(w/2)),Math.max(1,Math.floor(h/2)));
+   cut.uniforms.pixel.value.set(1/w,1/h);
   }
   renderer.setRenderTarget(image);renderer.render(scene,view);
   pass(cut,highlights);
-  blur.uniforms.source.value=highlights.texture;blur.uniforms.direction.value.set(1.7/highlights.width,0);pass(blur,horizontal);
-  blur.uniforms.source.value=horizontal.texture;blur.uniforms.direction.value.set(0,1.7/highlights.height);pass(blur,vertical);
-  finish.uniforms.amount.value=progress>2.5&&progress<3.5?.10:.17;
+  blur.uniforms.source.value=highlights.texture;blur.uniforms.direction.value.set(1/highlights.width,0);pass(blur,horizontal);
+  blur.uniforms.source.value=horizontal.texture;blur.uniforms.direction.value.set(0,1/highlights.height);pass(blur,vertical);
+  finish.uniforms.amount.value=progress>2.5&&progress<3.5?.06:.12;
   pass(finish,null);
  }};
 }
