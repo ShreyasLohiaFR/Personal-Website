@@ -91,6 +91,9 @@ with sync_playwright() as p:
     page.get_by_role('button', name='Optical track', exact=True).click()
     page.wait_for_function("JSON.parse(document.querySelector('.world').dataset.partStrengths || '{}').optics > .92", timeout=15000)
     page.screenshot(path=str(ART / 'interactive-optical-track.png'))
+    page.get_by_role('button', name='Suspension frame', exact=True).click()
+    page.wait_for_function("JSON.parse(document.querySelector('.world').dataset.partStrengths || '{}').cradle > .92", timeout=20000)
+    page.screenshot(path=str(ART / 'interactive-suspension-frame.png'))
     page.get_by_role('button', name='Core hub', exact=True).click()
     page.wait_for_function("JSON.parse(document.querySelector('.world').dataset.partStrengths || '{}').hub > .92", timeout=15000)
     page.screenshot(path=str(ART / 'interactive-hub.png'))
@@ -147,6 +150,11 @@ with sync_playwright() as p:
     assert int(page.locator(".world").get_attribute("data-triangles")) > 0
     assert int(page.locator(".world").get_attribute("data-draw-calls")) < 160
     assert float(page.locator(".world").get_attribute("data-pixel-ratio")) > 0
+    page.wait_for_function("""() => {
+        const d = document.querySelector('.world').dataset;
+        return Math.abs(Number(d.position)) < .001 && Number(d.pixelRatio) === Number(d.nativePixelRatio);
+    }""", timeout=30000)
+    page.screenshot(path=str(ART / 'desktop-refined-hero.png'))
     print("Active rendering diagnostics (software-rendered CI, not physical-device FPS):", page.locator(".world").evaluate("el => Object.fromEntries(Object.entries(el.dataset))"), flush=True)
     audit(page)
     page.get_by_role("button", name="Pause motion").click()
