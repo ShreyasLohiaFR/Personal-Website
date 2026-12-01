@@ -41,7 +41,7 @@ function refresh() {
   frame = 0;
   const progress = chapterProgress(scrollY, starts);
   if(rendererState!=='ready'||!enabled)document.body.style.setProperty('--journey-accent',chromaAt(progress).accent);
-  const active = Math.min(sections.length - 1, Math.floor(progress + .2));
+  const active = Math.min(sections.length - 1, Math.floor(progress + .08));
   bar.style.transform = 'scaleX(' + Math.min(1, Math.max(0, scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight))) + ')';
   if (active !== current) {
     current = active;
@@ -60,9 +60,9 @@ function refresh() {
   const exit = u*u*(3-2*u);
   // One viewport-wide light mask, blended between text sides. Section
   // backgrounds previously produced horizontal seams at chapter boundaries.
-  const right=rightMaskAt(progress);
-  document.body.style.setProperty('--right-mask',String(right));
+  if(rendererState!=='ready'||!enabled)document.body.style.setProperty('--right-mask',String(rightMaskAt(progress)));
   document.body.style.setProperty('--scroll-glimpse',String(interludeAt(progress)));
+  document.body.dataset.scrollProgress=progress.toFixed(4);
   for (let i=0;i<sections.length;i++) {
     sections[i].style.setProperty('--departure', i===index && i<sections.length-1 ? String(exit) : '0');
     const visibility=copyAt(progress,i);
@@ -72,7 +72,7 @@ function refresh() {
   document.dispatchEvent(new CustomEvent('path:scroll', {detail: progress}));
 }
 function applyMotion() {
-  const anchor = sections[current];
+  const anchor = sections[Math.max(0,Math.min(sections.length-1,Math.floor(chapterProgress(scrollY,starts))))];
   const anchorOffset = anchor?.getBoundingClientRect().top;
   const wasStatic = document.body.classList.contains('static');
   document.body.classList.toggle('static', !enabled);
