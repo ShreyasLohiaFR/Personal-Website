@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {cameraAt,chapterProgress,poses,forms,formAt} from '../public/timeline.mjs';
+import {cameraAt,chapterProgress,poses,forms,formAt,lightingAt} from '../public/timeline.mjs';
 test('progress respects uneven chapter heights and clamps',()=>{
  const s=[0,700,1700,2400,3300,4200];
  assert.equal(chapterProgress(-100,s),0);assert.equal(chapterProgress(700,s),1);
@@ -24,4 +24,9 @@ test('portrait framing and interpolated assembly states stay valid',()=>{
 
 test('the board retracts before the display emerges in the shared space',()=>{
  for(let p=2;p<=3;p+=.005){const f=formAt(p);assert.ok(f.board*f.screen===0);}
+});
+
+test('lighting cues are continuous and reversible at every chapter boundary',()=>{
+ for(let p=0;p<=5;p+=.025){const c=lightingAt(p);assert.ok([...c.key,c.intensity,c.rim,c.fill,c.environment,c.exposure].every(Number.isFinite));assert.ok(c.fill>0&&c.exposure>0);}
+ for(let i=1;i<5;i++){const a=lightingAt(i-.0001),b=lightingAt(i+.0001);assert.ok(a.key.every((v,j)=>Math.abs(v-b.key[j])<.001));for(const k of ['intensity','rim','fill','environment','exposure'])assert.ok(Math.abs(a[k]-b[k])<.001);}
 });

@@ -92,6 +92,9 @@ with sync_playwright() as p:
     assert all(abs(a-b)<.13 for a,b in zip(before, after)), (before, after)
     go_chapter(page, 0)
     assert int(page.locator(".world").get_attribute("data-draw-calls")) > 0
+    assert int(page.locator(".world").get_attribute("data-triangles")) > 0
+    assert float(page.locator(".world").get_attribute("data-pixel-ratio")) > 0
+    print("Active rendering diagnostics (software-rendered CI, not physical-device FPS):", page.locator(".world").evaluate("el => Object.fromEntries(Object.entries(el.dataset))"), flush=True)
     audit(page)
     page.get_by_role("button", name="Pause motion").click()
     assert page.locator("#world-canvas").is_hidden()
