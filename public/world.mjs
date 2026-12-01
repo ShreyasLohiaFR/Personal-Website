@@ -597,7 +597,7 @@ function buildSignal(scene){
       }`
   });
   const points=new THREE.Points(g,m);points.frustumCulled=false;points.visible=false;points.position.set(0,2.35,.2);scene.add(points);
-  let target=0,active=0,clock=0;
+  let target=0,clock=0;
   const links=[...document.querySelectorAll('#contact .contact-links a')];
   const index=link=>signalModes.indexOf(link.dataset.signal);
   let hovered=null,focused=null;
@@ -618,16 +618,15 @@ function buildSignal(scene){
       m.uniforms.visibility.value=v;
       m.uniforms.pixelScale.value=ratio;
       m.uniforms.pointer.value.set(x,y);
-      if(!points.visible){weights.set(1,0,0,0);active=0;return;}
+      if(!points.visible){weights.set(1,0,0,0);backdrop.dataset.signalVisibility='0.000';return;}
       clock+=Math.min(dt,.12);m.uniforms.clock.value=clock;
       const ease=1-Math.exp(-Math.max(dt,.016)*6);
       for(let i=0;i<4;i++){let n=weights.getComponent(i);const t=i===target?1:0;n+=(t-n)*ease;weights.setComponent(i,Math.abs(t-n)<.002?t:n);}
-      active=weights.getComponent(target);
       points.rotation.y=-.22+.12*x;
       backdrop.dataset.signalVisibility=v.toFixed(3);
       backdrop.dataset.signalWeights=weights.toArray().map(x=>x.toFixed(3)).join(',');
     },
-    get animating(){return points.visible&&active<.998;}
+    get animating(){return points.visible&&weights.getComponent(target)<.998;}
   };
 }
 function mount() {
