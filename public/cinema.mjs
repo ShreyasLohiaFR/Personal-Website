@@ -38,8 +38,8 @@ export function createCinema(THREE,renderer){
   for(int i=-7;i<=7;i++){float x=float(i);float w=exp(-x*x/16.);c+=texture2D(source,v+direction*x).rgb*w;sum+=w;}
   gl_FragColor=vec4(c/sum,1.);
  }`);
- const finish=make({source:{value:image.texture},halo:{value:vertical.texture},amount:{value:.17}},`
- varying vec2 v;uniform sampler2D source;uniform sampler2D halo;uniform float amount;
+ const finish=make({source:{value:image.texture},halo:{value:vertical.texture},amount:{value:.17},shadowGrade:{value:new THREE.Vector3(1,1,1)},highlightGrade:{value:new THREE.Vector3(1,1,1)},saturation:{value:1}},`
+ varying vec2 v;uniform sampler2D source;uniform sampler2D halo;uniform float amount;uniform vec3 shadowGrade;uniform vec3 highlightGrade;uniform float saturation;
  void main(){
   vec3 rgb=texture2D(source,v).rgb;
   rgb+=texture2D(halo,v).rgb*amount;
@@ -48,11 +48,19 @@ export function createCinema(THREE,renderer){
   rgb*=1.-.12*smoothstep(.17,.66,length(p));
   gl_FragColor=vec4(rgb,1.);
   #include <tonemapping_fragment>
+  // Split-tone after scene-referred tone mapping, before the display transfer.
+  // Preserve perceived lightness; use small chroma shifts, not a global tint.
+  vec3 c=gl_FragColor.rgb;
+  float l=dot(c,vec3(.2126,.7152,.0722));
+  vec3 weight=mix(shadowGrade,highlightGrade,smoothstep(.10,.78,l));
+  vec3 colored=c*weight;
+  colored*=l/max(.00001,dot(colored,vec3(.2126,.7152,.0722)));
+  gl_FragColor.rgb=clamp(mix(vec3(l),colored,saturation),0.,1.);
   #include <colorspace_fragment>
  }`,true);
  const size=new THREE.Vector2();let w=0,h=0;
  function pass(material,output){plane.material=material;renderer.setRenderTarget(output);renderer.render(stage,camera);}
- return {render(scene,view,progress){
+ return {render(scene,view,progress,chroma){
   renderer.getDrawingBufferSize(size);
   if(size.x!==w||size.y!==h){
    w=Math.max(1,size.x);h=Math.max(1,size.y);image.setSize(w,h);
@@ -64,6 +72,7 @@ export function createCinema(THREE,renderer){
   blur.uniforms.source.value=highlights.texture;blur.uniforms.direction.value.set(1/highlights.width,0);pass(blur,horizontal);
   blur.uniforms.source.value=horizontal.texture;blur.uniforms.direction.value.set(0,1/highlights.height);pass(blur,vertical);
   finish.uniforms.amount.value=progress>2.5&&progress<3.5?.06:.12;
+  if(chroma){finish.uniforms.shadowGrade.value.fromArray(chroma.shadow);finish.uniforms.highlightGrade.value.fromArray(chroma.high);finish.uniforms.saturation.value=chroma.sat;}
   pass(finish,null);
  }};
 }

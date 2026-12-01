@@ -1,7 +1,7 @@
 // Pointer events stay on the document: the background canvas never captures scrolling or links.
 export function createInspector(THREE,{parts,scene,camera,backdrop,request}){
  const panel=document.querySelector('#model-inspector'),buttons=document.querySelector('#inspect-parts'),description=document.querySelector('#inspect-description');
- const ray=new THREE.Raycaster(),ndc=new THREE.Vector2(),accent=new THREE.Color(0x86a8ff);
+ const ray=new THREE.Raycaster(),ndc=new THREE.Vector2(),accent=new THREE.Color(0xb1dce4);
  // A small, non-intercepting hover caption makes the physical parts discoverable.
  // Keyboard and touch continue to use the native accessible inspector.
  const hint=document.createElement('div');hint.className='model-hint';hint.hidden=true;

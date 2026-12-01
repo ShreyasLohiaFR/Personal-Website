@@ -4,6 +4,7 @@ import { createInspector } from './inspect.mjs';
 import { signalPoints, signalVisibility, signalModes } from './signal.mjs';
 import { createCinema, createAtmosphericDust } from './cinema.mjs';
 import { createFoundry } from './foundry.mjs';
+import { chromaAt } from './chroma.mjs';
 
 const canvas = document.querySelector('#world-canvas');
 const backdrop = document.querySelector('.world');
@@ -34,12 +35,12 @@ const materials = {
   carbon: new THREE.MeshStandardMaterial({color: 0x111720, roughness: .65, metalness: .15}),
   nickel: new THREE.MeshPhysicalMaterial({color: 0xb6bec9, roughness: .27, metalness: .88}),
   ceramic: new THREE.MeshStandardMaterial({color: 0xc5cbd0, roughness: .48, metalness: .18}),
-  cobalt: new THREE.MeshStandardMaterial({color: 0x3154b2, roughness: .25, metalness: .62}),
-  copper: new THREE.MeshStandardMaterial({color:0xc4a477,roughness:.34,metalness:.84}),
+  cobalt: new THREE.MeshStandardMaterial({color: 0x345766, roughness: .25, metalness: .62}),
+  copper: new THREE.MeshStandardMaterial({color:0xc7a27c,roughness:.34,metalness:.84}),
   pcb: new THREE.MeshStandardMaterial({color:0x16252c,roughness:.72,metalness:.12}),
-  route: new THREE.MeshBasicMaterial({color: 0x759bff}),
+  route: new THREE.MeshBasicMaterial({color: 0x85bdcd}),
   white: new THREE.MeshBasicMaterial({color: 0xe4e9ef}),
-  screen: new THREE.MeshBasicMaterial({color: 0x202a3d})
+  screen: new THREE.MeshBasicMaterial({color: 0x23333c})
 };
 
 // Directional machining marks on metal, generated locally with no extra download.
@@ -150,8 +151,8 @@ const vaneMetal=new THREE.MeshPhysicalMaterial({color:0x85919f,metalness:.88,rou
 const frameMetal=new THREE.MeshPhysicalMaterial({color:0x4b5561,metalness:.82,roughness:.42,clearcoat:.14});
 const inscribedMetal=new THREE.MeshStandardMaterial({color:0x535b67,metalness:.75,roughness:.44});
 const dark=new THREE.MeshStandardMaterial({color:0x171d26,metalness:.55,roughness:.38,bumpMap:micro,bumpScale:.018});
-const anodized=new THREE.MeshPhysicalMaterial({color:0x3150a0,metalness:.78,roughness:.32,clearcoat:.4});
-const glow=new THREE.MeshStandardMaterial({color:0xa9beff,emissive:0x426df5,emissiveIntensity:1.25,roughness:.45,metalness:.12});
+const anodized=new THREE.MeshPhysicalMaterial({color:0x315c70,metalness:.78,roughness:.32,clearcoat:.4});
+const glow=new THREE.MeshStandardMaterial({color:0xb9dce8,emissive:0x4799b1,emissiveIntensity:1.25,roughness:.45,metalness:.12});
 function ring(parent, radius, tube, z, material) {
   // Fine trim needs fewer cross-section segments than the load-bearing rings.
   const mesh=new THREE.Mesh(new THREE.TorusGeometry(radius,tube,tube<.025?8:12,radius<.8?96:160),material);
@@ -303,7 +304,7 @@ function strata(scene) {
   // geometry as the central object, keeping the six scenes spatially connected.
   const stage=new THREE.Group();scene.add(stage);
   const edge=new THREE.MeshStandardMaterial({color:0x414b59,metalness:.62,roughness:.58});
-  const inlay=new THREE.MeshStandardMaterial({color:0x60768c,metalness:.55,roughness:.45,emissive:0x304966,emissiveIntensity:.16});
+  const inlay=new THREE.MeshStandardMaterial({color:0x63838c,metalness:.55,roughness:.45,emissive:0x365665,emissiveIntensity:.16});
   for(const [r,t,m] of [[3.15,.014,edge],[3.27,.009,edge],[3.42,.009,inlay],[4.15,.008,edge]]){
     const mesh=new THREE.Mesh(new THREE.TorusGeometry(r,t,6,128),m);
     mesh.rotation.x=-Math.PI/2;mesh.position.y=-.178;stage.add(mesh);
@@ -318,7 +319,7 @@ function strata(scene) {
 }
 function boardDetails(group) {
   const solder=new THREE.MeshStandardMaterial({color:0xa9a9a5,metalness:.76,roughness:.39});
-  const traceMetal=new THREE.MeshStandardMaterial({color:0x92744a,metalness:.78,roughness:.36});
+  const traceMetal=new THREE.MeshStandardMaterial({color:0x947652,metalness:.78,roughness:.36});
   const ferrite=new THREE.MeshStandardMaterial({color:0x25272b,metalness:.06,roughness:.76});
   const feet=[],heads=[],holes=[];
   for(const x of [-2.27,2.27])for(const z of [-1.53,1.53]){
@@ -530,7 +531,7 @@ function buildSignal(scene){
       void main(){
         float r=length(gl_PointCoord-.5)*2.;
         float a=clamp((1.-smoothstep(.10,.48,r))*.78+(1.-smoothstep(.25,1.,r))*.33,0.,1.)*intensity;
-        vec3 c=mix(vec3(.28,.46,.77),vec3(.85,.93,1.),variation);
+        vec3 c=mix(vec3(.30,.53,.63),vec3(.85,.97,.96),variation);
         gl_FragColor=vec4(c,a);
       }`
   });
@@ -627,7 +628,7 @@ async function mount() {
   const frameSamples=[];
   const lerp=(a,b,t)=>a+(b-a)*t;
   const routeParts=[['input','queue'],['queue','worker-1'],['queue','worker-2'],['worker-1','result'],['worker-2','result']];
-  const baseRoute=new THREE.Color(0x759bff),brightRoute=new THREE.Color(0xb2d5ff);
+  const baseRoute=new THREE.Color(0x85bdcd),brightRoute=new THREE.Color(0xc4e6eb);
   const inspect=createInspector(THREE,{parts,scene,camera,backdrop,request:()=>{dirty=true;requestFrame();}});
   signal.wake(()=>{dirty=true;requestFrame();});
   function draw(wallTime=0){
@@ -651,7 +652,8 @@ async function mount() {
     display.visible=form.screen>.005;display.scale.setScalar(Math.max(.005,form.screen));
     display.position.set(0,lerp(-.25,.45,form.screen),lerp(-1.2,.45,form.screen));
     display.rotation.y=lerp(.5,-.06,form.screen)+.055*inspect.strength('screen');
-    const light=lightingAt(progress);
+    const light=lightingAt(progress),chroma=chromaAt(progress);
+    key.color.set(chroma.key);rim.color.set(chroma.rim);fill.color.set(chroma.sky);fill.groundColor.set(chroma.ground);scene.fog.color.set(chroma.fog);
     key.position.set(...light.key);
     key.intensity=light.intensity;rim.intensity=light.rim;fill.intensity=light.fill;
     scene.environmentIntensity=light.environment;renderer.toneMappingExposure=light.exposure;
@@ -673,7 +675,7 @@ async function mount() {
       renderer.shadowMap.needsUpdate=true;shadowProgress=progress;
     }
     dust.update(progress,elapsed,resolution,ox,oy);
-    if(cinema)cinema.render(scene,camera,progress);else renderer.render(scene,camera);
+    if(cinema)cinema.render(scene,camera,progress,chroma);else renderer.render(scene,camera);
     if(firstDraw){
       firstDraw=false;
       canvas.hidden=false;
