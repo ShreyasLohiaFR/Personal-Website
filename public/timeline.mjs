@@ -69,6 +69,8 @@ export function formAt(progress){
  // is between the tail of docking and the almost-invisible start of reveal.
  // Withdraw is the exact spatial reverse, so scrubbing cannot introduce cuts.
  const reveal=(from,to,phase)=>{
+   if(phase<=0)return {...from};
+   if(phase>=1)return {...to};
    const dock=cinematicEase(phase/.60);
    const emerge=cinematicEase((phase-.35)/.65);
    const f=interpolate(from,to,dock);
