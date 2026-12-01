@@ -288,7 +288,14 @@ function boardDetails(group) {
 function nexus(group, register) {
   const capture=(id,label,description,anchor,build)=>{
     const component=new THREE.Group();group.add(component);build(component);
-    register({id,label,description,chapter:2,root:component,anchor});
+    const layers=component.children.map(mesh=>({mesh,y:mesh.position.y}));
+    register({id,label,description,chapter:2,root:component,anchor,motion:amount=>{
+      // Open the queue as individual layers; other packages lift slightly
+      // to reveal their connectors without detaching from the story.
+      if(id==='queue'){
+        for(const {mesh,y} of layers)mesh.position.y=y+Math.max(0,(y-.59)/.22)*.052*amount;
+      }else component.position.y=(id==='input'?.065:id==='result'?.045:.10)*amount;
+    }});
   };
   box(group,0,.22,0,5.15,.30,3.75,materials.graphite);
   box(group,0,.39,0,4.97,.055,3.57,materials.nickel);
@@ -310,9 +317,10 @@ function nexus(group, register) {
   ];
   const packets=[];
   for(const path of routes) {
-    const route=strip(group,path,.038);
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(.075,10,8), materials.white);
-    group.add(mesh); packets.push({mesh,route});
+    const routeMaterial=materials.route.clone();
+    const route=strip(group,path,.038,routeMaterial);
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(.075,10,8), materials.white.clone());
+    group.add(mesh); packets.push({mesh,route,routeMaterial,phase:packets.length*.19});
   }
   capture('input','Input','Submits a task to the durable queue.',[input[0],1.08,input[1]],part=>{
     box(part,input[0],.73,input[1],.77,.45,.75,materials.nickel);
@@ -441,7 +449,7 @@ function mount() {
   const frameSamples=[];
   const lerp=(a,b,t)=>a+(b-a)*t;
   const inspect=createInspector(THREE,{parts,scene,camera,backdrop,request:()=>{dirty=true;requestFrame();}});
-  function draw(){
+  function draw(wallTime=0){
     const mobile=innerWidth<=760,pose=cameraAt(progress,mobile),form=formAt(progress);
     camera.position.set(pose.camera[0]+ox*.22,pose.camera[1]+oy*.12,pose.camera[2]);
     camera.lookAt(...pose.target);
@@ -462,17 +470,22 @@ function mount() {
     key.position.set(...light.key);
     key.intensity=light.intensity;rim.intensity=light.rim;fill.intensity=light.fill;
     scene.environmentIntensity=light.environment;renderer.toneMappingExposure=light.exposure;
-    const active=inspect.active;
-    const affected={input:[0],queue:[0,1,2],'worker-1':[1,3],'worker-2':[2,4],result:[3,4]}[active]||[];
-    for(const [i,{mesh,route}] of packets.entries()){
-      mesh.position.copy(route.getPointAt((elapsed*.18+i*.19)%1));mesh.position.y+=.055;
-      mesh.scale.setScalar(affected.includes(i)?1.65:1);
+    inspect.update(progress,desired,form,wallTime);
+    // Different components emphasize their own conceptual job routes.
+    const routeParts=[['input','queue'],['queue','worker-1'],['queue','worker-2'],['worker-1','result'],['worker-2','result']];
+    const baseRoute=new THREE.Color(0x759bff),brightRoute=new THREE.Color(0xb2d5ff);
+    for(const [i,packet] of packets.entries()){
+      const {mesh,route,routeMaterial}=packet;
+      const response=Math.max(...routeParts[i].map(id=>inspect.strength(id)));
+      packet.phase=(packet.phase+Math.min(wallTime,.1)*(.18+.24*response))%1;
+      mesh.position.copy(route.getPointAt(packet.phase));mesh.position.y+=.055;
+      mesh.scale.setScalar(1+.55*response);
+      routeMaterial.color.copy(baseRoute).lerp(brightRoute,response);
     }
     core.face.position.z+=.12*inspect.strength('ceramic');
     core.rotor.rotation.z+=.16*inspect.strength('rotor');
-    inspect.update(progress,desired,form);
     // Emissive queue packets and pointer parallax do not affect the key-light shadow.
-    if(shadows&&(!Number.isFinite(shadowProgress)||Math.abs(shadowProgress-progress)>.0005||inspect.animating)){
+    if(shadows&&(!Number.isFinite(shadowProgress)||Math.abs(shadowProgress-progress)>.0005||inspect.changed)){
       renderer.shadowMap.needsUpdate=true;shadowProgress=progress;
     }
     renderer.render(scene,camera);
@@ -531,7 +544,7 @@ function mount() {
     ox+=(px-ox)*ease;oy+=(py-oy)*ease;
     const moving=Math.abs(delta)>.001||Math.abs(px-ox)>.01||Math.abs(py-oy)>.01;
     const queueActive=formAt(progress).board>.65;
-    if(dirty||moving||queueActive||inspect.animating||progress===desired&&backdrop.dataset.position!==progress.toFixed(3))draw();
+    if(dirty||moving||queueActive||inspect.animating||progress===desired&&backdrop.dataset.position!==progress.toFixed(3))draw(wallTime);
     if(moving||queueActive||inspect.animating)requestFrame();else last=0;
   }
   function setMotion(value){

@@ -2,7 +2,7 @@
 export function createInspector(THREE,{parts,scene,camera,backdrop,request}){
  const panel=document.querySelector('#model-inspector'),buttons=document.querySelector('#inspect-parts'),description=document.querySelector('#inspect-description');
  const ray=new THREE.Raycaster(),ndc=new THREE.Vector2(),accent=new THREE.Color(0x86a8ff);
- let enabled=false,chapter=null,available=[],hover=null,pinned=null,pointer=null,down=null,dirtyPick=true,active=null;
+ let enabled=false,chapter=null,available=[],hover=null,pinned=null,pointer=null,down=null,dirtyPick=true,active=null,changed=false;
  for(const part of parts){
    const meshes=[],materials=new Map();
    part.root.traverse(node=>{
@@ -71,9 +71,11 @@ export function createInspector(THREE,{parts,scene,camera,backdrop,request}){
  return {
    enable(value){enabled=value;if(!enabled){clear();panel.hidden=true;panel.open=false;}else{panel.hidden=!available.length;dirtyPick=true;}},
    get active(){return active;},
+   get changed(){return changed;},
    get animating(){return enabled&&parts.some(p=>Math.abs(p.amount-(p.id===active?1:0))>.008);},
    strength(id){return parts.find(p=>p.id===id)?.amount||0;},
-   update(progress,desired,form){
+   update(progress,desired,form,wallTime=0){
+     changed=false;
      const stable=Math.abs(progress-desired)<.08;
      const next=!enabled||!stable?null:form.board>.97?2:form.screen>.97?3:form.board<.02&&form.screen<.02?'core':null;
      setChapter(next);
@@ -88,15 +90,21 @@ export function createInspector(THREE,{parts,scene,camera,backdrop,request}){
        points[part.id]=[Math.round(rect.left+(point.x+1)*rect.width/2),Math.round(rect.top+(1-point.y)*rect.height/2)];
      }
      backdrop.dataset.partPoints=JSON.stringify(points);
+     const strengths={};
      for(const part of parts){
        const target=part.id===active?1:0;
-       part.amount+=(target-part.amount)*.28;
+       const before=part.amount;
+       part.amount+=(target-part.amount)*(1-Math.exp(-Math.max(wallTime,.016)*12));
        if(Math.abs(target-part.amount)<.008)part.amount=target;
+       changed ||= before!==part.amount;
+       part.motion?.(part.amount);
+       strengths[part.id]=part.amount;
        for(const m of part.materials){
          m.clone.color.copy(m.color).lerp(accent,part.amount*.16);
          if(m.emissive){m.clone.emissive.copy(m.emissive).lerp(accent,part.amount*.24);m.clone.emissiveIntensity=(m.intensity||1)+part.amount*.22;}
        }
      }
+     backdrop.dataset.partStrengths=JSON.stringify(strengths);
    }
  };
 }
