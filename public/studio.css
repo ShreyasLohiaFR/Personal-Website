@@ -398,3 +398,20 @@
  .journey .actions .button,.journey .project-index a img,.journey .actions a span,.journey .contact-links a span{transition:none;}
  .journey .actions a:hover span,.journey .contact-links a:hover span{transform:none;}
 }
+
+/* Native Flow: enough pinned runway for the artwork, without long dead scroll.
+   Preserve normal wheel, touch, keyboard, anchor and browser-history navigation. */
+@media screen and (min-width:1051px) and (min-height:741px) and (prefers-reduced-motion:no-preference){
+ .journey.immersive .arrival{min-height:max(1000px,158svh);}
+ .journey.immersive .work,.journey.immersive .about{min-height:max(1000px,166svh);}
+ .journey.immersive .nexus,.journey.immersive .fintrack{min-height:max(1220px,194svh);}
+ .journey.immersive .chapter .copy{transform:translateY(calc(var(--departure,0) * -8px));}
+ .journey.immersive .chapter .copy:focus-within{transform:none;}
+}
+@media screen and (min-width:761px) and (max-width:1050px) and (min-height:741px) and (prefers-reduced-motion:no-preference){
+ .journey.immersive .chapter:not(.contact){min-height:max(900px,151svh);}
+ .journey.immersive .nexus,.journey.immersive .fintrack{min-height:max(1060px,182svh);}
+}
+/* Never layer a browser-wide smooth scroll animation on native wheel gestures.
+   The camera's authored curves provide the cinematic movement instead. */
+html:has(body.journey){scroll-behavior:auto;}

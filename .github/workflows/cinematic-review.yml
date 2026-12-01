@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   visual:
-    if: github.head_ref == 'studio/luminaire-final' && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.head_ref == 'studio/signal-flow' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -26,10 +26,17 @@ jobs:
               assert hashlib.sha256(data).hexdigest()==record['sha256']
           PY
       - run: pip install playwright==1.51.0 && python -m playwright install --with-deps chromium
-      - name: Render clean photographic preview
+      - name: Check actual native scrolling
         run: |
           python -m http.server 8000 --directory public &
-          python scripts/capture_poster.py --emit-base64
+          python scripts/flow-review.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-flow-review
+          path: artifacts/flow-review.json
+      - name: Render cinematic gallery
+        run: |
+          python -m http.server 8000 --directory public &
           python scripts/cinematic-review.py
       - uses: actions/upload-artifact@v4
         if: always()
