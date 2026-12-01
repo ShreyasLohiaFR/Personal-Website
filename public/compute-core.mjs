@@ -75,7 +75,7 @@ export function buildComputationalCore(THREE, materials, blockGeometry, micro) {
   traces(rotor,[loop(1.73,.47,.134)],metal,.02);
   // Armor: four distinct tapered corner plates with a wide central aperture.
   // Their individual planar silhouettes create readable specular highlights.
-  const panel=[[-1.46,2.03],[1.46,2.03],[2.03,1.46],[2.03,.96],[1.66,.96],[1.30,1.34],[-1.30,1.34],[-1.66,.96],[-2.03,.96],[-2.03,1.46]];
+  const panel=[[-1.46,2.03],[1.46,2.03],[1.714,1.744],[1.41,1.44],[-1.41,1.44],[-1.714,1.744]];
   for(let i=0;i<4;i++){
     const a=i*Math.PI/2,points=panel.map(([x,y])=>[x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a)]);
     // Leave deliberate seam space at each diagonal junction.
