@@ -354,3 +354,21 @@ h1 span, h2 span, h3 span { color: var(--accent); }
 .reading .button{min-height:48px;font-size:.875rem;}
 .reading .architecture>div{background:#17252c;}
 .reading a:focus-visible,.reading button:focus-visible{outline-color:var(--accent);}
+
+/* Shared editorial palette for the quick view and both independent case studies.
+   An accent identifies the project, while prose and labels keep their hierarchy. */
+@media screen{
+ .reading{--page-ink:#111b24;--page-surface:#192a34;--accent:#c5e0eb;--line:#8099a344;--paper:#f1eee5;--muted:#bdc9d0;background:var(--page-ink);}
+ .reading[data-palette=nexus]{--page-ink:#0e1c22;--page-surface:#12282e;--accent:#a9dfed;--line:#7cabb748;}
+ .reading[data-palette=fintrack]{--page-ink:#131d1b;--page-surface:#1a2926;--accent:#b4e0c7;--line:#86b29f48;}
+ .reading .topbar{background:var(--page-ink);background:color-mix(in oklch,var(--page-ink) 96%,transparent);border-bottom-color:var(--line);}
+ .reading .case-intro .overline,.reading .back,.reading .next-project:hover{color:var(--accent);}
+ .reading .architecture>div,.reading .product-figure,.reading .lab,.reading .recovery{background:var(--page-surface);border-color:var(--line);}
+ .reading .button.primary,.reading .lab-controls .solid{background:var(--accent);border-color:var(--accent);color:var(--page-ink);}
+ .reading .button.primary:hover{background:var(--paper);border-color:var(--paper);}
+ .reading .actions a:not(.button),.reading .case-block p a,.reading .case-block>a:not(.button){border-bottom-color:var(--accent);}
+ .reading .overview-project:has(a[href*="nexus"]){--accent:#a9dfed;}
+ .reading .overview-project:has(a[href*="fintrack"]){--accent:#b4e0c7;}
+ .reading .overview-project h3 a:hover,.reading .overview-project .index-proof{color:var(--accent);}
+ .reading ::selection,.journey ::selection{color:#111b24;background:#c5e0eb;}
+}
