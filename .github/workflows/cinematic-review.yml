@@ -29,6 +29,7 @@ jobs:
       - name: Render clean photographic preview
         run: |
           python -m http.server 8000 --directory public &
+          python scripts/flow-review.py
           python scripts/cinematic-review.py
       - uses: actions/upload-artifact@v4
         if: always()
