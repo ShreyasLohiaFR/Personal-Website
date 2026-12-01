@@ -1,4 +1,4 @@
-import { chapterProgress, copyAt, holds, rightMaskAt, interludeAt } from './timeline.mjs';
+import { chapterProgress, scrollAtProgress, copyAt, holds, rightMaskAt, interludeAt } from './timeline.mjs';
 import { chromaAt } from './chroma.mjs';
 
 const sections = [...document.querySelectorAll('main > section[data-chapter]')];
@@ -72,15 +72,15 @@ function refresh() {
   document.dispatchEvent(new CustomEvent('path:scroll', {detail: progress}));
 }
 function applyMotion() {
-  const anchor = sections[Math.max(0,Math.min(sections.length-1,Math.floor(chapterProgress(scrollY,starts))))];
-  const anchorOffset = anchor?.getBoundingClientRect().top;
+  const oldProgress=starts.length?chapterProgress(scrollY,starts):null;
   const wasStatic = document.body.classList.contains('static');
   document.body.classList.toggle('static', !enabled);
   document.body.classList.toggle('immersive', enabled);
   // Keep the introductory art and readable copy during asynchronous setup.
   document.body.classList.toggle('standby', enabled && rendererState !== 'ready');
-  if (wasStatic === enabled && anchor && anchorOffset !== undefined) {
-    scrollTo({top: scrollY + anchor.getBoundingClientRect().top - anchorOffset, behavior:'instant'});
+  if (wasStatic === enabled && oldProgress !== null) {
+    const newStarts=sections.map(section=>section.getBoundingClientRect().top+scrollY-header.offsetHeight);
+    scrollTo({top:Math.max(0,scrollAtProgress(oldProgress,newStarts)),behavior:'instant'});
   }
   const loading = enabled && requested && rendererState !== 'ready' && rendererState !== 'failed';
   toggle.textContent = loading ? 'Loading 3D…' : !requested ? 'Start 3D' : enabled ? 'Pause motion' : 'Enable motion';
