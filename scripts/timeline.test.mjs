@@ -61,7 +61,7 @@ test('cinematic motion is monotone with a restrained peak speed and flat endpoin
  assert.ok((1-cinematicEase(1-step))/step<.001);
 });
 test('fast wheel bursts settle without overshoot or direction reversal',()=>{
- for(const rate of [30,60,120]){
+ for(const rate of [2,5,10,30,60,120]){
    let p=0;
    for(let i=0;i<rate*5;i++){
      const next=advanceProgress(p,5,1/rate);
