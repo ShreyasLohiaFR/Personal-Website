@@ -48,6 +48,11 @@ function refresh() {
   const index = Math.floor(progress);
   const u = Math.max(0, Math.min(1, (progress-index-.38)/.55));
   const exit = u*u*(3-2*u);
+  // One viewport-wide light mask, blended between text sides. Section
+  // backgrounds previously produced horizontal seams at chapter boundaries.
+  const ease=x=>{const a=Math.max(0,Math.min(1,x));return a*a*(3-2*a);};
+  const right=ease((progress-2.45)/.45)*(1-ease((progress-3.45)/.45));
+  document.body.style.setProperty('--right-mask',String(right));
   for (let i=0;i<sections.length;i++) {
     sections[i].style.setProperty('--departure', i===index && i<sections.length-1 ? String(exit) : '0');
   }

@@ -68,6 +68,7 @@ with sync_playwright() as p:
     assert page.locator("#world-canvas").count() == 1
     assert page.locator("main > section[data-chapter]").count() == 6
     assert page.locator(".scene-label, .chapter-foot, .chapter-rail").count() == 0
+    assert page.locator("#arrival").evaluate("el => getComputedStyle(el).backgroundImage") == "none"
     assert page.locator("#about .about-stack").count() == 1
     page.evaluate("document.fonts.ready")
     page.locator(".project-index").scroll_into_view_if_needed()
@@ -84,6 +85,9 @@ with sync_playwright() as p:
     # Capture the actual handoff, including reverse scroll, not just endpoints.
     for progress in (0.57, 1.57, 2.40, 2.57, 2.77, 3.57, 4.57):
         form = go_fraction(page, progress)
+        mask = float(page.locator("body").evaluate("el => el.style.getPropertyValue('--right-mask')"))
+        assert 0 <= mask <= 1
+        if progress == 2.57: assert 0 < mask < 1
         assert not (form[1] > .005 and form[2] > .005), (progress, form)
         page.screenshot(path=str(ART / f"transition-{progress:.2f}.png"))
     before = go_fraction(page, 2.57)

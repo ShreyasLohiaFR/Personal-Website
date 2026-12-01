@@ -303,8 +303,9 @@ function mount() {
   key.shadow.camera.updateProjectionMatrix();
   key.shadow.normalBias=.026;
   key.shadow.bias=-.00012;
-  key.shadow.radius=2;
-  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  key.shadow.radius=4;
+  key.shadow.intensity=.48;
+  renderer.shadowMap.type=THREE.PCFShadowMap;
   const rim=new THREE.DirectionalLight(0x94b3ff,2.0);
   rim.position.set(5,3,-4);scene.add(rim,rim.target);
   landscape(scene);
