@@ -1,4 +1,4 @@
-import { chapterProgress, copyAt, holds, rightMaskAt } from './timeline.mjs';
+import { chapterProgress, copyAt, holds, rightMaskAt, interludeAt } from './timeline.mjs';
 
 const sections = [...document.querySelectorAll('main > section[data-chapter]')];
 const nav = [...document.querySelectorAll('nav a[href^="#"]')];
@@ -60,6 +60,7 @@ function refresh() {
   // backgrounds previously produced horizontal seams at chapter boundaries.
   const right=rightMaskAt(progress);
   document.body.style.setProperty('--right-mask',String(right));
+  document.body.style.setProperty('--scroll-glimpse',String(interludeAt(progress)));
   for (let i=0;i<sections.length;i++) {
     sections[i].style.setProperty('--departure', i===index && i<sections.length-1 ? String(exit) : '0');
     const visibility=copyAt(progress,i);
