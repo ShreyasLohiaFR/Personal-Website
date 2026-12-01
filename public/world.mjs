@@ -640,9 +640,14 @@ function buildSignal(scene){
       angle.setFromEuler(euler.set(pitch,yaw,.025));
       facing.copy(camera.quaternion).multiply(angle);
       points.quaternion.setFromAxisAngle(up,-.22+.12*x).slerp(facing,1-weights.x);
+      camera.updateMatrixWorld(true);points.updateMatrixWorld(true);
+      // Project the real artwork's center into client coordinates for the
+      // visual review; the pointer field itself uses the actual 3D ray.
+      const projected=centerHit.copy(points.position).project(camera);
+      const bounds=canvas.getBoundingClientRect();
+      backdrop.dataset.signalCenter=[bounds.left+(projected.x+1)*bounds.width*.5,bounds.top+(1-projected.y)*bounds.height*.5].map(n=>n.toFixed(1)).join(',');
       let ray=null;rayHit=false;
       if(pointerActive&&v>.93){
-        camera.updateMatrixWorld(true);points.updateMatrixWorld(true);
         raycaster.setFromCamera(pointer,camera);
         inverse.copy(points.matrixWorld).invert();
         origin.copy(raycaster.ray.origin).applyMatrix4(inverse);
