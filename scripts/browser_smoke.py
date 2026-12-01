@@ -9,7 +9,7 @@ CHAPTERS = ["arrival", "work", "nexus", "fintrack", "about", "contact"]
 
 def width_ok(page, width, height):
     page.set_viewport_size({"width": width, "height": height})
-    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), width
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), (width, page.evaluate("""() => Array.from(document.querySelectorAll('main *')).filter(e=>e.getBoundingClientRect().right>innerWidth+1).slice(0,10).map(e=>[e.tagName,e.className,e.getBoundingClientRect().right])"""))
 
 def go_chapter(page, index):
     page.evaluate("""id => {
@@ -62,7 +62,7 @@ with sync_playwright() as p:
     page.get_by_role("button", name="Start 3D").click()
     page.wait_for_selector('.world[data-renderer="webgl"]', timeout=20000)
     page.wait_for_selector("#world-canvas", state="visible", timeout=20000)
-    assert page.locator(".world-fallback").is_hidden()
+    page.wait_for_selector(".world-fallback", state="hidden", timeout=10000)
     assert "Shreyas" in page.locator("h1").inner_text()
     assert page.get_by_role("link", name="View resume").get_attribute("href") == "resume.pdf"
     assert page.locator("#world-canvas").count() == 1

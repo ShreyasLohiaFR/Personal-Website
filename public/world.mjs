@@ -319,6 +319,7 @@ function mount() {
   let frame=0,last=0,elapsed=0,progress=0,desired=0,dirty=true,lost=false;
   let enabled=!reduced.matches&&!document.body.classList.contains('static');
   let firstDraw=true,resolution=1,slow=0,px=0,py=0,ox=0,oy=0;
+  let reveal=null;
   let shadows=true,qualityReduced=false;
   const frameSamples=[];
   const lerp=(a,b,t)=>a+(b-a)*t;
@@ -347,7 +348,16 @@ function mount() {
       mesh.position.copy(route.getPointAt((elapsed*.18+i*.19)%1));mesh.position.y+=.055;
     }
     renderer.render(scene,camera);
-    if(firstDraw){firstDraw=false;canvas.hidden=false;fallback.hidden=true;}
+    if(firstDraw){
+      firstDraw=false;
+      canvas.hidden=false;
+      if(reduced.matches||!canvas.animate){fallback.hidden=true;}
+      else{
+        // Keep the poster behind the first completed frame until its fade finishes.
+        reveal=canvas.animate([{opacity:0},{opacity:1}],{duration:420,easing:'cubic-bezier(.2,.7,.2,1)'});
+        reveal.onfinish=()=>{reveal=null;if(enabled&&!lost)fallback.hidden=true;};
+      }
+    }
     backdrop.dataset.position=progress.toFixed(3);
     backdrop.dataset.form=[form.spread,form.board,form.screen].map(v=>v.toFixed(3)).join(',');
     backdrop.dataset.drawCalls=String(renderer.info.render.calls);
@@ -386,6 +396,7 @@ function mount() {
       else if(resolution>.78){resolution=Math.max(.75,resolution*.78);renderer.setPixelRatio(resolution);renderer.setSize(backdrop.clientWidth,backdrop.clientHeight,false);}
       slow=0;dirty=true;
     }
+    if(firstDraw)progress=desired;
     const delta=desired-progress,ease=1-Math.exp(-Math.max(wallTime,.016)*11);
     progress+=delta*ease;if(Math.abs(delta)<.001)progress=desired;
     ox+=(px-ox)*ease;oy+=(py-oy)*ease;
@@ -395,7 +406,9 @@ function mount() {
     if(moving||queueActive)requestFrame();else last=0;
   }
   function setMotion(value){
-    enabled=!!value&&!lost;canvas.hidden=!enabled||firstDraw;fallback.hidden=enabled&&!firstDraw;
+    enabled=!!value&&!lost;
+    if(!enabled&&reveal){reveal.cancel();reveal=null;}
+    canvas.hidden=!enabled||firstDraw;fallback.hidden=enabled&&!firstDraw&&!reveal;
     if(!enabled){cancelAnimationFrame(frame);frame=last=0;return;}
     dirty=true;requestFrame();
   }
