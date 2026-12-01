@@ -77,6 +77,7 @@ with sync_playwright() as p:
     for index, name in enumerate(CHAPTERS):
         go_chapter(page, index)
         assert page.locator(f'#{name} h1, #{name} h2').is_visible()
+        assert float(page.locator(f'#{name} .copy').evaluate('el => getComputedStyle(el).opacity')) > .98
         assert page.locator("body").get_attribute("data-chapter") == str(index)
         form = [float(v) for v in page.locator(".world").get_attribute("data-form").split(",")]
         assert abs(form[1] - (1 if index == 2 else 0)) < .03
@@ -87,6 +88,8 @@ with sync_playwright() as p:
         form = go_fraction(page, progress)
         mask = float(page.locator("body").evaluate("el => el.style.getPropertyValue('--right-mask')"))
         assert 0 <= mask <= 1
+        if progress == 2.57:
+            assert float(page.locator('#nexus .copy').evaluate('el => getComputedStyle(el).opacity')) < .15
         if progress == 2.57: assert 0 < mask < 1
         assert not (form[1] > .005 and form[2] > .005), (progress, form)
         page.screenshot(path=str(ART / f"transition-{progress:.2f}.png"))

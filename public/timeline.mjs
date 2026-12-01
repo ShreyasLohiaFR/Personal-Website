@@ -4,15 +4,15 @@ export const poses=[
  {camera:[1.6,4.0,10.5],target:[-2.0,2.25,0]},
  {camera:[-1.0,6.6,10.2],target:[-2.1,1.75,0]},
  {camera:[-1.3,3.6,9.5],target:[2.15,1.95,0]},
- {camera:[1.8,4.2,10.4],target:[-1.95,2.1,0]},
- {camera:[.1,3.3,11.8],target:[-1.8,2.2,0]}
+ {camera:[1.5,4.8,9.7],target:[-1.95,2.5,0]},
+ {camera:[.65,3.7,12.2],target:[-1.9,2.1,0]}
 ];
 export const forms=[
  {spread:0,board:0,screen:0,scale:1.11,lift:2.65,yaw:-.58,pitch:.13,roll:-.16,turn:0},
  {spread:.78,board:0,screen:0,scale:.97,lift:2.45,yaw:.48,pitch:.19,roll:-.23,turn:.45},
  {spread:0,board:1,screen:0,scale:.44,lift:.10,yaw:0,pitch:-1.5707963267948966,roll:0,turn:.8},
  {spread:0,board:0,screen:1,scale:.45,lift:.12,yaw:0,pitch:-1.5707963267948966,roll:0,turn:1.15},
- {spread:1.0,board:0,screen:0,scale:.93,lift:2.52,yaw:-.5,pitch:.2,roll:-.18,turn:1.6},
+ {spread:1.0,board:0,screen:0,scale:.92,lift:2.52,yaw:-.74,pitch:.29,roll:-.25,turn:1.6},
  {spread:0,board:0,screen:0,scale:1.03,lift:2.48,yaw:-.08,pitch:.04,roll:0,turn:2}
 ];
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -61,4 +61,14 @@ export function lightingAt(progress){
  const {a,b,t}=shot(progress),from=lightCues[a],to=lightCues[b];
  return {key:from.key.map((v,i)=>mix(v,to.key[i],t)),
  ...Object.fromEntries(['intensity','rim','fill','environment','exposure'].map(k=>[k,mix(from[k],to[k],t)]))};
+}
+
+// Hold the reading beat, then let the sculpture carry the handoff. This curve
+// is based only on scroll position, so reverse scrolling is deterministic.
+export function copyAt(progress,index){
+ const smooth=x=>{const u=clamp(x,0,1);return u*u*(3-2*u);};
+ const relative=progress-index;
+ const arrival=index===0?1:smooth((relative+.36)/.28);
+ const departure=index===poses.length-1?1:1-smooth((relative-.31)/.31);
+ return clamp(arrival*departure,0,1);
 }
