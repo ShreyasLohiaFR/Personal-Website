@@ -34,15 +34,22 @@ export function cinematicEase(value){
  if(u>1-r)return 1-ramp(1-u);
  return (u-r*.5)/normal;
 }
-// Limit the rate of visual motion during fast wheel bursts, independently of
-// native scrolling. A low-pass response settles without oscillating or overshoot.
+// Native scroll is the master timeline. The scene may trail by at most a
+// few percent of one chapter, never by whole chapters. A short exponential
+// response smooths wheel steps without a second long cinematic animation.
+// The authored easing in shot() already supplies acceleration and braking.
+export const maximumScrollLag=.035;
 export function advanceProgress(current,target,seconds){
- // Preserve real-time pacing even on a very slow renderer. Visibility changes
- // reset the frame clock; this upper bound only protects against long stalls.
  const dt=clamp(seconds,0,.5),delta=target-current;
- if(Math.abs(delta)<.001)return target;
- const move=Math.min(Math.abs(delta)*(1-Math.exp(-5.5*dt)),2.2*dt);
- return current+Math.sign(delta)*move;
+ if(Math.abs(delta)<.001||Math.abs(delta)>.45||dt>.12)return target;
+ const residual=Math.min(maximumScrollLag,Math.abs(delta)*Math.exp(-24*dt));
+ return residual<.001?target:target-Math.sign(delta)*residual;
+}
+// The reading layer follows physical document position, but the contrasting
+// side must follow the actual camera. Use a conservative blend at handoffs.
+export function scrollPresentation(documentProgress,visualProgress=documentProgress){
+ const raw=clamp(documentProgress,0,5),visual=clamp(visualProgress,0,5);
+ return {right:rightMaskAt(visual),glimpse:Math.min(interludeAt(raw),interludeAt(visual)),lag:Math.abs(raw-visual)};
 }
 function shot(progress){
  const p=clamp(progress,0,poses.length-1),a=Math.floor(p),b=Math.min(a+1,poses.length-1);
@@ -132,7 +139,7 @@ export function lightingAt(progress){
 export function copyAt(progress,index){
  const relative=progress-index;
  const arrival=index===0?1:smooth((relative+.22)/.18);
- const departure=index===poses.length-1?1:1-smooth((relative-holds[index])/.23);
+ const departure=index===poses.length-1?1:1-smooth((relative-holds[index])/.28);
  return clamp(arrival*departure,0,1);
 }
 
