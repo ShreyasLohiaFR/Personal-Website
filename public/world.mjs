@@ -3,6 +3,7 @@ import { cameraAt, formAt, lightingAt, advanceProgress, interludeAt } from './ti
 import { createInspector } from './inspect.mjs';
 import { signalPoints, signalVisibility, signalModes } from './signal.mjs';
 import { createCinema, createAtmosphericDust } from './cinema.mjs';
+import { createFoundry } from './foundry.mjs';
 
 const canvas = document.querySelector('#world-canvas');
 const backdrop = document.querySelector('.world');
@@ -297,49 +298,7 @@ function atmosphere(scene){
 }
 // The foundry is an original, quiet mineral amphitheatre rather than a blank
 // product turntable. A deterministic mesh gives the horizon real parallax.
-function strata(scene,rock) {
-  const positions=[],colors=[],uvs=[],normal=new THREE.Vector3(),a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();
-  const dark=new THREE.Color(rock?0x8a9097:0x171d26),light=new THREE.Color(rock?0xd7dce3:0x414b5a),tone=new THREE.Color();
-  const rng=n=>{const v=Math.sin(n*127.1+311.7)*43758.5453123;return v-Math.floor(v);};
-  function triangle(p,q,r,shade){
-    a.set(...p);b.set(...q);c.set(...r);
-    normal.subVectors(b,a).cross(c.clone().sub(a)).normalize();
-    tone.copy(dark).lerp(light,Math.max(.02,Math.min(.85,shade+.14*normal.y+.10*normal.x)));
-    for(const v of [p,q,r]){positions.push(...v);colors.push(tone.r,tone.g,tone.b);
-      const lateral=Math.abs(normal.x)>Math.abs(normal.z)?v[2]:v[0];
-      uvs.push(lateral*.42, v[1]*.48+(Math.abs(normal.y)>.7?v[2]*.32:0));
-    }
-  }
-  // Staggered irregular terraces at the rear and edges, with horizontal
-  // fractured layers that read as natural rock rather than repetitive columns.
-  for(let i=0;i<34;i++){
-    const theta=Math.PI*(.94+i/33*1.12),radius=8.6+3.6*rng(i+71);
-    const x=radius*Math.cos(theta),z=-Math.abs(radius*Math.sin(theta))-3.2;
-    const h=1.2+3.0*rng(i+18)+.6*Math.abs(x)/10;
-    const width=.68+1.2*rng(i+27),depth=.8+1.4*rng(i+84),angle=rng(i+11)*.8;
-    const rings=[];
-    for(let j=0;j<5;j++){
-      const y=-.28+h*[0,.23,.50,.79,1][j];
-      const taper=[1.18,1.07,.98,.82,.48][j];
-      rings.push(Array.from({length:8},(_,k)=>{
-        const t=k*Math.PI/4+angle,rough=.82+.32*rng(i*43+j*9+k);
-        return [x+Math.cos(t)*width*taper*rough+j*.10,y+(j===4?(rng(i*13+k)-.5)*.44:0),z+Math.sin(t)*depth*taper*rough];
-      }));
-    }
-    for(let j=0;j<4;j++)for(let k=0;k<8;k++){
-      const next=(k+1)%8,p=rings[j][k],q=rings[j+1][k],r=rings[j+1][next],t=rings[j][next];
-      const shade=.10+.28*rng(i*59+j*6+k)+(j===1?.08:0);
-      triangle(p,q,r,shade);triangle(p,r,t,shade+.025);
-    }
-    for(let k=1;k<7;k++)triangle(rings[4][0],rings[4][k+1],rings[4][k],.34+.18*rng(i+k));
-  }
-  const geometry=new THREE.BufferGeometry();
-  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
-  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
-  geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
-  geometry.computeVertexNormals();
-  const stone=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.94,metalness:.06,side:THREE.DoubleSide,...(rock?{map:rock.albedo,normalMap:rock.normal,normalScale:new THREE.Vector2(.9,.9),roughnessMap:rock.roughness}:{bumpMap:micro,bumpScale:.055})});
-  scene.add(new THREE.Mesh(geometry,stone));
+function strata(scene) {
   // Precision-cut circular channels in the stage echo the same engineered
   // geometry as the central object, keeping the six scenes spatially connected.
   const stage=new THREE.Group();scene.add(stage);
@@ -356,32 +315,6 @@ function strata(scene,rock) {
     dummy.rotation.y=-t;dummy.updateMatrix();marks.setMatrixAt(i,dummy.matrix);
   }
   marks.instanceMatrix.needsUpdate=true;stage.add(marks);
-}
-function landscape(scene,rock) {
-  const g=new THREE.PlaneGeometry(46,46,104,104);g.rotateX(-Math.PI/2);
-  const a=g.attributes.position,colors=new Float32Array(a.count*3);
-  const base=new THREE.Color(rock?0x8c949e:0x292f37),ridgeColor=new THREE.Color(rock?0xb0b6c1:0x39404a),tone=new THREE.Color();
-  for(let i=0;i<a.count;i++){
-    const x=a.getX(i),z=a.getZ(i),r=Math.hypot(x,z);
-    if(rock)g.attributes.uv.setXY(i,x*.31,z*.31);
-    const edge=Math.max(0,r-4.4);
-    const ridge=Math.sin(x*.53+z*.23)*.34+Math.sin(x*1.1-z*.48)*.11+Math.sin(x*1.9+z*1.2)*.055;
-    const rise=Math.min(2.5,edge*.13)*(1+ridge);
-    a.setY(i,-.22+rise);
-    // Muted mineral variation tracks the ridges rather than random noise.
-    tone.copy(base).lerp(ridgeColor,Math.min(.64,Math.max(0,rise*.24+ridge*.14)));
-    tone.toArray(colors,i*3);
-  }
-  g.setAttribute('color',new THREE.BufferAttribute(colors,3));
-  g.computeVertexNormals();
-  const floor=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.92,metalness:.08,...(rock?{map:rock.albedo,normalMap:rock.normal,normalScale:new THREE.Vector2(.65,.65),roughnessMap:rock.roughness}:{bumpMap:micro,bumpScale:.055})}));
-  floor.receiveShadow=true;scene.add(floor);
-  // Soft grounding shadow remains available even when dynamic shadow maps are off.
-  const mat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,
-    vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:'varying vec2 v;void main(){float r=length((v-.5)*vec2(1.,1.4));gl_FragColor=vec4(.015,.02,.025,.62*(1.-smoothstep(.07,.5,r)));}'});
-  const shadow=new THREE.Mesh(new THREE.PlaneGeometry(9,7),mat);
-  shadow.rotation.x=-Math.PI/2;shadow.position.y=-.19;scene.add(shadow);
 }
 function boardDetails(group) {
   const solder=new THREE.MeshStandardMaterial({color:0xa9a9a5,metalness:.76,roughness:.39});
@@ -648,7 +581,7 @@ async function mount() {
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure=1.09;renderer.outputColorSpace=THREE.SRGBColorSpace;
   const scene=new THREE.Scene();atmosphere(scene);
-  scene.fog=new THREE.FogExp2(0x222b39,.047);
+  scene.fog=new THREE.FogExp2(0x293849,.045);
   const env=studio(renderer);scene.environment=env.texture;scene.environmentIntensity=.85;
   const fill=new THREE.HemisphereLight(0xe4e8ef,0x252831,.43);
   scene.add(fill);
@@ -668,7 +601,7 @@ async function mount() {
   const rim=new THREE.DirectionalLight(0x94b3ff,2.0);
   rim.position.set(5,3,-4);scene.add(rim,rim.target);
   const rock=await loadRock(renderer);backdrop.dataset.rockMaterial=rock?'scanned':'procedural';
-  landscape(scene,rock);strata(scene,rock);
+  createFoundry(THREE,scene,rock,micro);strata(scene);
   const cinema=createCinema(THREE,renderer),dust=createAtmosphericDust(THREE,scene);
   backdrop.dataset.cinematic=cinema?'hdr':'direct';
   const core=buildCore();scene.add(core.root);
