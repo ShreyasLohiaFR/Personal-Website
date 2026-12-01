@@ -4,6 +4,23 @@ from playwright.sync_api import sync_playwright
 ART=Path("artifacts")
 ART.mkdir(exist_ok=True)
 CHAPTERS=["arrival","work","nexus","fintrack","about","contact"]
+
+def capture(page,path):
+    # Hold the already-rendered frame for the screenshot. The actual page
+    # renderer observes document.hidden to suspend its continuous loop; this
+    # test-only override changes no geometry, light, quality or canvas pixels.
+    page.evaluate("""() => {
+        Object.defineProperty(document,'hidden',{configurable:true,value:true});
+        document.dispatchEvent(new Event('visibilitychange'));
+    }""")
+    try:
+        page.screenshot(path=str(path),timeout=180000)
+    finally:
+        page.evaluate("""() => {
+            delete document.hidden;
+            document.dispatchEvent(new Event('visibilitychange'));
+        }""")
+
 with sync_playwright() as p:
     browser=p.chromium.launch(args=["--use-angle=swiftshader","--enable-unsafe-swiftshader"])
     page=browser.new_page(viewport={"width":1440,"height":900},device_scale_factor=1)
@@ -18,12 +35,12 @@ with sync_playwright() as p:
     for index,chapter in enumerate(CHAPTERS):
         page.evaluate("""id=>{const s=document.getElementById(id);scrollTo({top:s.getBoundingClientRect().top+scrollY-document.querySelector('.topbar').offsetHeight,behavior:'instant'});}""",chapter)
         page.wait_for_function("i=>Math.abs(Number(document.querySelector('.world').dataset.position)-i)<.012",arg=index,timeout=180000)
-        page.screenshot(path=str(ART/f"cinematic-{index+1:02}-{chapter}.png"),timeout=180000)
+        capture(page,ART/f"cinematic-{index+1:02}-{chapter}.png")
         print("Rendered",chapter,flush=True)
     for progress in [.68,1.69,2.725,3.74,4.70]:
         page.evaluate("""p=>{const s=[...document.querySelectorAll('main>section[data-chapter]')],i=Math.floor(p),h=document.querySelector('.topbar').offsetHeight,a=s[i].getBoundingClientRect().top+scrollY-h,b=s[i+1].getBoundingClientRect().top+scrollY-h;scrollTo({top:a+(b-a)*(p-i),behavior:'instant'});}""",progress)
         page.wait_for_function("p=>Math.abs(Number(document.querySelector('.world').dataset.position)-p)<.015",arg=progress,timeout=180000)
-        page.screenshot(path=str(ART/f"interlude-{progress:.3f}.png"),timeout=180000)
+        capture(page,ART/f"interlude-{progress:.3f}.png")
         print("Rendered interlude",progress,flush=True)
     assert not errors,errors
     browser.close()
