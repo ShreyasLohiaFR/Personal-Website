@@ -8,7 +8,7 @@ export function signalVisibility(progress){
  const t=clamp((progress-4.47)/.48);
  return t*t*(3-2*t);
 }
-export function signalPoints(count=1800){
+export function signalPoints(count=2600){
  const fields=Object.fromEntries(signalModes.map(k=>[k,new Float32Array(count*3)]));
  const seeds=new Float32Array(count);
  const rnd=n=>{const x=Math.sin(n*127.1+311.7)*43758.5453123;return x-Math.floor(x);};
@@ -28,7 +28,7 @@ export function signalPoints(count=1800){
   const s=i%2===0?-1:1,w=(u-.5)*3.35,b=u*tau*1.25+s*Math.PI*.5;
   fields.collaboration.set([.80*Math.cos(b)+(j-.5)*.15,w,.80*Math.sin(b)+(k-.5)*.15],i*3);
   // A document in layered wireframe with rows of data, not a literal resume.
-  const row=i%13, col=Math.floor(i/13), v=(col%139)/138;
+  const row=i%13, col=Math.floor(i/13), v=col/Math.max(1,Math.ceil(count/13)-1);
   if(row===0||row===12)fields.document.set([mix(-1.18,1.18,v),row===0?1.55:-1.55,(j-.5)*.08],i*3);
   else if(row===1||row===11)fields.document.set([row===1?-1.18:1.18,mix(-1.55,1.55,v),(j-.5)*.08],i*3);
   else fields.document.set([mix(-.87,row===3?.42:.87,v),1.15-(row-2)*.255+(j-.5)*.055,.13+(k-.5)*.06],i*3);
