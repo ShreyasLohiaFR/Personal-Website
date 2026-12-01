@@ -103,6 +103,7 @@ with sync_playwright() as p:
     go_chapter(page, 0)
     assert int(page.locator(".world").get_attribute("data-draw-calls")) > 0
     assert int(page.locator(".world").get_attribute("data-triangles")) > 0
+    assert int(page.locator(".world").get_attribute("data-draw-calls")) < 160
     assert float(page.locator(".world").get_attribute("data-pixel-ratio")) > 0
     print("Active rendering diagnostics (software-rendered CI, not physical-device FPS):", page.locator(".world").evaluate("el => Object.fromEntries(Object.entries(el.dataset))"), flush=True)
     audit(page)
