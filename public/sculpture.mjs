@@ -70,3 +70,41 @@ export function sculptCat(count){
  for(let i=0;i<count;i++){p.set(positions.subarray(order[i]*3,order[i]*3+3),i*3);normal.set(normals.subarray(order[i]*3,order[i]*3+3),i*3);}
  return {positions:p,normals:normal};
 }
+
+// A folded, gently bowed paper sculpture, not a wireframe icon. Its corner
+// is a separate triangular surface, and printed details are raised geometry.
+export function sculptResume(count){
+ const rand=rng(2401),p=new Float32Array(count*3),normals=new Float32Array(count*3),detail=new Float32Array(count);
+ const halfW=1.17,halfH=1.60,fold=.69;
+ const bow=(x,y)=>.08*(x*x-.48)+.035*Math.sin(y*1.2);
+ const front=(x,y)=>.09+bow(x,y);
+ function point(i,x,y,z,nx,ny,nz,feature=0){
+  p.set([x,y,z],i*3);const len=Math.hypot(nx,ny,nz)||1;normals.set([nx/len,ny/len,nz/len],i*3);detail[i]=feature;
+ }
+ const inside=(x,y)=>x+y<=halfW+halfH-fold;
+ const sample=()=>{let x,y;do{x=(rand()*2-1)*halfW;y=(rand()*2-1)*halfH;}while(!inside(x,y));return [x,y];};
+ const a=Math.floor(count*.45),b=Math.floor(count*.65),c=Math.floor(count*.75),d=Math.floor(count*.83);
+ const edges=[[-halfW,-halfH,halfW,-halfH],[halfW,-halfH,halfW,halfH-fold],[halfW,halfH-fold,halfW-fold,halfH],[halfW-fold,halfH,-halfW,halfH],[-halfW,halfH,-halfW,-halfH]];
+ const lines=[[-.78,.51,.74],[-.78,.25,.86],[-.78,-.01,.61],[-.78,-.36,.85],[-.78,-.60,.73],[-.78,-.84,.86],[-.78,-1.12,.48]];
+ for(let i=0;i<count;i++){
+  if(i<a||i<b){
+   const [x,y]=sample(),isFront=i<a;
+   point(i,x,y,front(x,y)-(isFront?0:.18),-.16*x,-.042*Math.cos(y*1.2),isFront?1:-1);
+  }else if(i<c){
+   const e=edges[i%edges.length],t=rand(),x=mix(e[0],e[2],t),y=mix(e[1],e[3],t);
+   point(i,x,y,front(x,y)-.18*rand(),e[3]-e[1],-(e[2]-e[0]),0,.25);
+  }else if(i<d){
+   // Turned-back triangular flap has a raised tip and real angular surface.
+   let u=rand(),v=rand();if(u+v>1){u=1-u;v=1-v;}
+   const x=halfW-fold+fold*u,y=halfH-fold+fold*v;
+   point(i,x,y,front(x,y)+.20*(1-u-v)+.025,-.23,-.23,1,.30);
+  }else if(i<Math.floor(count*.88)){
+   const angle=rand()*Math.PI*2,r=.21*Math.sqrt(rand()),x=-.62+r*Math.cos(angle),y=1.04+r*Math.sin(angle);
+   point(i,x,y,front(x,y)+.035,0,0,1,1);
+  }else{
+   const l=lines[i%lines.length],x=mix(l[0],l[2],rand()),y=l[1]+(rand()-.5)*.045;
+   point(i,x,y,front(x,y)+.045,0,0,1,1);
+  }
+ }
+ return {positions:p,normals,detail};
+}
