@@ -26,8 +26,11 @@ with sync_playwright() as p:
         link=page.locator("#contact .contact-links a").filter(has_text=label)
         link.hover()
         page.wait_for_function("([mode,i])=>{const d=document.querySelector('.world').dataset;return d.signalTarget===mode&&Number(d.signalWeights.split(',')[i])>.998}",arg=[mode,i],timeout=90000)
+        assert page.evaluate("Number(document.querySelector('.world').dataset.signalDepth)")>=.58
+        angle=page.evaluate("Number(document.querySelector('.world').dataset.signalAngle)")
+        assert .32<abs(angle)<.65,angle
         capture(page,ART/f"contact-{mode}.png")
-        print("Rendered destination",mode,flush=True)
+        print("Rendered three-dimensional destination",mode,"yaw",angle,flush=True)
     page.mouse.move(20,20)
     page.wait_for_function("Number(document.querySelector('.world').dataset.signalWeights.split(',')[0])>.998",timeout=90000)
     for label,mode,i in [("GitHub","github",1),("LinkedIn","linkedin",2),("Resume","resume",3)]:
