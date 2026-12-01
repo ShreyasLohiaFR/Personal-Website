@@ -65,15 +65,28 @@ export function cameraAt(progress,mobile=false){
 export function formAt(progress){
  const {a,b,t,u}=shot(progress);
  const interpolate=(from,to,p)=>Object.fromEntries(Object.keys(from).map(key=>[key,mix(from[key],to[key],p)]));
+ // Dock the core before the project rises through its plane. The small overlap
+ // is between the tail of docking and the almost-invisible start of reveal.
+ // Withdraw is the exact spatial reverse, so scrubbing cannot introduce cuts.
+ const reveal=(from,to,phase)=>{
+   const dock=cinematicEase(phase/.60);
+   const emerge=cinematicEase((phase-.35)/.65);
+   const f=interpolate(from,to,dock);
+   f.board=mix(from.board,to.board,emerge);
+   f.screen=mix(from.screen,to.screen,emerge);
+   return f;
+ };
  // The board retracts fully before the display emerges. Both are never staged on top of each other.
  if(a===2&&b===3){
    const middle={spread:.86,board:0,screen:0,scale:.8,lift:2.65,yaw:.1,pitch:.11,roll:.02,turn:.98};
    // Two equal-duration moves with a brief, fully revealed sculpture beat.
    // Use raw shot time rather than nesting eases (which compressed motion).
-   if(u<=.47)return interpolate(forms[a],middle,cinematicEase(u/.47));
-   if(u>=.53)return interpolate(middle,forms[b],cinematicEase((u-.53)/.47));
+   if(u<=.47)return reveal(middle,forms[a],1-u/.47);
+   if(u>=.53)return reveal(middle,forms[b],(u-.53)/.47);
    return {...middle};
  }
+ if(a===1&&b===2)return reveal(forms[a],forms[b],u);
+ if(a===3&&b===4)return reveal(forms[b],forms[a],1-u);
  return interpolate(forms[a],forms[b],t);
 }
 
