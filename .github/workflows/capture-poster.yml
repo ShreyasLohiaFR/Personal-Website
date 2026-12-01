@@ -1,0 +1,26 @@
+name: Clean poster capture
+on:
+  pull_request:
+    paths:
+      - scripts/capture_poster.py
+      - .github/workflows/capture-poster.yml
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install playwright==1.51.0 && python -m playwright install --with-deps chromium
+      - run: |
+          python -m http.server 8000 --directory public &
+          python scripts/capture_poster.py --emit-base64
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: clean-poster
+          path: artifacts/clean-poster.*
