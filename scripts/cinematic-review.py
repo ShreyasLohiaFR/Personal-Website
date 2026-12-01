@@ -43,4 +43,19 @@ with sync_playwright() as p:
         capture(page,ART/f"interlude-{progress:.3f}.png")
         print("Rendered interlude",progress,flush=True)
     assert not errors,errors
+    page.close()
+    # Review the reading layouts independently of the GPU and the authored poses.
+    for width,height in [(1440,900),(390,844),(320,780)]:
+        reading=browser.new_page(viewport={"width":width,"height":height},device_scale_factor=1,reduced_motion="reduce")
+        reading.goto("http://127.0.0.1:8000/",wait_until="networkidle")
+        reading.evaluate("document.fonts.ready")
+        assert reading.evaluate("document.documentElement.scrollWidth<=innerWidth+1"),f"Horizontal overflow at {width}"
+        reading.screenshot(path=str(ART/f"editorial-reading-{width}.png"),timeout=90000)
+        for chapter in ["nexus","fintrack","about"]:
+            reading.locator("#"+chapter).scroll_into_view_if_needed()
+            reading.screenshot(path=str(ART/f"editorial-{chapter}-{width}.png"),timeout=90000)
+        reading.goto("http://127.0.0.1:8000/overview.html",wait_until="networkidle")
+        assert reading.evaluate("document.documentElement.scrollWidth<=innerWidth+1"),f"Overview overflow at {width}"
+        reading.screenshot(path=str(ART/f"editorial-overview-{width}.png"),timeout=90000)
+        reading.close()
     browser.close()
