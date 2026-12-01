@@ -259,13 +259,13 @@ function atmosphere(scene){
   const w=512,h=256,pixels=new Uint8Array(w*h*4);
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
     const u=x/w,v=y/(h-1);
-    const horizon=Math.exp(-Math.pow((v-.53)/.11,2));
+    const horizon=Math.exp(-Math.pow((v-.53)/.085,2));
     const halo=(.5+.5*Math.cos((u-.64)*Math.PI*2))*horizon;
     const upper=Math.max(0,1-v);
     const i=(y*w+x)*4;
-    pixels[i]=Math.round(15+5*upper+8*horizon+5*halo);
-    pixels[i+1]=Math.round(17+6*upper+9*horizon+8*halo);
-    pixels[i+2]=Math.round(22+8*upper+12*horizon+13*halo);
+    pixels[i]=Math.round(12+4*upper+15*horizon+7*halo);
+    pixels[i+1]=Math.round(15+5*upper+19*horizon+10*halo);
+    pixels[i+2]=Math.round(21+7*upper+28*horizon+14*halo);
     pixels[i+3]=255;
   }
   const sky=new THREE.DataTexture(pixels,w,h);
@@ -274,6 +274,64 @@ function atmosphere(scene){
   sky.magFilter=sky.minFilter=THREE.LinearFilter;
   sky.needsUpdate=true;
   scene.background=sky;
+}
+// The foundry is an original, quiet mineral amphitheatre rather than a blank
+// product turntable. A deterministic mesh gives the horizon real parallax.
+function strata(scene) {
+  const positions=[],colors=[],normal=new THREE.Vector3(),a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();
+  const dark=new THREE.Color(0x171d26),light=new THREE.Color(0x414b5a),tone=new THREE.Color();
+  const rng=n=>{const v=Math.sin(n*127.1+311.7)*43758.5453123;return v-Math.floor(v);};
+  function triangle(p,q,r,shade){
+    a.set(...p);b.set(...q);c.set(...r);
+    normal.subVectors(b,a).cross(c.clone().sub(a)).normalize();
+    tone.copy(dark).lerp(light,Math.max(.02,Math.min(.85,shade+.14*normal.y+.10*normal.x)));
+    for(const v of [p,q,r]){positions.push(...v);colors.push(tone.r,tone.g,tone.b);}
+  }
+  // Staggered irregular terraces at the rear and edges, with horizontal
+  // fractured layers that read as natural rock rather than repetitive columns.
+  for(let i=0;i<26;i++){
+    const theta=Math.PI*(.94+i/25*1.12),radius=9.2+2.3*rng(i+71);
+    const x=radius*Math.cos(theta),z=-Math.abs(radius*Math.sin(theta))-3.2;
+    const h=1.7+2.5*rng(i+18)+.7*Math.abs(x)/10;
+    const width=.68+1.2*rng(i+27),depth=.8+1.4*rng(i+84),angle=rng(i+11)*.8;
+    const rings=[];
+    for(let j=0;j<4;j++){
+      const y=-.28+h*[0,.34,.80,1][j];
+      const taper=[1.18,1.02,.89,.52][j];
+      rings.push(Array.from({length:6},(_,k)=>{
+        const t=k*Math.PI/3+angle,rough=.82+.34*rng(i*43+j*7+k);
+        return [x+Math.cos(t)*width*taper*rough+j*.07,y+(j===3?(rng(i*13+k)-.5)*.39:0),z+Math.sin(t)*depth*taper*rough];
+      }));
+    }
+    for(let j=0;j<3;j++)for(let k=0;k<6;k++){
+      const next=(k+1)%6,p=rings[j][k],q=rings[j+1][k],r=rings[j+1][next],t=rings[j][next];
+      const shade=.10+.28*rng(i*59+j*6+k)+(j===1?.08:0);
+      triangle(p,q,r,shade);triangle(p,r,t,shade+.025);
+    }
+    for(let k=1;k<5;k++)triangle(rings[3][0],rings[3][k+1],rings[3][k],.34+.18*rng(i+k));
+  }
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geometry.computeVertexNormals();
+  const stone=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:.06,side:THREE.DoubleSide});
+  scene.add(new THREE.Mesh(geometry,stone));
+  // Precision-cut circular channels in the stage echo the same engineered
+  // geometry as the central object, keeping the six scenes spatially connected.
+  const stage=new THREE.Group();scene.add(stage);
+  const edge=new THREE.MeshStandardMaterial({color:0x414b59,metalness:.62,roughness:.58});
+  const inlay=new THREE.MeshStandardMaterial({color:0x60768c,metalness:.55,roughness:.45,emissive:0x304966,emissiveIntensity:.16});
+  for(const [r,t,m] of [[3.15,.014,edge],[3.27,.009,edge],[3.42,.009,inlay],[4.15,.008,edge]]){
+    const mesh=new THREE.Mesh(new THREE.TorusGeometry(r,t,6,128),m);
+    mesh.rotation.x=-Math.PI/2;mesh.position.y=-.178;stage.add(mesh);
+  }
+  const marks=new THREE.InstancedMesh(new THREE.BoxGeometry(.10,.012,.014),edge,48),dummy=new THREE.Object3D();
+  for(let i=0;i<48;i++){
+    const t=i*Math.PI/24;
+    dummy.position.set(Math.cos(t)*3.74,-.174,Math.sin(t)*3.74);
+    dummy.rotation.y=-t;dummy.updateMatrix();marks.setMatrixAt(i,dummy.matrix);
+  }
+  marks.instanceMatrix.needsUpdate=true;stage.add(marks);
 }
 function landscape(scene) {
   const g=new THREE.PlaneGeometry(46,46,104,104);g.rotateX(-Math.PI/2);
@@ -471,7 +529,7 @@ function mount() {
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure=1.09;renderer.outputColorSpace=THREE.SRGBColorSpace;
   const scene=new THREE.Scene();atmosphere(scene);
-  scene.fog=new THREE.FogExp2(0x1c222d,.040);
+  scene.fog=new THREE.FogExp2(0x222b39,.047);
   const env=studio(renderer);scene.environment=env.texture;scene.environmentIntensity=.85;
   const fill=new THREE.HemisphereLight(0xe4e8ef,0x252831,.43);
   scene.add(fill);
@@ -490,7 +548,7 @@ function mount() {
   renderer.shadowMap.autoUpdate=false;
   const rim=new THREE.DirectionalLight(0x94b3ff,2.0);
   rim.position.set(5,3,-4);scene.add(rim,rim.target);
-  landscape(scene);
+  landscape(scene);strata(scene);
   const core=buildCore();scene.add(core.root);
   const board=new THREE.Group(), display=new THREE.Group();scene.add(board,display);
   const parts=[];const register=part=>parts.push(part);
