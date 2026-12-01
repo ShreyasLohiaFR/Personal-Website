@@ -45,14 +45,14 @@ const materials = {
 
 // Directional machining marks on metal, generated locally with no extra download.
 function brushedSurface() {
-  const width=128,height=128,data=new Uint8Array(width*height*4);
+  const width=256,height=512,data=new Uint8Array(width*height*4);
   let seed=1049;
   for(let y=0;y<height;y++){
     seed=(seed*1664525+1013904223)>>>0;
     const grain=(seed/4294967296-.5)*36;
     for(let x=0;x<width;x++){
       const i=(y*width+x)*4;
-      data[i]=data[i+1]=data[i+2]=Math.round(88+grain+5*Math.sin(x*.22+y*.11));
+      data[i]=data[i+1]=data[i+2]=Math.round(116+grain*.72+9*Math.sin(x*.22+y*.11));
       data[i+3]=255;
     }
   }
@@ -64,7 +64,7 @@ function brushedSurface() {
   return texture;
 }
 materials.nickel.roughnessMap=brushedSurface();
-materials.nickel.roughness=.96;
+materials.nickel.roughness=.76;
 materials.nickel.anisotropy=.58;
 materials.nickel.anisotropyRotation=Math.PI/2;
 
@@ -97,33 +97,34 @@ function strip(parent, points, width = .034, material = materials.route) {
   return path;
 }
 
+// Reflective-product lighting: the metal sees softboxes and dark cards,
+// not a uniform blue ambient field. Use rounded panel edges and a wrap-safe
+// equirectangular distance so the highlights stay continuous as the core turns.
 function studio(renderer) {
-  const width=1024,height=512;
-  const pixels=new Float32Array(width*height*4);
+  const width=1536,height=768,pixels=new Float32Array(width*height*4);
+  const dist=(a,b)=>Math.min(Math.abs(a-b),1-Math.abs(a-b));
+  const panel=(u,v,cx,cy,wx,hy)=>Math.exp(-Math.pow(dist(u,cx)/wx,4)-Math.pow((v-cy)/hy,4));
   for(let y=0;y<height;y++)for(let x=0;x<width;x++){
     const u=x/width,v=y/height;
-    const key=Math.exp(-Math.pow((u-.22)/.16,4)-Math.pow((v-.30)/.25,4));
-    const fill=Math.exp(-Math.pow((u-.75)/.13,4)-Math.pow((v-.35)/.29,4));
-    const top=Math.exp(-Math.pow((v-.12)/.10,2));
-    // A slender reflection strip makes the original machined edges read as metal.
-    const strip=Math.exp(-Math.pow((u-.46)/.035,4)-Math.pow((v-.37)/.21,4));
+    const key=panel(u,v,.22,.30,.12,.24);
+    const side=panel(u,v,.74,.36,.085,.25);
+    const edge=panel(u,v,.45,.38,.021,.27);
+    const top=Math.exp(-Math.pow((v-.10)/.085,2))* (.55+.45*Math.cos((u-.24)*Math.PI*2)**2);
+    const bounce=panel(u,v,.08,.72,.14,.11);
+    const flag=1-.78*panel(u,v,.57,.43,.07,.30);
     const i=(y*width+x)*4;
-    // HDR panels provide physically meaningful highlights above display white.
-    pixels[i]=.06+key*3.75+fill*.67+top*1.40+strip*1.25;
-    pixels[i+1]=.08+key*3.58+fill*.90+top*1.48+strip*1.58;
-    pixels[i+2]=.12+key*3.30+fill*1.30+top*1.62+strip*2.10;
+    pixels[i]=(.065+key*3.55+side*.74+edge*1.8+top*.83+bounce*.18)*flag;
+    pixels[i+1]=(.080+key*3.32+side*.94+edge*2.15+top*.91+bounce*.13)*flag;
+    pixels[i+2]=(.105+key*2.98+side*1.22+edge*2.42+top*.98+bounce*.10)*flag;
     pixels[i+3]=1;
   }
   const texture=new THREE.DataTexture(pixels,width,height,THREE.RGBAFormat,THREE.FloatType);
   texture.mapping=THREE.EquirectangularReflectionMapping;
-  texture.colorSpace=THREE.LinearSRGBColorSpace;
-  texture.needsUpdate=true;
+  texture.colorSpace=THREE.LinearSRGBColorSpace;texture.needsUpdate=true;
   const pmrem=new THREE.PMREMGenerator(renderer);
-  const target=pmrem.fromEquirectangular(texture);
-  pmrem.dispose();texture.dispose();
+  const target=pmrem.fromEquirectangular(texture);pmrem.dispose();texture.dispose();
   return target;
 }
-
 
 /* All six shots share this assembly and the same terrain. The sculpture is a
    conceptual computational core, not a literal depiction of either application. */
@@ -145,9 +146,9 @@ function surfaceTexture() {
   return t;
 }
 const micro=surfaceTexture();
-materials.nickel.bumpMap=micro;materials.nickel.bumpScale=.013;
-const ceramic=new THREE.MeshPhysicalMaterial({color:0xb1b8bb,roughness:.46,metalness:.08,clearcoat:.29,clearcoatRoughness:.34,bumpMap:micro,bumpScale:.009});
-const vaneMetal=new THREE.MeshPhysicalMaterial({color:0x85919f,metalness:.88,roughness:.43,anisotropy:.35,clearcoat:.12,clearcoatRoughness:.42,bumpMap:micro,bumpScale:.004});
+materials.nickel.bumpMap=micro;materials.nickel.bumpScale=.004;
+const ceramic=new THREE.MeshPhysicalMaterial({color:0xadb6b9,roughness:.54,metalness:.04,clearcoat:.18,clearcoatRoughness:.42,bumpMap:micro,bumpScale:.003});
+const vaneMetal=new THREE.MeshPhysicalMaterial({color:0x85919f,metalness:.94,roughness:.36,anisotropy:.53,clearcoat:.06,clearcoatRoughness:.38,bumpMap:micro,bumpScale:.002});
 const frameMetal=new THREE.MeshPhysicalMaterial({color:0x4b5561,metalness:.82,roughness:.42,clearcoat:.14});
 const inscribedMetal=new THREE.MeshStandardMaterial({color:0x535b67,metalness:.75,roughness:.44});
 const dark=new THREE.MeshStandardMaterial({color:0x171d26,metalness:.55,roughness:.38,bumpMap:micro,bumpScale:.018});
@@ -208,6 +209,18 @@ function ceramicSector(){
   shape.closePath();
   return new THREE.ExtrudeGeometry(shape,{depth:.027,bevelEnabled:true,bevelThickness:.009,bevelSize:.008,bevelSegments:2,curveSegments:20});
 }
+// A recessed six-sided drive is an actual hole in the fastener head, not a
+// painted bar. The bevel catches the same studio highlights as the housing.
+function socketHead(radius=.045, depth=.025) {
+  const shape=new THREE.Shape(),hole=new THREE.Path();
+  shape.absarc(0,0,radius,0,Math.PI*2,false);
+  for(let i=0;i<6;i++){
+    const a=-i*Math.PI/3+Math.PI/6,x=radius*.48*Math.cos(a),y=radius*.48*Math.sin(a);
+    if(i===0)hole.moveTo(x,y);else hole.lineTo(x,y);
+  }
+  hole.closePath();shape.holes.push(hole);
+  return new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:true,bevelSegments:3,bevelSize:radius*.075,bevelThickness:radius*.075,curveSegments:24});
+}
 function buildCore() {
   const root=new THREE.Group(), rear=new THREE.Group(), rotor=new THREE.Group(), face=new THREE.Group(), hub=new THREE.Group(), optics=new THREE.Group(), cradle=new THREE.Group();
   root.add(rear,rotor,face,cradle);rotor.add(hub);face.add(optics);
@@ -241,7 +254,7 @@ function buildCore() {
   ring(face,2.24,.012,.107,dark);
   ring(face,1.92,.008,.118,materials.nickel);
   // Fine calibration marks are individual pieces in one instanced draw.
-  radial(face,72,2.035,new THREE.BoxGeometry(.036,.006,.004),inscribedMetal,.150);
+  radial(face,72,2.035,new THREE.BoxGeometry(.036,.006,.004),inscribedMetal,.157);
   // An optical track is a separate physical subassembly, with its own couplers.
   profileRing(optics,[[1.64,.065],[1.84,.065],[1.87,.10],[1.84,.145],[1.64,.145],[1.61,.10],[1.64,.065]],0,dark);
   ring(optics,1.73,.014,.149,glow);
@@ -251,8 +264,9 @@ function buildCore() {
   radial(optics,36,1.705,new THREE.BoxGeometry(.036,.009,.009),glow,.155);
   radial(optics,12,1.84,new THREE.BoxGeometry(.055,.035,.016),materials.nickel,.161);
   radial(face,12,2.00,new THREE.BoxGeometry(.12,.012,.009),materials.nickel,.155);
-  radial(face,12,2.10,new THREE.CylinderGeometry(.045,.045,.027,20).rotateX(Math.PI/2),materials.nickel,.159);
-  radial(face,12,2.10,new THREE.BoxGeometry(.054,.012,.008),dark,.176);
+  radial(face,12,2.10,new THREE.CylinderGeometry(.053,.053,.006,32).rotateX(Math.PI/2),dark,.152);
+  radial(face,12,2.10,socketHead(.044,.020),materials.nickel,.158);
+  radial(face,12,2.10,new THREE.CylinderGeometry(.024,.024,.006,24).rotateX(Math.PI/2),materials.carbon,.159);
   // Internal rotor: fins radiate around a solid machined hub.
   profileRing(rotor,[[.58,-.17],[1.54,-.17],[1.60,-.1],[1.60,.08],[1.54,.15],[.58,.15],[.58,-.17]],0,anodized);
   radial(rotor,44,1.10,sweptVane(),vaneMetal,.22);
@@ -270,9 +284,11 @@ function buildCore() {
   center.position.z=.365;cover.add(center);
   profileRing(cover,[[.17,.39],[.275,.39],[.294,.408],[.275,.428],[.17,.428],[.17,.39]],0,materials.nickel);
   ring(cover,.16,.013,.423,glow);
-  const lens=new THREE.Mesh(new THREE.SphereGeometry(.15,40,18),anodized);
+  const lensFinish=new THREE.MeshPhysicalMaterial({color:0x142b35,metalness:.48,roughness:.17,clearcoat:1,clearcoatRoughness:.10,ior:1.48,envMapIntensity:1.18});
+  const lens=new THREE.Mesh(new THREE.SphereGeometry(.15,64,32),lensFinish);
   lens.scale.z=.20;lens.position.z=.417;cover.add(lens);
-  radial(cover,6,.238,new THREE.CylinderGeometry(.018,.018,.012,12).rotateX(Math.PI/2),dark,.429);
+  radial(cover,6,.238,socketHead(.017,.006),materials.nickel,.430);
+  radial(cover,6,.238,new THREE.CylinderGeometry(.009,.009,.004,16).rotateX(Math.PI/2),materials.carbon,.431);
   return {root,rear,rotor,face,hub,cover,optics,cradle};
 }
 // A procedural horizon adds spatial depth without downloading any HDR image.
