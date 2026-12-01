@@ -22,6 +22,13 @@ export function chapterProgress(scroll,starts){
  for(let i=1;i<starts.length;i++)if(scroll<starts[i])return i-1+clamp((scroll-starts[i-1])/Math.max(1,starts[i]-starts[i-1]),0,1);
  return starts.length-1;
 }
+// Inverse of chapterProgress: retain the visitor's fractional chapter
+// when switching between the compact reading and immersive layouts.
+export function scrollAtProgress(progress,starts){
+ if(!starts.length)return 0;
+ const p=clamp(progress,0,starts.length-1),i=Math.floor(p),j=Math.min(i+1,starts.length-1);
+ return mix(starts[i],starts[j],p-i);
+}
 // Important project chapters get longer reading holds than the introduction.
 export const holds=Object.freeze([.38,.40,.49,.49,.40,1]);
 const smooth=x=>{const t=clamp(x,0,1);return t*t*(3-2*t);};
