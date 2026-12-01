@@ -101,14 +101,15 @@ function studio(renderer) {
   const pixels=new Float32Array(width*height*4);
   for(let y=0;y<height;y++)for(let x=0;x<width;x++){
     const u=x/width,v=y/height;
-    const key=Math.exp(-Math.pow((u-.22)/.16,4)-Math.pow((v-.30)/.25,4));
+    const key=Math.exp(-Math.pow((u-.22)/.105,4)-Math.pow((v-.30)/.20,4));
     const fill=Math.exp(-Math.pow((u-.75)/.13,4)-Math.pow((v-.35)/.29,4));
-    const top=Math.exp(-Math.pow((v-.12)/.10,2));
+    const top=Math.exp(-Math.pow((v-.12)/.075,2));
+    const rim=Math.exp(-Math.pow((u-.49)/.028,4)-Math.pow((v-.37)/.21,4));
     const i=(y*width+x)*4;
     // HDR panels provide physically meaningful highlights above display white.
-    pixels[i]=.07+key*3.55+fill*.70+top*1.40;
-    pixels[i+1]=.09+key*3.43+fill*.93+top*1.48;
-    pixels[i+2]=.13+key*3.20+fill*1.32+top*1.62;
+    pixels[i]=.045+key*4.10+fill*.65+top*1.05+rim*1.65;
+    pixels[i+1]=.065+key*3.85+fill*.88+top*1.19+rim*2.2;
+    pixels[i+2]=.09+key*3.53+fill*1.25+top*1.41+rim*2.8;
     pixels[i+3]=1;
   }
   const texture=new THREE.DataTexture(pixels,width,height,THREE.RGBAFormat,THREE.FloatType);
@@ -150,12 +151,13 @@ function atmosphere(scene){
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
     const u=x/w,v=y/(h-1);
     const horizon=Math.exp(-Math.pow((v-.53)/.085,2));
+    const band=Math.exp(-Math.pow((v-.53)/.019,2));
     const halo=(.5+.5*Math.cos((u-.64)*Math.PI*2))*horizon;
     const upper=Math.max(0,1-v);
     const i=(y*w+x)*4;
-    pixels[i]=Math.round(12+4*upper+15*horizon+7*halo);
-    pixels[i+1]=Math.round(15+5*upper+19*horizon+10*halo);
-    pixels[i+2]=Math.round(21+7*upper+28*horizon+14*halo);
+    pixels[i]=Math.round(10+3*upper+19*horizon+8*halo+14*band);
+    pixels[i+1]=Math.round(13+5*upper+25*horizon+12*halo+19*band);
+    pixels[i+2]=Math.round(21+8*upper+36*horizon+16*halo+23*band);
     pixels[i+3]=255;
   }
   const sky=new THREE.DataTexture(pixels,w,h);
@@ -421,7 +423,7 @@ function mount() {
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure=1.09;renderer.outputColorSpace=THREE.SRGBColorSpace;
   const scene=new THREE.Scene();atmosphere(scene);
-  scene.fog=new THREE.FogExp2(0x26303d,.052);
+  scene.fog=new THREE.FogExp2(0x29333e,.043);
   const env=studio(renderer);scene.environment=env.texture;scene.environmentIntensity=.85;
   const fill=new THREE.HemisphereLight(0xe4e8ef,0x252831,.43);
   scene.add(fill);
@@ -445,10 +447,10 @@ function mount() {
   const signal=buildSignal(scene);
   const board=new THREE.Group(), display=new THREE.Group();scene.add(board,display);
   const parts=[];const register=part=>parts.push(part);
-  register({id:'ceramic',label:'Ceramic armor',description:'Four individually beveled ceramic plates protect the conceptual computing substrate.',chapter:'core',root:core.face,exclude:[core.optics],anchor:[0,1.76,.12]});
+  register({id:'ceramic',label:'Ceramic armor',description:'Four individually beveled ceramic plates protect the conceptual computing substrate.',chapter:'core',root:core.face,exclude:[core.optics],anchor:[0,1.76,.169]});
   register({id:'optics',label:'Optical track',description:'Inspect the octagonal optical channel and its independent copper couplers.',chapter:'core',root:core.optics,anchor:[1.09,0,.14],motion:amount=>{core.optics.position.z=.11*amount;core.optics.rotation.z=.13*amount;}});
   register({id:'rotor',label:'Compute substrate',description:'The physical packages and etched routes represent independent processors communicating over a common substrate.',chapter:'core',root:core.rotor,exclude:[core.hub],anchor:[.41,1.19,.20]});
-  register({id:'hub',label:'Core hub',description:'A removable optical die exposes the processor package and fine copper contacts.',chapter:'core',root:core.hub,anchor:[0,0,.405],motion:amount=>{core.cover.position.z=.18*amount;core.cover.rotation.z=.14*amount;}});
+  register({id:'hub',label:'Core hub',description:'A removable optical die exposes the processor package and fine copper contacts.',chapter:'core',root:core.hub,anchor:[0,0,.556],motion:amount=>{core.cover.position.z=.18*amount;core.cover.rotation.z=.14*amount;}});
   register({id:'housing-core',label:'Machined housing',description:'A graphite chassis with machined perimeter seams, ventilation banks and a recessed substrate.',chapter:'core',root:core.rear,anchor:[2.06,.72,.14],motion:amount=>{core.rear.position.z-=.12*amount;}});
   register({id:'cradle',label:'Suspension frame',description:'Four separate machined corner brackets form the suspension frame and rotate independently during inspection.',chapter:'core',root:core.cradle,anchor:[1.87,1.87,.05],motion:amount=>{core.cradle.rotation.z=.18*amount;}});
   const packets=nexus(board,register);fintrack(display,()=>{dirty=true;requestFrame();},()=>renderer.capabilities.getMaxAnisotropy(),register);
