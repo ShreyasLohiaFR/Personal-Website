@@ -209,6 +209,18 @@ function ceramicSector(){
   shape.closePath();
   return new THREE.ExtrudeGeometry(shape,{depth:.027,bevelEnabled:true,bevelThickness:.009,bevelSize:.008,bevelSegments:2,curveSegments:20});
 }
+// A recessed six-sided drive is an actual hole in the fastener head, not a
+// painted bar. The bevel catches the same studio highlights as the housing.
+function socketHead(radius=.045, depth=.025) {
+  const shape=new THREE.Shape(),hole=new THREE.Path();
+  shape.absarc(0,0,radius,0,Math.PI*2,false);
+  for(let i=0;i<6;i++){
+    const a=-i*Math.PI/3+Math.PI/6,x=radius*.48*Math.cos(a),y=radius*.48*Math.sin(a);
+    if(i===0)hole.moveTo(x,y);else hole.lineTo(x,y);
+  }
+  hole.closePath();shape.holes.push(hole);
+  return new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:true,bevelSegments:3,bevelSize:radius*.075,bevelThickness:radius*.075,curveSegments:24});
+}
 function buildCore() {
   const root=new THREE.Group(), rear=new THREE.Group(), rotor=new THREE.Group(), face=new THREE.Group(), hub=new THREE.Group(), optics=new THREE.Group(), cradle=new THREE.Group();
   root.add(rear,rotor,face,cradle);rotor.add(hub);face.add(optics);
@@ -242,7 +254,7 @@ function buildCore() {
   ring(face,2.24,.012,.107,dark);
   ring(face,1.92,.008,.118,materials.nickel);
   // Fine calibration marks are individual pieces in one instanced draw.
-  radial(face,72,2.035,new THREE.BoxGeometry(.036,.006,.004),inscribedMetal,.150);
+  radial(face,72,2.035,new THREE.BoxGeometry(.036,.006,.004),inscribedMetal,.157);
   // An optical track is a separate physical subassembly, with its own couplers.
   profileRing(optics,[[1.64,.065],[1.84,.065],[1.87,.10],[1.84,.145],[1.64,.145],[1.61,.10],[1.64,.065]],0,dark);
   ring(optics,1.73,.014,.149,glow);
@@ -252,8 +264,9 @@ function buildCore() {
   radial(optics,36,1.705,new THREE.BoxGeometry(.036,.009,.009),glow,.155);
   radial(optics,12,1.84,new THREE.BoxGeometry(.055,.035,.016),materials.nickel,.161);
   radial(face,12,2.00,new THREE.BoxGeometry(.12,.012,.009),materials.nickel,.155);
-  radial(face,12,2.10,new THREE.CylinderGeometry(.045,.045,.027,20).rotateX(Math.PI/2),materials.nickel,.159);
-  radial(face,12,2.10,new THREE.BoxGeometry(.054,.012,.008),dark,.176);
+  radial(face,12,2.10,new THREE.CylinderGeometry(.053,.053,.006,32).rotateX(Math.PI/2),dark,.152);
+  radial(face,12,2.10,socketHead(.044,.020),materials.nickel,.158);
+  radial(face,12,2.10,new THREE.CylinderGeometry(.024,.024,.006,24).rotateX(Math.PI/2),materials.carbon,.159);
   // Internal rotor: fins radiate around a solid machined hub.
   profileRing(rotor,[[.58,-.17],[1.54,-.17],[1.60,-.1],[1.60,.08],[1.54,.15],[.58,.15],[.58,-.17]],0,anodized);
   radial(rotor,44,1.10,sweptVane(),vaneMetal,.22);
@@ -271,9 +284,11 @@ function buildCore() {
   center.position.z=.365;cover.add(center);
   profileRing(cover,[[.17,.39],[.275,.39],[.294,.408],[.275,.428],[.17,.428],[.17,.39]],0,materials.nickel);
   ring(cover,.16,.013,.423,glow);
-  const lens=new THREE.Mesh(new THREE.SphereGeometry(.15,40,18),anodized);
+  const lensFinish=new THREE.MeshPhysicalMaterial({color:0x142b35,metalness:.48,roughness:.17,clearcoat:1,clearcoatRoughness:.10,ior:1.48,envMapIntensity:1.18});
+  const lens=new THREE.Mesh(new THREE.SphereGeometry(.15,64,32),lensFinish);
   lens.scale.z=.20;lens.position.z=.417;cover.add(lens);
-  radial(cover,6,.238,new THREE.CylinderGeometry(.018,.018,.012,12).rotateX(Math.PI/2),dark,.429);
+  radial(cover,6,.238,socketHead(.017,.006),materials.nickel,.430);
+  radial(cover,6,.238,new THREE.CylinderGeometry(.009,.009,.004,16).rotateX(Math.PI/2),materials.carbon,.431);
   return {root,rear,rotor,face,hub,cover,optics,cradle};
 }
 // A procedural horizon adds spatial depth without downloading any HDR image.
