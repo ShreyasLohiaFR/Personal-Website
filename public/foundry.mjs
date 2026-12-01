@@ -32,9 +32,14 @@ export function createFoundry(THREE,scene,rock,micro){
  // Nonuniform, overlapping eroded rock masses. Each is generated from a
  // dense triangulated profile with broad faults and finer fracture relief.
  // No repeated cuboids or perfectly cylindrical columns.
- const vertices=[],uvs=[],tints=[],dark=new THREE.Color(rock?0x7b8592:0x28313c),light=new THREE.Color(rock?0xcdd4da:0x4b5663);
+ // Keep the exact authored triangles and per-face normals, but partition
+ // the opaque rock masses into spatial cells for normal frustum culling.
+ const cells=new Map(),dark=new THREE.Color(rock?0x7b8592:0x28313c),light=new THREE.Color(rock?0xcdd4da:0x4b5663);
  const rnd=(i,j)=>hash(i+41,j+937);
  function mass(id,x,z,w,d,h,lean,twist,baseY){
+  const key=Math.floor(x/9)+','+Math.floor(z/9);
+  if(!cells.has(key))cells.set(key,{vertices:[],uvs:[],tints:[]});
+  const {vertices,uvs,tints}=cells.get(key);
   const rings=25,sides=40,rows=[];
   for(let j=0;j<=rings;j++){
    const v=j/rings;
@@ -53,9 +58,9 @@ export function createFoundry(THREE,scene,rock,micro){
    }
    rows.push(row);
   }
-  const normal=new THREE.Vector3(),a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();
+  const normal=new THREE.Vector3(),a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3(),edgeVector=new THREE.Vector3();
   function tri(p,q,r){
-    a.set(...p);b.set(...q);c.set(...r);normal.subVectors(b,a).cross(c.clone().sub(a)).normalize();
+    a.set(...p);b.set(...q);c.set(...r);normal.subVectors(b,a).cross(edgeVector.subVectors(c,a)).normalize();
     const cx=(p[0]+q[0]+r[0])/3,cy=(p[1]+q[1]+r[1])/3,cz=(p[2]+q[2]+r[2])/3;
     const layer=.5+.5*Math.sin(cy*8+cx*.44);
     const grain=fractal(cx*.7+id,cz*.7+cy*.65,3);
@@ -94,9 +99,16 @@ export function createFoundry(THREE,scene,rock,micro){
   const w=.16+Math.pow(rnd(i,4),2)*.9,h=.13+Math.pow(rnd(i,9),2)*.6;
   mass(i+40,x,z,w,w*(.6+rnd(i,2)*.65),h,.13*(rnd(i,3)-.5),rnd(i,6)*tau,foundryHeight(x,z)-.07);
  }
- const cliffs=new THREE.BufferGeometry();
- cliffs.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));cliffs.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));cliffs.setAttribute('color',new THREE.Float32BufferAttribute(tints,3));cliffs.computeVertexNormals();
- const walls=new THREE.Mesh(cliffs,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:.02,side:THREE.DoubleSide,...maps}));
+ const walls=new THREE.Group();
+ const wallMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:.02,side:THREE.DoubleSide,...maps});
+ for(const {vertices,uvs,tints} of cells.values()){
+  const cliffs=new THREE.BufferGeometry();
+  cliffs.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  cliffs.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
+  cliffs.setAttribute('color',new THREE.Float32BufferAttribute(tints,3));
+  cliffs.computeVertexNormals();cliffs.computeBoundingSphere();
+  walls.add(new THREE.Mesh(cliffs,wallMaterial));
+ }
  scene.add(walls);
  // Soft contact shadow, independent of the distant mineral geometry.
  const shadow=new THREE.Mesh(new THREE.PlaneGeometry(9,7),new THREE.ShaderMaterial({transparent:true,depthWrite:false,vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 v;void main(){float r=length((v-.5)*vec2(1.,1.4));gl_FragColor=vec4(.015,.02,.025,.60*(1.-smoothstep(.07,.5,r)));}'}));

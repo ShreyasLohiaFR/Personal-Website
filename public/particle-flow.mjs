@@ -11,12 +11,13 @@ export function createParticleFlow(count){
   if(!ray&&energy<.00005)return false;
   const active=!!ray,origin=ray?.origin||[0,0,0],direction=ray?.direction||[0,0,1],drag=ray?.velocity||[0,0,0];
   const decay=Math.exp(-damping*h);
+  const dragX=clamp(drag[0]*dragGain,-dragLimit,dragLimit),dragY=clamp(drag[1]*dragGain,-dragLimit,dragLimit),dragZ=clamp(drag[2]*dragGain,-dragLimit,dragLimit);
   let peak=0;
   for(let i=0;i<offsets.length;i+=3){
    if(!active&&offsets[i]===0&&offsets[i+1]===0&&offsets[i+2]===0&&velocities[i]===0&&velocities[i+1]===0&&velocities[i+2]===0)continue;
-   const bx=fields[0][i]*weights[0]+fields[1][i]*weights[1]+fields[2][i]*weights[2]+fields[3][i]*weights[3];
-   const by=fields[0][i+1]*weights[0]+fields[1][i+1]*weights[1]+fields[2][i+1]*weights[2]+fields[3][i+1]*weights[3];
-   const bz=fields[0][i+2]*weights[0]+fields[1][i+2]*weights[1]+fields[2][i+2]*weights[2]+fields[3][i+2]*weights[3];
+   const bx=active?fields[0][i]*weights[0]+fields[1][i]*weights[1]+fields[2][i]*weights[2]+fields[3][i]*weights[3]:0;
+   const by=active?fields[0][i+1]*weights[0]+fields[1][i+1]*weights[1]+fields[2][i+1]*weights[2]+fields[3][i+1]*weights[3]:0;
+   const bz=active?fields[0][i+2]*weights[0]+fields[1][i+2]*weights[1]+fields[2][i+2]*weights[2]+fields[3][i+2]*weights[3]:0;
    let ox=offsets[i],oy=offsets[i+1],oz=offsets[i+2],vx=velocities[i],vy=velocities[i+1],vz=velocities[i+2];
    for(let j=0;j<steps;j++){
     let fx=-spring*ox,fy=-spring*oy,fz=-spring*oz;
@@ -26,9 +27,9 @@ export function createParticleFlow(count){
      if(dist<radius&&t>0){
       const fall=(1-dist/radius)**2,inv=1/Math.max(.08,dist),push=repulsion*fall*inv;
       const swirl=rotation*fall*inv;
-      fx+=push*rx+swirl*(direction[1]*rz-direction[2]*ry)+fall*clamp(drag[0]*dragGain,-dragLimit,dragLimit);
-      fy+=push*ry+swirl*(direction[2]*rx-direction[0]*rz)+fall*clamp(drag[1]*dragGain,-dragLimit,dragLimit);
-      fz+=push*rz+swirl*(direction[0]*ry-direction[1]*rx)+fall*clamp(drag[2]*dragGain,-dragLimit,dragLimit);
+      fx+=push*rx+swirl*(direction[1]*rz-direction[2]*ry)+fall*dragX;
+      fy+=push*ry+swirl*(direction[2]*rx-direction[0]*rz)+fall*dragY;
+      fz+=push*rz+swirl*(direction[0]*ry-direction[1]*rx)+fall*dragZ;
      }
     }
     vx=(vx+fx*h)*decay;vy=(vy+fy*h)*decay;vz=(vz+fz*h)*decay;

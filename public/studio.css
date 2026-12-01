@@ -281,13 +281,21 @@
 @media(max-width:350px){.journey .mobile-tools{gap:8px;}.journey .mobile-menu summary{padding-inline:10px;}}
 
 
-/* Genuine still from the rendered world, with the same contrast mask applied
-   above both the static frame and the live canvas. No extra remote assets. */
+/* Paint the real startup still even before the journey module runs.
+   Explicit static/reduced-motion views retain their neutral reading surface. */
+@media (prefers-reduced-motion:no-preference){
+ .journey:not(.static):not(.immersive) .world-fallback{
+  background:#0e1419 url("images/rendered-startup.svg") center center / cover no-repeat;
+ }
+}
 .journey.immersive[data-chapter] .world-fallback,.journey.immersive.standby .world-fallback{
  background:#0e1419 url("images/rendered-startup.svg") center center / cover no-repeat;
 }
 @media(max-width:760px){
  .journey.immersive[data-chapter] .world-fallback,.journey.immersive.standby .world-fallback{background-position:right center;}
+ @media (prefers-reduced-motion:no-preference){
+  .journey:not(.static):not(.immersive) .world-fallback{background-position:right center;}
+ }
 }
 
 /* Reveal the entire 3D frame only when both the visual camera and the

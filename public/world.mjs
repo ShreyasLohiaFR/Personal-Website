@@ -85,14 +85,17 @@ function box(parent, x, y, z, w, h, d, material, bevel = true) {
 
 function strip(parent, points, width = .034, material = materials.route) {
   const vectors = points.map(p => new THREE.Vector3(...p));
+  // Identical route prisms and transforms, submitted as one instanced draw.
+  const segments=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),material,vectors.length-1);
+  const node=new THREE.Object3D(),axis=new THREE.Vector3(0,0,1),direction=new THREE.Vector3();
   for (let i = 1; i < vectors.length; i++) {
-    const from = vectors[i - 1], to = vectors[i];
-    const length = from.distanceTo(to);
-    const segment = new THREE.Mesh(new THREE.BoxGeometry(width, width, length + width), material);
-    segment.position.copy(from).lerp(to, .5);
-    segment.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1), to.clone().sub(from).normalize());
-    parent.add(segment);
+    const from=vectors[i-1],to=vectors[i];
+    node.position.copy(from).lerp(to,.5);
+    node.quaternion.setFromUnitVectors(axis,direction.subVectors(to,from).normalize());
+    node.scale.set(width,width,from.distanceTo(to)+width);
+    node.updateMatrix();segments.setMatrixAt(i-1,node.matrix);
   }
+  segments.instanceMatrix.needsUpdate=true;segments.computeBoundingSphere();parent.add(segments);
   const path = new THREE.CurvePath();
   for (let i = 1; i < vectors.length; i++) path.add(new THREE.LineCurve3(vectors[i-1],vectors[i]));
   return path;
