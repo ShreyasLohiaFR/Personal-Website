@@ -86,7 +86,9 @@ export function createFoundry(THREE,scene,rock,micro){
  [9.8,-8.2,2.1,1.9,3.0,.4],[12.6,-5.8,2.8,2.4,3.8,-.6],
  [-6.4,-4.6,1.25,1.0,.95,.14],[7.1,-4.1,1.5,1.1,1.2,-.18]
  ];
+ const beforeBackdrop=vertices.length;
  formations.forEach(([x,z,w,d,h,lean],i)=>mass(i,x,z,w,d,h,lean,rnd(i,3)*tau,foundryHeight(x,z)-.45));
+ const backdropVertexCount=(vertices.length-beforeBackdrop)/3;
  for(let i=0;i<46;i++){
   const t=rnd(i,13)*tau,r=5.0+rnd(i,17)*8.5,x=r*Math.cos(t),z=r*Math.sin(t);
   // Nothing protrudes through the actual stage or hides the project models.
@@ -98,8 +100,10 @@ export function createFoundry(THREE,scene,rock,micro){
  cliffs.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));cliffs.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));cliffs.setAttribute('color',new THREE.Float32BufferAttribute(tints,3));cliffs.computeVertexNormals();
  const walls=new THREE.Mesh(cliffs,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:.02,side:THREE.DoubleSide,...maps}));
  scene.add(walls);
+ // Real scans replace the tall procedural wall; keep the scattered low rocks.
+ const showScannedBackdrop=()=>cliffs.setDrawRange(backdropVertexCount,Infinity);
  // Soft contact shadow, independent of the distant mineral geometry.
  const shadow=new THREE.Mesh(new THREE.PlaneGeometry(9,7),new THREE.ShaderMaterial({transparent:true,depthWrite:false,vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 v;void main(){float r=length((v-.5)*vec2(1.,1.4));gl_FragColor=vec4(.015,.02,.025,.60*(1.-smoothstep(.07,.5,r)));}'}));
  shadow.rotation.x=-Math.PI/2;shadow.position.y=-.19;scene.add(shadow);
- return {floor,walls};
+ return {floor,walls,showScannedBackdrop};
 }
