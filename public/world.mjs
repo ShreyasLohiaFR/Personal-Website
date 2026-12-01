@@ -256,6 +256,10 @@ function buildCore() {
   ring(face,1.92,.008,.118,materials.nickel);
   // Fine calibration marks are individual pieces in one instanced draw.
   radial(face,72,2.035,new THREE.BoxGeometry(.036,.006,.004),inscribedMetal,.157);
+  // Subtle inlaid scale and alternating witness marks: actual machined pieces,
+  // instanced so fine craftsmanship does not add dozens of draw submissions.
+  radial(face,144,1.973,new THREE.BoxGeometry(.016,.004,.0028),inscribedMetal,.157,.012);
+  radial(face,12,2.145,new THREE.BoxGeometry(.024,.030,.004),materials.copper,.164,.13);
   // An optical track is a separate physical subassembly, with its own couplers.
   profileRing(optics,[[1.64,.065],[1.84,.065],[1.87,.10],[1.84,.145],[1.64,.145],[1.61,.10],[1.64,.065]],0,dark);
   ring(optics,1.73,.014,.149,glow);
@@ -274,6 +278,10 @@ function buildCore() {
   ring(rotor,1.49,.017,.29,materials.nickel);
   radial(rotor,32,1.43,new THREE.BoxGeometry(.10,.024,.06),dark,.321);
   ring(rotor,1.56,.032,.20,materials.copper);
+  // Individual indexing teeth and a thin second track reveal the rotor's
+  // engineering when the visitor separates the assembly.
+  radial(rotor,48,1.36,new THREE.BoxGeometry(.045,.011,.015),materials.nickel,.297,.035);
+  ring(rotor,.77,.008,.256,materials.nickel);
   ring(rotor,.65,.027,.25,glow);
   // A separate, hollow, removable hub reveals the layered contact assembly.
   profileRing(hub,[[.32,-.19],[.59,-.19],[.67,-.11],[.67,.18],[.59,.29],[.32,.29],[.32,-.19]],0,dark);
@@ -491,6 +499,12 @@ function fintrack(group, onTexture, rendererAnisotropy, register) {
   const ventPositions=[];
   for(let i=0;i<28;i++)ventPositions.push([-1.62+i*.12,-1.31,-.149]);
   batch(display,new THREE.BoxGeometry(.06,.014,.009),materials.carbon,ventPositions);
+  // Precision rear-shell heat vents, machined screw seats and bezel detail.
+  const vents=[],screws=[];
+  for(let j=0;j<2;j++)for(let i=0;i<30;i++)vents.push([-1.74+i*.12,1.17-j*.055,-.150]);
+  for(const x of [-2.10,2.10])for(const y of [-1.23,1.23])screws.push([x,y,-.150]);
+  batch(display,new THREE.BoxGeometry(.075,.018,.009),materials.carbon,vents);
+  batch(display,new THREE.CylinderGeometry(.024,.024,.009,12).rotateX(Math.PI/2),materials.nickel,screws);
   box(display,1.98,-1.445,.099,.085,.012,.010,materials.route,false);
   // Real screenshots, loaded only as the visitor requests them.
   const views=['landing','login','register'],textures=new Map();
@@ -734,6 +748,7 @@ async function mount() {
   let enabled=!reduced.matches&&!document.body.classList.contains('static');
   let firstDraw=true,resolution=1,nativeResolution=1,motionResolution=1,slow=0,px=0,py=0,ox=0,oy=0;
   let reveal=null;
+  let cachedProgress=NaN,cachedLight=null,cachedChroma=null;
   let shadows=true,qualityReduced=false,shadowProgress=NaN;
   const frameSamples=[];
   const lerp=(a,b,t)=>a+(b-a)*t;
@@ -762,7 +777,12 @@ async function mount() {
     display.visible=form.screen>.005;display.scale.setScalar(Math.max(.005,form.screen));
     display.position.set(0,lerp(-.25,.45,form.screen),lerp(-1.2,.45,form.screen));
     display.rotation.y=lerp(.5,-.06,form.screen)+.055*inspect.strength('screen');
-    const light=lightingAt(progress),chroma=chromaAt(progress);
+    // Stable shots still animate particles and packets. Reuse their exact
+    // authored lighting rather than recomputing the perceptual palette.
+    if(progress!==cachedProgress){
+      cachedProgress=progress;cachedLight=lightingAt(progress);cachedChroma=chromaAt(progress);
+    }
+    const light=cachedLight,chroma=cachedChroma;
     applyChroma(document.body,chroma);
     materials.copper.color.set(chroma.metal);
     baseRoute.set(chroma.signal);brightRoute.set(chroma.accent);
@@ -800,8 +820,10 @@ async function mount() {
       }
     }
     const presentation=scrollPresentation(desired,progress);
-    document.body.style.setProperty('--right-mask',String(presentation.right));
-    document.body.style.setProperty('--visual-glimpse',String(presentation.glimpse));
+    const style=document.body.style;
+    for(const [name,value] of [['--right-mask',presentation.right],['--visual-glimpse',presentation.glimpse]]){
+      const next=String(value);if(style.getPropertyValue(name)!==next)style.setProperty(name,next);
+    }
     backdrop.dataset.scrollLag=presentation.lag.toFixed(4);
     backdrop.dataset.position=progress.toFixed(3);
     backdrop.dataset.form=[form.spread,form.board,form.screen].map(v=>v.toFixed(3)).join(',');
@@ -821,7 +843,7 @@ async function mount() {
   function renderScale(next){
     if(Math.abs(next-resolution)<.001)return;
     resolution=next;
-    renderer.setPixelRatio(resolution);renderer.setSize(backdrop.clientWidth,backdrop.clientHeight,false);
+    renderer.setPixelRatio(resolution);
     dirty=true;
   }
   function resize(){

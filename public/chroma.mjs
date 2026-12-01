@@ -70,7 +70,7 @@ export const contactColors=Object.freeze({
 });
 export function applyChroma(element,c){
  const root=element.style;
- for(const [k,v] of Object.entries({accent:c.accent,surface:c.surface,ink:c.ink,subtle:c.subtle,signal:c.signal,metal:c.metal}))root.setProperty('--journey-'+k,v);
+ for(const [k,v] of Object.entries({accent:c.accent,surface:c.surface,ink:c.ink,subtle:c.subtle,signal:c.signal,metal:c.metal})){const name='--journey-'+k;if(root.getPropertyValue(name)!==v)root.setProperty(name,v);}
 }
 export function chromaAt(progress){
  const p=Math.max(0,Math.min(5,progress)),a=Math.floor(p),b=Math.min(5,a+1);
