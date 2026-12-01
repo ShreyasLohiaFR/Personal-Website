@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {cameraAt,chapterProgress,poses,forms,formAt,lightingAt,copyAt} from '../public/timeline.mjs';
+import {cameraAt,chapterProgress,poses,forms,formAt,lightingAt,copyAt,holds,rightMaskAt} from '../public/timeline.mjs';
 test('progress respects uneven chapter heights and clamps',()=>{
  const s=[0,700,1700,2400,3300,4200];
  assert.equal(chapterProgress(-100,s),0);assert.equal(chapterProgress(700,s),1);
@@ -34,6 +34,15 @@ test('lighting cues are continuous and reversible at every chapter boundary',()=
 test('copy handoffs preserve all six reading beats and are bounded',()=>{
  for(let i=0;i<6;i++)assert.equal(copyAt(i,i),1);
  for(let p=0;p<=5;p+=.025)for(let i=0;i<6;i++)assert.ok(copyAt(p,i)>=0&&copyAt(p,i)<=1);
- assert.equal(copyAt(.64,0),0);assert.equal(copyAt(.64,1),0);
- assert.ok(copyAt(.90,1)>.8);
+ assert.equal(copyAt(.70,0),0);assert.equal(copyAt(.70,1),0);
+ assert.ok(copyAt(.96,1)>.9);
+});
+
+test('project reading holds keep both camera and assembly still',()=>{
+ for(let i=0;i<5;i++){
+  const p=i+holds[i]-.001;
+  assert.deepEqual(cameraAt(p),poses[i]);assert.deepEqual(formAt(p),forms[i]);assert.equal(copyAt(p,i),1);
+ }
+ assert.ok(holds[2]>holds[0]&&holds[3]>holds[0]);
+ assert.equal(rightMaskAt(2.49),0);assert.equal(rightMaskAt(3),1);assert.equal(rightMaskAt(4),0);assert.ok(rightMaskAt(2.80)>0&&rightMaskAt(2.80)<1);
 });

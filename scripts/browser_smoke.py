@@ -84,18 +84,21 @@ with sync_playwright() as p:
         assert abs(form[2] - (1 if index == 3 else 0)) < .03
         page.screenshot(path=str(ART / f"desktop-{index + 1:02}-{name}.png"), animations="disabled")
     # Capture the actual handoff, including reverse scroll, not just endpoints.
-    for progress in (0.57, 1.57, 2.40, 2.57, 2.77, 3.57, 4.57):
+    for progress in (0.38, 0.71, 1.71, 2.48, 2.70, 2.77, 2.87, 3.75, 4.73):
         form = go_fraction(page, progress)
         mask = float(page.locator("body").evaluate("el => el.style.getPropertyValue('--right-mask')"))
         assert 0 <= mask <= 1
-        if progress == 2.57:
+        if progress == 2.48:
+            assert float(page.locator('#nexus .copy').evaluate('el => getComputedStyle(el).opacity')) > .98
+            assert abs(form[1]-1) < .03
+        if progress == 2.77:
             assert float(page.locator('#nexus .copy').evaluate('el => getComputedStyle(el).opacity')) < .15
-        if progress == 2.57: assert 0 < mask < 1
+            assert 0 < mask < 1
         assert not (form[1] > .005 and form[2] > .005), (progress, form)
         page.screenshot(path=str(ART / f"transition-{progress:.2f}.png"))
-    before = go_fraction(page, 2.57)
-    go_fraction(page, 2.77)
-    after = go_fraction(page, 2.57)
+    before = go_fraction(page, 2.77)
+    go_fraction(page, 2.87)
+    after = go_fraction(page, 2.77)
     assert all(abs(a-b)<.13 for a,b in zip(before, after)), (before, after)
     go_chapter(page, 0)
     assert int(page.locator(".world").get_attribute("data-draw-calls")) > 0

@@ -1,4 +1,4 @@
-import { chapterProgress, copyAt } from './timeline.mjs';
+import { chapterProgress, copyAt, holds, rightMaskAt } from './timeline.mjs';
 
 const sections = [...document.querySelectorAll('main > section[data-chapter]')];
 const nav = [...document.querySelectorAll('nav a[href^="#"]')];
@@ -46,16 +46,17 @@ function refresh() {
   // The text stays fully readable during its hold. As the next shot forms,
   // the departing chapter's backdrop gently opens rather than abruptly cutting.
   const index = Math.floor(progress);
-  const u = Math.max(0, Math.min(1, (progress-index-.38)/.55));
+  const u = Math.max(0, Math.min(1, (progress-index-holds[index])/.38));
   const exit = u*u*(3-2*u);
   // One viewport-wide light mask, blended between text sides. Section
   // backgrounds previously produced horizontal seams at chapter boundaries.
-  const ease=x=>{const a=Math.max(0,Math.min(1,x));return a*a*(3-2*a);};
-  const right=ease((progress-2.45)/.45)*(1-ease((progress-3.45)/.45));
+  const right=rightMaskAt(progress);
   document.body.style.setProperty('--right-mask',String(right));
   for (let i=0;i<sections.length;i++) {
     sections[i].style.setProperty('--departure', i===index && i<sections.length-1 ? String(exit) : '0');
-    sections[i].style.setProperty('--copy-visibility',String(copyAt(progress,i)));
+    const visibility=copyAt(progress,i);
+    sections[i].style.setProperty('--copy-visibility',String(visibility));
+    sections[i].classList.toggle('between-beats',visibility<.12);
   }
   document.dispatchEvent(new CustomEvent('path:scroll', {detail: progress}));
 }
