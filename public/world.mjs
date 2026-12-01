@@ -45,14 +45,14 @@ const materials = {
 
 // Directional machining marks on metal, generated locally with no extra download.
 function brushedSurface() {
-  const width=128,height=128,data=new Uint8Array(width*height*4);
+  const width=256,height=512,data=new Uint8Array(width*height*4);
   let seed=1049;
   for(let y=0;y<height;y++){
     seed=(seed*1664525+1013904223)>>>0;
     const grain=(seed/4294967296-.5)*36;
     for(let x=0;x<width;x++){
       const i=(y*width+x)*4;
-      data[i]=data[i+1]=data[i+2]=Math.round(88+grain+5*Math.sin(x*.22+y*.11));
+      data[i]=data[i+1]=data[i+2]=Math.round(116+grain*.72+9*Math.sin(x*.22+y*.11));
       data[i+3]=255;
     }
   }
@@ -64,7 +64,7 @@ function brushedSurface() {
   return texture;
 }
 materials.nickel.roughnessMap=brushedSurface();
-materials.nickel.roughness=.96;
+materials.nickel.roughness=.76;
 materials.nickel.anisotropy=.58;
 materials.nickel.anisotropyRotation=Math.PI/2;
 
@@ -97,33 +97,34 @@ function strip(parent, points, width = .034, material = materials.route) {
   return path;
 }
 
+// Reflective-product lighting: the metal sees softboxes and dark cards,
+// not a uniform blue ambient field. Use rounded panel edges and a wrap-safe
+// equirectangular distance so the highlights stay continuous as the core turns.
 function studio(renderer) {
-  const width=1024,height=512;
-  const pixels=new Float32Array(width*height*4);
+  const width=1536,height=768,pixels=new Float32Array(width*height*4);
+  const dist=(a,b)=>Math.min(Math.abs(a-b),1-Math.abs(a-b));
+  const panel=(u,v,cx,cy,wx,hy)=>Math.exp(-Math.pow(dist(u,cx)/wx,4)-Math.pow((v-cy)/hy,4));
   for(let y=0;y<height;y++)for(let x=0;x<width;x++){
     const u=x/width,v=y/height;
-    const key=Math.exp(-Math.pow((u-.22)/.16,4)-Math.pow((v-.30)/.25,4));
-    const fill=Math.exp(-Math.pow((u-.75)/.13,4)-Math.pow((v-.35)/.29,4));
-    const top=Math.exp(-Math.pow((v-.12)/.10,2));
-    // A slender reflection strip makes the original machined edges read as metal.
-    const strip=Math.exp(-Math.pow((u-.46)/.035,4)-Math.pow((v-.37)/.21,4));
+    const key=panel(u,v,.22,.30,.12,.24);
+    const side=panel(u,v,.74,.36,.085,.25);
+    const edge=panel(u,v,.45,.38,.021,.27);
+    const top=Math.exp(-Math.pow((v-.10)/.085,2))* (.55+.45*Math.cos((u-.24)*Math.PI*2)**2);
+    const bounce=panel(u,v,.08,.72,.14,.11);
+    const flag=1-.78*panel(u,v,.57,.43,.07,.30);
     const i=(y*width+x)*4;
-    // HDR panels provide physically meaningful highlights above display white.
-    pixels[i]=.06+key*3.75+fill*.67+top*1.40+strip*1.25;
-    pixels[i+1]=.08+key*3.58+fill*.90+top*1.48+strip*1.58;
-    pixels[i+2]=.12+key*3.30+fill*1.30+top*1.62+strip*2.10;
+    pixels[i]=(.065+key*3.55+side*.74+edge*1.8+top*.83+bounce*.18)*flag;
+    pixels[i+1]=(.080+key*3.32+side*.94+edge*2.15+top*.91+bounce*.13)*flag;
+    pixels[i+2]=(.105+key*2.98+side*1.22+edge*2.42+top*.98+bounce*.10)*flag;
     pixels[i+3]=1;
   }
   const texture=new THREE.DataTexture(pixels,width,height,THREE.RGBAFormat,THREE.FloatType);
   texture.mapping=THREE.EquirectangularReflectionMapping;
-  texture.colorSpace=THREE.LinearSRGBColorSpace;
-  texture.needsUpdate=true;
+  texture.colorSpace=THREE.LinearSRGBColorSpace;texture.needsUpdate=true;
   const pmrem=new THREE.PMREMGenerator(renderer);
-  const target=pmrem.fromEquirectangular(texture);
-  pmrem.dispose();texture.dispose();
+  const target=pmrem.fromEquirectangular(texture);pmrem.dispose();texture.dispose();
   return target;
 }
-
 
 /* All six shots share this assembly and the same terrain. The sculpture is a
    conceptual computational core, not a literal depiction of either application. */
@@ -145,9 +146,9 @@ function surfaceTexture() {
   return t;
 }
 const micro=surfaceTexture();
-materials.nickel.bumpMap=micro;materials.nickel.bumpScale=.013;
-const ceramic=new THREE.MeshPhysicalMaterial({color:0xb1b8bb,roughness:.46,metalness:.08,clearcoat:.29,clearcoatRoughness:.34,bumpMap:micro,bumpScale:.009});
-const vaneMetal=new THREE.MeshPhysicalMaterial({color:0x85919f,metalness:.88,roughness:.43,anisotropy:.35,clearcoat:.12,clearcoatRoughness:.42,bumpMap:micro,bumpScale:.004});
+materials.nickel.bumpMap=micro;materials.nickel.bumpScale=.004;
+const ceramic=new THREE.MeshPhysicalMaterial({color:0xadb6b9,roughness:.54,metalness:.04,clearcoat:.18,clearcoatRoughness:.42,bumpMap:micro,bumpScale:.003});
+const vaneMetal=new THREE.MeshPhysicalMaterial({color:0x85919f,metalness:.94,roughness:.36,anisotropy:.53,clearcoat:.06,clearcoatRoughness:.38,bumpMap:micro,bumpScale:.002});
 const frameMetal=new THREE.MeshPhysicalMaterial({color:0x4b5561,metalness:.82,roughness:.42,clearcoat:.14});
 const inscribedMetal=new THREE.MeshStandardMaterial({color:0x535b67,metalness:.75,roughness:.44});
 const dark=new THREE.MeshStandardMaterial({color:0x171d26,metalness:.55,roughness:.38,bumpMap:micro,bumpScale:.018});
