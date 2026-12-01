@@ -279,3 +279,13 @@
  .journey .view-tools{gap:4px;bottom:max(12px,env(safe-area-inset-bottom));}
 }
 @media(max-width:350px){.journey .mobile-tools{gap:8px;}.journey .mobile-menu summary{padding-inline:10px;}}
+
+
+/* Genuine still from the rendered world, with the same contrast mask applied
+   above both the static frame and the live canvas. No extra remote assets. */
+.journey.immersive[data-chapter] .world-fallback,.journey.immersive.standby .world-fallback{
+ background:#101216 url("images/rendered-startup.svg") center center / cover no-repeat;
+}
+@media(max-width:760px){
+ .journey.immersive[data-chapter] .world-fallback,.journey.immersive.standby .world-fallback{background-position:right center;}
+}
