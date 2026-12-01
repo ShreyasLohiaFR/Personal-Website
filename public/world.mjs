@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three/three.module.min.js';
-import { cameraAt, formAt, lightingAt, advanceProgress, interludeAt } from './timeline.mjs';
+import { cameraAt, formAt, lightingAt, advanceProgress, scrollPresentation } from './timeline.mjs';
 import { createInspector } from './inspect.mjs';
 import { signalPoints, signalVisibility, signalModes, markDepth } from './signal.mjs';
 import { createCinema, createAtmosphericDust } from './cinema.mjs';
@@ -725,7 +725,10 @@ async function mount() {
         reveal.onfinish=()=>{reveal=null;if(enabled&&!lost)fallback.hidden=true;};
       }
     }
-    document.body.style.setProperty('--visual-glimpse',String(interludeAt(progress)));
+    const presentation=scrollPresentation(desired,progress);
+    document.body.style.setProperty('--right-mask',String(presentation.right));
+    document.body.style.setProperty('--visual-glimpse',String(presentation.glimpse));
+    backdrop.dataset.scrollLag=presentation.lag.toFixed(4);
     backdrop.dataset.position=progress.toFixed(3);
     backdrop.dataset.form=[form.spread,form.board,form.screen].map(v=>v.toFixed(3)).join(',');
     backdrop.dataset.drawCalls=String(renderer.info.render.calls);
@@ -768,10 +771,10 @@ async function mount() {
     // Measure only consecutive active frames, never idle periods or hidden tabs.
     if(wallTime>0){frameSamples.push(wallTime*1000);if(frameSamples.length>120)frameSamples.shift();}
     if(firstDraw)progress=desired;
-    const delta=desired-progress,ease=1-Math.exp(-Math.max(wallTime,.016)*7);
+    const ease=1-Math.exp(-Math.max(wallTime,.016)*7);
     progress=advanceProgress(progress,desired,wallTime||1/60);
     ox+=(px-ox)*ease;oy+=(py-oy)*ease;
-    const moving=Math.abs(delta)>.001||Math.abs(px-ox)>.01||Math.abs(py-oy)>.01;
+    const moving=Math.abs(desired-progress)>.001||Math.abs(px-ox)>.01||Math.abs(py-oy)>.01;
     const queueActive=formAt(progress).board>.65,active=moving||queueActive||inspect.animating||signal.animating;
     // Lower resolution only during sustained motion on constrained devices.
     // Restore the full display-resolution still frame once a shot settles;
@@ -796,6 +799,7 @@ async function mount() {
     if(!enabled&&reveal){reveal.cancel();reveal=null;}
     canvas.hidden=!enabled||firstDraw;fallback.hidden=enabled&&!firstDraw&&!reveal;
     if(!enabled){cancelAnimationFrame(frame);frame=last=0;return;}
+    progress=desired;last=0;
     dirty=true;requestFrame();
   }
   addEventListener('resize',resize);
