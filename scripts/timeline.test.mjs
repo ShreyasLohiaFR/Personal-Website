@@ -145,34 +145,58 @@ test('mode changes preserve fractional chapter position on both layout scales',(
 });
 
 import {decodeMark,contactMarkSize} from '../public/contact-marks.mjs';
-test('contact particle solids preserve the original masks, depth and cutout walls',()=>{
- const count=14400,{fields,normals}=signalPoints(count);
+import {catField} from '../public/sculpture.mjs';
+import {createParticleFlow} from '../public/particle-flow.mjs';
+test('three contact sculptures are volumetric, finite and preserve their designed surface details',()=>{
+ const count=14400,{fields,normals,resumeDetail}=signalPoints(count);
  assert.deepEqual(signalModes,['idle','github','linkedin','resume']);
  for(const mode of signalModes.slice(1)){
-  const {cells,walls}=markSurface(mode),size=contactMarkSize,filled=new Set(cells.map(([x,y])=>y*size+x));
-  assert.ok(cells.length>600&&cells.length<size*size);
-  assert.ok(walls.length>150);
-  const frontCells=new Set(),rearCells=new Set(),surfaceCells=new Set(),depth=markDepth[mode],scale=markScale[mode];
-  let front=0,rear=0,side=0,minZ=Infinity,maxZ=-Infinity;
+  let minZ=Infinity,maxZ=-Infinity;
   for(let i=0;i<count;i++){
-    const [px,py,z]=fields[mode].subarray(i*3,i*3+3),[nx,ny,nz]=normals[mode].subarray(i*3,i*3+3);
-    const x=Math.floor((px/scale+.5)*size),y=Math.floor((.5-py/scale)*size),idx=y*size+x;
-    assert.ok(filled.has(idx),mode+' stray particle');
-    assert.ok(Math.abs(z)<=depth*.5+.0061);
-    assert.ok(Math.abs(nx)+Math.abs(ny)+Math.abs(nz)===1);
-    minZ=Math.min(minZ,z);maxZ=Math.max(maxZ,z);
-    if(nz===1){front++;frontCells.add(idx);assert.ok(z>depth*.5-.0061);}
-    else if(nz===-1){rear++;rearCells.add(idx);assert.ok(z< -depth*.5+.0061);}
-    else{side++;surfaceCells.add(idx);const adjacentX=x+nx,adjacentY=y-ny;assert.ok(adjacentX<0||adjacentX>=size||adjacentY<0||adjacentY>=size||!filled.has(adjacentY*size+adjacentX));}
+   const [x,y,z]=fields[mode].subarray(i*3,i*3+3),n=normals[mode].subarray(i*3,i*3+3);
+   assert.ok([x,y,z,...n].every(Number.isFinite));
+   assert.ok(Math.abs(Math.hypot(...n)-1)<.001);
+   minZ=Math.min(minZ,z);maxZ=Math.max(maxZ,z);
+   if(mode==='github')assert.ok(Math.abs(catField(x+.20,y,z))<.065,'cat sample on sculpture surface');
   }
-  assert.equal(frontCells.size,filled.size);
-  assert.equal(rearCells.size,filled.size);
-  assert.ok(side>=count*.24&&front>=count*.5&&rear>=count*.22);
-  assert.ok(maxZ-minZ>=depth);
-  assert.equal(surfaceCells.size,new Set(walls.map(w=>w.y*size+w.x)).size);
+  assert.ok(maxZ-minZ>=markDepth[mode]-.02);
  }
- const git=new Set(decodeMark('github').map(([x,y])=>y*64+x)),li=new Set(decodeMark('linkedin').map(([x,y])=>y*64+x));
- assert.ok(!git.has(32*64+32));
- assert.ok(li.has(3*64+32));
- assert.ok(!li.has(30*64+14));
+ const {cells,walls}=markSurface('linkedin'),filled=new Set(cells.map(([x,y])=>y*contactMarkSize+x)),frontCells=new Set(),rearCells=new Set();
+ let bevelNormals=0;
+ for(let i=0;i<count;i++){
+  const [px,py,z]=fields.linkedin.subarray(i*3,i*3+3),[nx,ny,nz]=normals.linkedin.subarray(i*3,i*3+3);
+  const x=Math.floor((px/markScale.linkedin+.5)*64),y=Math.floor((.5-py/markScale.linkedin)*64),idx=y*64+x;
+  assert.ok(filled.has(idx),'preserve letter cut-outs');
+  if(nz>0)frontCells.add(idx);else if(nz<0)rearCells.add(idx);
+  if(Math.abs(nz)>.01&&Math.abs(nz)<.99)bevelNormals++;
+ }
+ assert.equal(frontCells.size,filled.size);assert.equal(rearCells.size,filled.size);
+ assert.ok(bevelNormals>150&&walls.length>150);
+ assert.ok(resumeDetail.filter(v=>v===1).length>1600);
+ assert.ok(Math.max(...fields.github.filter((_,i)=>i%3===1))>1.65,'ear tips');
+ assert.ok(Math.max(...fields.github.filter((_,i)=>i%3===0))>1.35,'curled tail');
+});
+test('cursor flow acts locally, preserves momentum and springs back to the sculpture',()=>{
+ const fields=Array.from({length:4},()=>new Float32Array([.20,0,0,.35,.2,.5,1.8,1.8,0,-1.8,-1.8,0]));
+ const flow=createParticleFlow(4),weights=[0,1,0,0],ray={origin:[0,0,5],direction:[0,0,-1],velocity:[2,0,0]};
+ for(let i=0;i<30;i++)flow.step(fields,weights,ray,1/60);
+ assert.ok(Math.hypot(...flow.offsets.subarray(0,3))>.10);
+ assert.ok(Math.abs(flow.offsets[1])>.01,'tangential movement');
+ assert.deepEqual(Array.from(flow.offsets.subarray(6)),[0,0,0,0,0,0]);
+ const prior=Array.from(flow.offsets);
+ flow.step(fields,weights,null,1/60);
+ assert.notDeepEqual(Array.from(flow.offsets),prior);
+ assert.ok(flow.energy>.01);
+ for(let i=0;i<180;i++)flow.step(fields,weights,null,1/60);
+ assert.equal(flow.energy,0);
+ assert.ok(flow.offsets.every(x=>x===0));
+});
+test('particle integration remains bounded even after slow frames and rapid pointer motion',()=>{
+ const fields=Array.from({length:4},()=>new Float32Array([.2,0,0,.4,.1,.1]));
+ const flow=createParticleFlow(2);
+ for(const dt of [1/240,1/60,1/20,.1,.5]){
+  for(let i=0;i<30;i++)flow.step(fields,[.25,.25,.25,.25],{origin:[0,0,5],direction:[0,0,-1],velocity:[20,-20,10]},dt);
+  assert.ok(Math.hypot(...flow.offsets.subarray(0,3))<=.621);
+  assert.ok(flow.offsets.every(Number.isFinite));
+ }
 });
