@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {cameraAt,chapterProgress,poses,forms,formAt,lightingAt,copyAt,holds,rightMaskAt,cinematicEase,advanceProgress,interludeAt} from '../public/timeline.mjs';
+import {cameraAt,chapterProgress,poses,forms,formAt,lightingAt,copyAt,holds,rightMaskAt,cinematicEase,advanceProgress,interludeAt,maximumScrollLag,scrollPresentation} from '../public/timeline.mjs';
 test('progress respects uneven chapter heights and clamps',()=>{
  const s=[0,700,1700,2400,3300,4200];
  assert.equal(chapterProgress(-100,s),0);assert.equal(chapterProgress(700,s),1);
@@ -60,19 +60,32 @@ test('cinematic motion is monotone with a restrained peak speed and flat endpoin
  assert.ok(cinematicEase(step)/step<.001);
  assert.ok((1-cinematicEase(1-step))/step<.001);
 });
-test('fast wheel bursts settle without overshoot or direction reversal',()=>{
+test('scroll following has bounded lag, settles quickly and respects direction',()=>{
  for(const rate of [2,5,10,30,60,120]){
-   let p=0;
-   for(let i=0;i<rate*5;i++){
-     const next=advanceProgress(p,5,1/rate);
-     assert.ok(next>=p&&next<=5&&next-p<=2.2/rate+1e-9);p=next;
+  for(const direction of [-1,1]){
+   let p=direction===1?0:5;
+   for(let i=1;i<=rate*5;i++){
+    const target=direction===1?i/rate:5-i/rate,next=advanceProgress(p,target,1/rate);
+    assert.ok(direction*(next-p)>=-1e-9);
+    assert.ok(Math.abs(next-target)<=maximumScrollLag+1e-9);
+    p=next;
    }
-   assert.equal(p,5);
-   for(let i=0;i<rate*5;i++){
-     const next=advanceProgress(p,0,1/rate);
-     assert.ok(next<=p&&next>=0&&p-next<=2.2/rate+1e-9);p=next;
-   }
-   assert.equal(p,0);
+   const target=direction===1?5:0;
+   for(let i=0;i<Math.ceil(.2*rate)+1;i++)p=advanceProgress(p,target,1/rate);
+   assert.equal(p,target);
+  }
+ }
+ assert.equal(advanceProgress(0,4.8,1/60),4.8);
+ assert.equal(advanceProgress(4.8,0,1/60),0);
+ assert.equal(advanceProgress(2,2.3,.15),2.3);
+});
+test('scroll mask follows drawn scene, interlude never exceeds either layer',()=>{
+ for(let p=0;p<=5;p+=.01){
+  const visual=Math.max(0,p-.035),state=scrollPresentation(p,visual);
+  assert.equal(state.right,rightMaskAt(visual));
+  assert.ok(state.glimpse<=interludeAt(p)+1e-9);
+  assert.ok(state.glimpse<=interludeAt(visual)+1e-9);
+  assert.ok(state.lag<=maximumScrollLag+1e-9);
  }
 });
 test('project handoff includes a fully separated middle composition',()=>{
