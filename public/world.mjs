@@ -250,9 +250,45 @@ function landscape(scene) {
   const shadow=new THREE.Mesh(new THREE.PlaneGeometry(9,7),mat);
   shadow.rotation.x=-Math.PI/2;shadow.position.y=-.19;scene.add(shadow);
 }
+function boardDetails(group) {
+  const solder=new THREE.MeshStandardMaterial({color:0xa9a9a5,metalness:.76,roughness:.39});
+  const traceMetal=new THREE.MeshStandardMaterial({color:0x92744a,metalness:.78,roughness:.36});
+  const ferrite=new THREE.MeshStandardMaterial({color:0x25272b,metalness:.06,roughness:.76});
+  const feet=[],heads=[],holes=[];
+  for(const x of [-2.27,2.27])for(const z of [-1.53,1.53]){
+    feet.push([x,.54,z]);heads.push([x,.593,z]);holes.push([x,.611,z]);
+  }
+  batch(group,new THREE.CylinderGeometry(.09,.09,.07,20),solder,feet);
+  batch(group,new THREE.CylinderGeometry(.058,.058,.033,20),materials.nickel,heads);
+  batch(group,new THREE.BoxGeometry(.06,.005,.016),materials.carbon,holes);
+
+  // Low-profile decoupling capacitors and their solder contacts sit beside
+  // the compute packages. Batch repeated pieces to limit draw calls.
+  const caps=[],pads=[],resistors=[];
+  for(const x of [-1.55,.1,1.96])for(let j=0;j<8;j++){
+    const z=-1.34+j*.15;
+    caps.push([x,.594,z]);pads.push([x-.045,.567,z],[x+.045,.567,z]);
+  }
+  for(let j=0;j<12;j++)resistors.push([-1.72+j*.24,.587,1.47]);
+  batch(group,blockGeometry(.068,.055,.08),ferrite,caps);
+  batch(group,new THREE.BoxGeometry(.036,.022,.088),solder,pads);
+  batch(group,blockGeometry(.13,.035,.052),materials.ceramic,resistors);
+  // Inactive etched copper is distinct from the five animated job routes.
+  const copperPaths=[
+    [[-2.15,.555,-.85],[-1.85,.555,-.85],[-1.65,.555,-1.05],[-1.65,.555,-1.36],[-1.19,.555,-1.36]],
+    [[-2.14,.555,-.68],[-1.94,.555,-.68],[-1.48,.555,-1.14],[-1.12,.555,-1.14]],
+    [[-.15,.555,-1.48],[-.15,.555,-1.10],[.07,.555,-.88],[.47,.555,-.88]],
+    [[.02,.555,-1.48],[.02,.555,-1.16],[.22,.555,-.96],[.50,.555,-.96]],
+    [[.22,.555,1.45],[.45,.555,1.22],[.45,.555,.97],[.64,.555,.78]],
+    [[.42,.555,1.45],[.62,.555,1.25],[.62,.555,1.03]]
+  ];
+  for(const points of copperPaths)strip(group,points,.018,traceMetal);
+}
 function nexus(group) {
-  box(group,0,.24,0,5.15,.34,3.75,materials.graphite);
+  box(group,0,.22,0,5.15,.30,3.75,materials.graphite);
+  box(group,0,.39,0,4.97,.055,3.57,materials.nickel);
   box(group,0,.50,0,4.8,.09,3.42,materials.pcb);
+  boardDetails(group);
   const contacts=[];
   for(let i=0;i<40;i++) contacts.push([-2.26,.562,-1.47+i*.075],[2.26,.562,-1.47+i*.075]);
   batch(group,new THREE.BoxGeometry(.12,.024,.041),materials.copper,contacts);
@@ -285,32 +321,49 @@ function nexus(group) {
     const fins=Array.from({length:13},(_,i)=>[x-.48+i*.08,1.265,z]);
     batch(group,blockGeometry(.042,.37,.93),materials.nickel,fins);
     box(group,x,1.455,z,.98,.028,.96,materials.graphite);
+    // Brushed retaining rails and an inset plate above each heat sink.
+    for(const dx of [-.47,.47])box(group,x+dx,1.475,z,.045,.028,.89,materials.nickel);
+    box(group,x,1.48,z,.46,.016,.34,materials.carbon);
+    batch(group,new THREE.CylinderGeometry(.033,.033,.018,12),materials.nickel,
+      [[x-.35,1.485,z-.34],[x+.35,1.485,z-.34],[x-.35,1.485,z+.34],[x+.35,1.485,z+.34]]);
     const ports=Array.from({length:7},(_,i)=>[x-.39+i*.13,.75,z+.58]);
     batch(group,new THREE.BoxGeometry(.065,.07,.03),materials.copper,ports);
     box(group,x,1.01,z+.59,.62,.075,.05,materials.route);
   }
   for(let i=0;i<3;i++) box(group,result[0],.63+i*.15,result[1],1.25,.11,.66,materials.nickel);
+  box(group,result[0],.98,result[1],1.10,.04,.53,materials.carbon);
+  batch(group,new THREE.BoxGeometry(.045,.025,.045),materials.copper,
+    Array.from({length:8},(_,i)=>[result[0]-.42+i*.12,1.013,result[1]+.16]));
   return packets;
 }
 
-function fintrack(group, onTexture) {
-  box(group,0,.24,0,4.9,.34,3,materials.graphite);
+function fintrack(group, onTexture, rendererAnisotropy) {
+  box(group,0,.18,0,4.9,.22,3,materials.graphite);
+  box(group,0,.31,0,4.74,.045,2.84,materials.nickel);
+  box(group,0,.36,0,4.64,.055,2.74,materials.carbon);
   const display = new THREE.Group();
   display.position.set(0,2.12,-.35);
   display.rotation.y = .04;
-  box(display,0,0,0,4.65,2.98,.12,materials.nickel);
-  box(display,0,0,.072,4.59,2.92,.028,materials.carbon);
+  box(display,0,0,-.015,4.65,2.98,.17,materials.nickel);
+  box(display,0,0,-.115,4.49,2.82,.06,materials.graphite);
+  box(display,0,0,.078,4.59,2.92,.028,materials.carbon);
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(4.5,2.81), materials.screen.clone());
-  screen.position.z=.092;
+  screen.position.z=.100;
   display.add(screen);
   group.add(display);
-  box(group,0,.87,-.35,.2,.78,.26,materials.nickel);
-  box(group,0,.54,-.35,1.7,.10,1.1,materials.nickel);
-  strip(group,[[-2.18,.49,1.1],[-1.1,.49,1.1],[-1.1,.49,-.35],[0,.49,-.35]],.037);
+  // The mount stays behind the glass, rather than crossing the screenshot.
+  box(group,0,.89,-.62,.20,.88,.19,materials.nickel);
+  box(group,0,1.30,-.59,.48,.36,.12,materials.graphite);
+  box(group,0,.46,-.49,1.68,.09,1.03,materials.nickel);
+  box(group,0,.41,-.49,1.60,.026,.95,materials.carbon);
+  const ventPositions=[];
+  for(let i=0;i<28;i++)ventPositions.push([-1.62+i*.12,-1.31,-.149]);
+  batch(display,new THREE.BoxGeometry(.06,.014,.009),materials.carbon,ventPositions);
+  box(display,1.98,-1.445,.099,.085,.012,.010,materials.route,false);
   // The actual repository screenshot is used as the display's texture.
   new THREE.TextureLoader().load('images/fintrack-landing.png', texture=>{
     texture.colorSpace=THREE.SRGBColorSpace;
-    texture.anisotropy=2;
+    texture.anisotropy=Math.min(8,rendererAnisotropy());
     screen.material.map=texture;
     screen.material.color.set(0xffffff);
     screen.material.toneMapped=false;
@@ -347,7 +400,7 @@ function mount() {
   landscape(scene);
   const core=buildCore();scene.add(core.root);
   const board=new THREE.Group(), display=new THREE.Group();scene.add(board,display);
-  const packets=nexus(board);fintrack(display,()=>{dirty=true;requestFrame();});
+  const packets=nexus(board);fintrack(display,()=>{dirty=true;requestFrame();},()=>renderer.capabilities.getMaxAnisotropy());
   for(const root of [core.root,board,display])root.traverse(o=>{
     if(o.isMesh && !o.material.isMeshBasicMaterial){o.castShadow=true;o.receiveShadow=true;}
   });

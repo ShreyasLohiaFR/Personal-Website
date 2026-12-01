@@ -169,3 +169,11 @@
  .journey.immersive .work .lead{max-width:28ch;}
  .journey.immersive .nexus .lead,.journey.immersive .fintrack .lead{max-width:25ch;}
 }
+
+/* Final reading composition: calm, consistent type scale; project evidence
+   remains prominent without turning the homepage into a technical dashboard. */
+.journey .chapter h2{font-weight:500;letter-spacing:-.067em;}
+.journey .copy .lead{line-height:1.25;text-wrap:balance;}
+.journey .project-index a{border-bottom-color:#ffffff1c;}
+.journey .metrics span{line-height:1.5;}
+@media(min-width:1051px){.journey .nexus .metrics{gap:clamp(14px,2vw,30px)}.journey .nexus .metrics strong{font-size:clamp(36px,3.6vw,57px)}.journey .about .copy{max-width:540px}.journey .contact .contact-links{max-width:440px}}
