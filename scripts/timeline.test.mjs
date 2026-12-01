@@ -145,7 +145,7 @@ test('mode changes preserve fractional chapter position on both layout scales',(
 });
 
 import {decodeMark,contactMarkSize} from '../public/contact-marks.mjs';
-import {catField} from '../public/sculpture.mjs';
+import {catField,sculptResume} from '../public/sculpture.mjs';
 import {createParticleFlow} from '../public/particle-flow.mjs';
 test('three contact sculptures are volumetric, finite and preserve their designed surface details',()=>{
  const count=14400,{fields,normals,resumeDetail}=signalPoints(count);
@@ -208,5 +208,21 @@ test('precomputed cat samples preserve the sculpted surface and normalized light
  for(let i=0;i<positions.length;i+=3){
   assert.ok(Math.abs(catField(...positions.subarray(i,i+3)))<.065);
   assert.ok(Math.abs(Math.hypot(...normals.subarray(i,i+3))-1)<.001);
+ }
+});
+
+test('document face and folded corner normals match their analytic surface slopes',()=>{
+ const count=2000,{positions,normals}=sculptResume(count);
+ const dot=(a,b)=>a.reduce((sum,v,i)=>sum+v*b[i],0);
+ for(let i=0;i<count;i++){
+  const [x,y]=positions.subarray(i*3,i*3+3),n=Array.from(normals.subarray(i*3,i*3+3));
+  let expected;
+  if(i<Math.floor(count*.65)){
+   const sign=i<Math.floor(count*.45)?1:-1;
+   expected=[-sign*.16*x,-sign*.042*Math.cos(y*1.2),sign];
+  }else if(i>=Math.floor(count*.75)&&i<Math.floor(count*.83)){
+   expected=[.20/.69-.16*x,.20/.69-.042*Math.cos(y*1.2),1];
+  }else continue;
+  assert.ok(dot(n,expected)/Math.hypot(...expected)>.99999,'normal at sample '+i);
  }
 });
