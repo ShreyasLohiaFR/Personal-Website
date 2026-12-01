@@ -426,6 +426,14 @@ function nexus(group, register) {
   const contacts=[];
   for(let i=0;i<40;i++) contacts.push([-2.26,.562,-1.47+i*.075],[2.26,.562,-1.47+i*.075]);
   batch(group,new THREE.BoxGeometry(.12,.024,.041),materials.copper,contacts);
+  // A recessed perimeter bus makes the compute assembly feel like an
+  // engineered object rather than blocks placed on a generic slab.
+  const bus=materials.copper.clone();bus.color.set(0xa88759);bus.roughness=.43;
+  for(const x of [-2.05,2.05])box(group,x,.557,0,.018,.008,2.62,bus,false);
+  for(const z of [-1.31,1.31])box(group,0,.557,z,4.10,.008,.018,bus,false);
+  const brackets=[];
+  for(const x of [-2.32,2.32])for(const z of [-1.52,1.52])brackets.push([x,.45,z]);
+  batch(group,blockGeometry(.25,.14,.25),materials.nickel,brackets);
   const vias=[];
   for(let i=0;i<16;i++) for(const z of [-1.53,1.53]) vias.push([-1.8+i*.24,.561,z]);
   batch(group,new THREE.CylinderGeometry(.025,.025,.012,12),materials.nickel,vias);
@@ -453,7 +461,12 @@ function nexus(group, register) {
   for(let i=0;i<4;i++){
     box(part,queue[0],.68+i*.22,queue[1],1.33,.145,1.24,i===3?materials.cobalt:materials.nickel);
     box(part,queue[0],.59+i*.22,queue[1],1.28,.035,1.19,materials.carbon);
-  }});
+  }
+  // Recessed status rail and fine gold contacts along the queue stack.
+  box(part,queue[0],1.41,queue[1],.88,.025,.34,materials.graphite);
+  batch(part,new THREE.BoxGeometry(.055,.02,.028),materials.copper,
+    Array.from({length:9},(_,j)=>[queue[0]-.40+j*.10,1.427,queue[1]+.115]));
+  } );
   for (const [i,[x,z]] of workers.entries()) {
     capture('worker-'+(i+1),'Worker '+(i+1),'A concurrent worker claims a job with a lease; an expired lease allows recovery.',[x,1.49,z],part=>{
     box(part,x,.66,z,1.32,.32,1.14,materials.nickel);
@@ -490,6 +503,9 @@ function fintrack(group, onTexture, rendererAnisotropy, register) {
   box(display,0,0,-.015,4.65,2.98,.17,materials.nickel);
   box(display,0,0,-.115,4.49,2.82,.06,materials.graphite);
   box(display,0,0,.078,4.59,2.92,.028,materials.carbon);
+  box(display,0,1.462,.09,.39,.022,.012,materials.graphite,false);
+  const sensor=new THREE.Mesh(new THREE.SphereGeometry(.016,16,10),anodized);
+  sensor.scale.z=.26;sensor.position.set(0,1.462,.105);display.add(sensor);
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(4.5,2.81), materials.screen.clone());
   screen.position.z=.100;
   display.add(screen);
