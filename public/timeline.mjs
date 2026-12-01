@@ -54,12 +54,12 @@ export function formAt(progress){
 }
 
 const lightCues=[
- {key:[-4.8,6.8,3.2],intensity:2.8,rim:1.8,fill:.43,environment:.72,exposure:1.02},
+ {key:[-5.2,7.2,2.5],intensity:2.6,rim:1.95,fill:.38,environment:.75,exposure:1.03},
  {key:[-3.5,7.5,2.2],intensity:2.45,rim:2.1,fill:.40,environment:.73,exposure:1.03},
  {key:[-3.2,8.8,4.0],intensity:2.8,rim:1.45,fill:.68,environment:.84,exposure:1.10},
  {key:[-2.2,6.0,5.0],intensity:1.9,rim:.70,fill:.55,environment:.76,exposure:1.03},
  {key:[-5.1,6.8,1.7],intensity:2.8,rim:2.0,fill:.43,environment:.76,exposure:1.05},
- {key:[-4.0,7.2,3.2],intensity:2.55,rim:1.25,fill:.45,environment:.72,exposure:1.01}
+ {key:[-4.7,7.4,2.8],intensity:2.6,rim:1.55,fill:.40,environment:.75,exposure:1.03}
 ];
 export function lightingAt(progress){
  const {a,b,t}=shot(progress),from=lightCues[a],to=lightCues[b];

@@ -83,6 +83,14 @@ with sync_playwright() as p:
         assert abs(form[1] - (1 if index == 2 else 0)) < .03
         assert abs(form[2] - (1 if index == 3 else 0)) < .03
         page.screenshot(path=str(ART / f"desktop-{index + 1:02}-{name}.png"), animations="disabled")
+    # Independently inspect the inner hub and confirm it settles before proceeding.
+    go_chapter(page, 0)
+    page.mouse.move(20, 20)
+    page.locator('#model-inspector summary').click()
+    page.get_by_role('button', name='Core hub', exact=True).click()
+    page.wait_for_function("JSON.parse(document.querySelector('.world').dataset.partStrengths || '{}').hub > .92", timeout=15000)
+    page.screenshot(path=str(ART / 'interactive-hub.png'))
+    page.keyboard.press('Escape')
     # Actual pointer raycast and accessible inspection; no synthetic selection event.
     go_chapter(page, 2)
     page.wait_for_function("JSON.parse(document.querySelector('.world').dataset.partPoints || '{}')['worker-1']")
