@@ -94,18 +94,18 @@ function strip(parent, points, width = .034, material = materials.route) {
 }
 
 function studio(renderer) {
-  const width=256,height=128;
+  const width=384,height=192;
   const pixels=new Float32Array(width*height*4);
   for(let y=0;y<height;y++)for(let x=0;x<width;x++){
     const u=x/width,v=y/height;
-    const key=Math.exp(-Math.pow((u-.22)/.12,8)-Math.pow((v-.30)/.22,8));
-    const fill=Math.exp(-Math.pow((u-.75)/.09,8)-Math.pow((v-.35)/.27,8));
-    const top=Math.exp(-Math.pow((v-.12)/.075,4));
+    const key=Math.exp(-Math.pow((u-.22)/.16,4)-Math.pow((v-.30)/.25,4));
+    const fill=Math.exp(-Math.pow((u-.75)/.13,4)-Math.pow((v-.35)/.29,4));
+    const top=Math.exp(-Math.pow((v-.12)/.10,2));
     const i=(y*width+x)*4;
     // HDR panels provide physically meaningful highlights above display white.
-    pixels[i]=.09+key*4.4+fill*.65+top*1.65;
-    pixels[i+1]=.11+key*4.2+fill*.9+top*1.7;
-    pixels[i+2]=.15+key*3.95+fill*1.4+top*1.82;
+    pixels[i]=.07+key*3.55+fill*.70+top*1.40;
+    pixels[i+1]=.09+key*3.43+fill*.93+top*1.48;
+    pixels[i+2]=.13+key*3.20+fill*1.32+top*1.62;
     pixels[i+3]=1;
   }
   const texture=new THREE.DataTexture(pixels,width,height,THREE.RGBAFormat,THREE.FloatType);
@@ -141,7 +141,8 @@ function surfaceTexture() {
 const micro=surfaceTexture();
 materials.nickel.bumpMap=micro;materials.nickel.bumpScale=.013;
 const ceramic=new THREE.MeshPhysicalMaterial({color:0xb1b8bb,roughness:.46,metalness:.08,clearcoat:.29,clearcoatRoughness:.34,bumpMap:micro,bumpScale:.009});
-const vaneMetal=new THREE.MeshPhysicalMaterial({color:0x9da9b7,metalness:.92,roughness:.34,anisotropy:.48,clearcoat:.16,bumpMap:micro,bumpScale:.006});
+const vaneMetal=new THREE.MeshPhysicalMaterial({color:0x85919f,metalness:.88,roughness:.43,anisotropy:.35,clearcoat:.12,clearcoatRoughness:.42,bumpMap:micro,bumpScale:.004});
+const frameMetal=new THREE.MeshPhysicalMaterial({color:0x4b5561,metalness:.82,roughness:.42,clearcoat:.14});
 const inscribedMetal=new THREE.MeshStandardMaterial({color:0x535b67,metalness:.75,roughness:.44});
 const dark=new THREE.MeshStandardMaterial({color:0x171d26,metalness:.55,roughness:.38,bumpMap:micro,bumpScale:.018});
 const anodized=new THREE.MeshPhysicalMaterial({color:0x3150a0,metalness:.78,roughness:.32,clearcoat:.4});
@@ -169,7 +170,7 @@ function radial(parent, count, radius, geometry, material, z, tilt=0) {
   mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();parent.add(mesh);
 }
 function sweptVane() {
-  const positions=[],uv=[],indices=[],spans=12,sides=10;
+  const positions=[],uv=[],indices=[],spans=16,sides=14;
   for(let i=0;i<=spans;i++){
     const u=i/spans, radius=.65+.91*u, sweep=.24*u*u;
     const width=.033+.046*u, depth=.042+.025*Math.sin(Math.PI*u);
@@ -202,8 +203,22 @@ function ceramicSector(){
   return new THREE.ExtrudeGeometry(shape,{depth:.027,bevelEnabled:true,bevelThickness:.009,bevelSize:.008,bevelSegments:2,curveSegments:20});
 }
 function buildCore() {
-  const root=new THREE.Group(), rear=new THREE.Group(), rotor=new THREE.Group(), face=new THREE.Group(), hub=new THREE.Group(), optics=new THREE.Group();
-  root.add(rear,rotor,face);rotor.add(hub);face.add(optics);
+  const root=new THREE.Group(), rear=new THREE.Group(), rotor=new THREE.Group(), face=new THREE.Group(), hub=new THREE.Group(), optics=new THREE.Group(), cradle=new THREE.Group();
+  root.add(rear,rotor,face,cradle);rotor.add(hub);face.add(optics);
+  // A segmented suspension frame changes the silhouette and provides a real
+  // structural connection between the housing and the surrounding stage.
+  const arcLength=1.02;
+  for(let i=0;i<3;i++){
+    const angle=i*Math.PI*2/3+.33;
+    const rail=new THREE.Mesh(new THREE.TorusGeometry(2.40,.073,12,64,arcLength),frameMetal);
+    rail.rotation.z=angle;rail.position.z=-.14;cradle.add(rail);
+    const edge=new THREE.Mesh(new THREE.TorusGeometry(2.42,.014,8,64,arcLength),materials.nickel);
+    edge.rotation.z=angle;edge.position.z=-.078;cradle.add(edge);
+    for(const theta of [angle+.065,angle+arcLength-.065]){
+      const link=new THREE.Mesh(blockGeometry(.24,.115,.16),frameMetal);
+      link.position.set(2.31*Math.cos(theta),2.31*Math.sin(theta),-.14);link.rotation.z=theta;cradle.add(link);
+    }
+  }
   // The chamfered housing has an actual hollow section and stepped machining.
   profileRing(rear,[[1.63,-.36],[2.18,-.36],[2.30,-.24],[2.30,.20],[2.17,.33],[1.63,.33],[1.58,.27],[1.58,-.28],[1.63,-.36]],0,dark);
   profileRing(rear,[[2.09,-.21],[2.26,-.20],[2.31,-.12],[2.31,.03],[2.27,.10],[2.09,.10],[2.09,-.21]],0,materials.nickel);
@@ -252,20 +267,20 @@ function buildCore() {
   const lens=new THREE.Mesh(new THREE.SphereGeometry(.15,40,18),anodized);
   lens.scale.z=.20;lens.position.z=.417;cover.add(lens);
   radial(cover,6,.238,new THREE.CylinderGeometry(.018,.018,.012,12).rotateX(Math.PI/2),dark,.429);
-  return {root,rear,rotor,face,hub,cover,optics};
+  return {root,rear,rotor,face,hub,cover,optics,cradle};
 }
 // A procedural horizon adds spatial depth without downloading any HDR image.
 function atmosphere(scene){
   const w=512,h=256,pixels=new Uint8Array(w*h*4);
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
     const u=x/w,v=y/(h-1);
-    const horizon=Math.exp(-Math.pow((v-.53)/.11,2));
+    const horizon=Math.exp(-Math.pow((v-.53)/.085,2));
     const halo=(.5+.5*Math.cos((u-.64)*Math.PI*2))*horizon;
     const upper=Math.max(0,1-v);
     const i=(y*w+x)*4;
-    pixels[i]=Math.round(15+5*upper+8*horizon+5*halo);
-    pixels[i+1]=Math.round(17+6*upper+9*horizon+8*halo);
-    pixels[i+2]=Math.round(22+8*upper+12*horizon+13*halo);
+    pixels[i]=Math.round(12+4*upper+15*horizon+7*halo);
+    pixels[i+1]=Math.round(15+5*upper+19*horizon+10*halo);
+    pixels[i+2]=Math.round(21+7*upper+28*horizon+14*halo);
     pixels[i+3]=255;
   }
   const sky=new THREE.DataTexture(pixels,w,h);
@@ -274,6 +289,64 @@ function atmosphere(scene){
   sky.magFilter=sky.minFilter=THREE.LinearFilter;
   sky.needsUpdate=true;
   scene.background=sky;
+}
+// The foundry is an original, quiet mineral amphitheatre rather than a blank
+// product turntable. A deterministic mesh gives the horizon real parallax.
+function strata(scene) {
+  const positions=[],colors=[],normal=new THREE.Vector3(),a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();
+  const dark=new THREE.Color(0x171d26),light=new THREE.Color(0x414b5a),tone=new THREE.Color();
+  const rng=n=>{const v=Math.sin(n*127.1+311.7)*43758.5453123;return v-Math.floor(v);};
+  function triangle(p,q,r,shade){
+    a.set(...p);b.set(...q);c.set(...r);
+    normal.subVectors(b,a).cross(c.clone().sub(a)).normalize();
+    tone.copy(dark).lerp(light,Math.max(.02,Math.min(.85,shade+.14*normal.y+.10*normal.x)));
+    for(const v of [p,q,r]){positions.push(...v);colors.push(tone.r,tone.g,tone.b);}
+  }
+  // Staggered irregular terraces at the rear and edges, with horizontal
+  // fractured layers that read as natural rock rather than repetitive columns.
+  for(let i=0;i<26;i++){
+    const theta=Math.PI*(.94+i/25*1.12),radius=9.2+2.3*rng(i+71);
+    const x=radius*Math.cos(theta),z=-Math.abs(radius*Math.sin(theta))-3.2;
+    const h=1.7+2.5*rng(i+18)+.7*Math.abs(x)/10;
+    const width=.68+1.2*rng(i+27),depth=.8+1.4*rng(i+84),angle=rng(i+11)*.8;
+    const rings=[];
+    for(let j=0;j<4;j++){
+      const y=-.28+h*[0,.34,.80,1][j];
+      const taper=[1.18,1.02,.89,.52][j];
+      rings.push(Array.from({length:6},(_,k)=>{
+        const t=k*Math.PI/3+angle,rough=.82+.34*rng(i*43+j*7+k);
+        return [x+Math.cos(t)*width*taper*rough+j*.07,y+(j===3?(rng(i*13+k)-.5)*.39:0),z+Math.sin(t)*depth*taper*rough];
+      }));
+    }
+    for(let j=0;j<3;j++)for(let k=0;k<6;k++){
+      const next=(k+1)%6,p=rings[j][k],q=rings[j+1][k],r=rings[j+1][next],t=rings[j][next];
+      const shade=.10+.28*rng(i*59+j*6+k)+(j===1?.08:0);
+      triangle(p,q,r,shade);triangle(p,r,t,shade+.025);
+    }
+    for(let k=1;k<5;k++)triangle(rings[3][0],rings[3][k+1],rings[3][k],.34+.18*rng(i+k));
+  }
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geometry.computeVertexNormals();
+  const stone=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:.06,side:THREE.DoubleSide});
+  scene.add(new THREE.Mesh(geometry,stone));
+  // Precision-cut circular channels in the stage echo the same engineered
+  // geometry as the central object, keeping the six scenes spatially connected.
+  const stage=new THREE.Group();scene.add(stage);
+  const edge=new THREE.MeshStandardMaterial({color:0x414b59,metalness:.62,roughness:.58});
+  const inlay=new THREE.MeshStandardMaterial({color:0x60768c,metalness:.55,roughness:.45,emissive:0x304966,emissiveIntensity:.16});
+  for(const [r,t,m] of [[3.15,.014,edge],[3.27,.009,edge],[3.42,.009,inlay],[4.15,.008,edge]]){
+    const mesh=new THREE.Mesh(new THREE.TorusGeometry(r,t,6,128),m);
+    mesh.rotation.x=-Math.PI/2;mesh.position.y=-.178;stage.add(mesh);
+  }
+  const marks=new THREE.InstancedMesh(new THREE.BoxGeometry(.10,.012,.014),edge,48),dummy=new THREE.Object3D();
+  for(let i=0;i<48;i++){
+    const t=i*Math.PI/24;
+    dummy.position.set(Math.cos(t)*3.74,-.174,Math.sin(t)*3.74);
+    dummy.rotation.y=-t;dummy.updateMatrix();marks.setMatrixAt(i,dummy.matrix);
+  }
+  marks.instanceMatrix.needsUpdate=true;stage.add(marks);
 }
 function landscape(scene) {
   const g=new THREE.PlaneGeometry(46,46,104,104);g.rotateX(-Math.PI/2);
@@ -353,6 +426,14 @@ function nexus(group, register) {
   const contacts=[];
   for(let i=0;i<40;i++) contacts.push([-2.26,.562,-1.47+i*.075],[2.26,.562,-1.47+i*.075]);
   batch(group,new THREE.BoxGeometry(.12,.024,.041),materials.copper,contacts);
+  // A recessed perimeter bus makes the compute assembly feel like an
+  // engineered object rather than blocks placed on a generic slab.
+  const bus=materials.copper.clone();bus.color.set(0xa88759);bus.roughness=.43;
+  for(const x of [-2.05,2.05])box(group,x,.557,0,.018,.008,2.62,bus,false);
+  for(const z of [-1.31,1.31])box(group,0,.557,z,4.10,.008,.018,bus,false);
+  const brackets=[];
+  for(const x of [-2.32,2.32])for(const z of [-1.52,1.52])brackets.push([x,.45,z]);
+  batch(group,blockGeometry(.25,.14,.25),materials.nickel,brackets);
   const vias=[];
   for(let i=0;i<16;i++) for(const z of [-1.53,1.53]) vias.push([-1.8+i*.24,.561,z]);
   batch(group,new THREE.CylinderGeometry(.025,.025,.012,12),materials.nickel,vias);
@@ -380,7 +461,12 @@ function nexus(group, register) {
   for(let i=0;i<4;i++){
     box(part,queue[0],.68+i*.22,queue[1],1.33,.145,1.24,i===3?materials.cobalt:materials.nickel);
     box(part,queue[0],.59+i*.22,queue[1],1.28,.035,1.19,materials.carbon);
-  }});
+  }
+  // Recessed status rail and fine gold contacts along the queue stack.
+  box(part,queue[0],1.41,queue[1],.88,.025,.34,materials.graphite);
+  batch(part,new THREE.BoxGeometry(.055,.02,.028),materials.copper,
+    Array.from({length:9},(_,j)=>[queue[0]-.40+j*.10,1.427,queue[1]+.115]));
+  } );
   for (const [i,[x,z]] of workers.entries()) {
     capture('worker-'+(i+1),'Worker '+(i+1),'A concurrent worker claims a job with a lease; an expired lease allows recovery.',[x,1.49,z],part=>{
     box(part,x,.66,z,1.32,.32,1.14,materials.nickel);
@@ -417,6 +503,9 @@ function fintrack(group, onTexture, rendererAnisotropy, register) {
   box(display,0,0,-.015,4.65,2.98,.17,materials.nickel);
   box(display,0,0,-.115,4.49,2.82,.06,materials.graphite);
   box(display,0,0,.078,4.59,2.92,.028,materials.carbon);
+  box(display,0,1.462,.09,.39,.022,.012,materials.graphite,false);
+  const sensor=new THREE.Mesh(new THREE.SphereGeometry(.016,16,10),anodized);
+  sensor.scale.z=.26;sensor.position.set(0,1.462,.105);display.add(sensor);
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(4.5,2.81), materials.screen.clone());
   screen.position.z=.100;
   display.add(screen);
@@ -471,7 +560,7 @@ function mount() {
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure=1.09;renderer.outputColorSpace=THREE.SRGBColorSpace;
   const scene=new THREE.Scene();atmosphere(scene);
-  scene.fog=new THREE.FogExp2(0x1c222d,.040);
+  scene.fog=new THREE.FogExp2(0x222b39,.047);
   const env=studio(renderer);scene.environment=env.texture;scene.environmentIntensity=.85;
   const fill=new THREE.HemisphereLight(0xe4e8ef,0x252831,.43);
   scene.add(fill);
@@ -490,7 +579,7 @@ function mount() {
   renderer.shadowMap.autoUpdate=false;
   const rim=new THREE.DirectionalLight(0x94b3ff,2.0);
   rim.position.set(5,3,-4);scene.add(rim,rim.target);
-  landscape(scene);
+  landscape(scene);strata(scene);
   const core=buildCore();scene.add(core.root);
   const board=new THREE.Group(), display=new THREE.Group();scene.add(board,display);
   const parts=[];const register=part=>parts.push(part);
@@ -499,6 +588,7 @@ function mount() {
   register({id:'rotor',label:'Rotor',description:'Swept individual metal vanes rotate independently of the housing.',chapter:'core',root:core.rotor,exclude:[core.hub],anchor:[.95,0,.32]});
   register({id:'hub',label:'Core hub',description:'A removable face reveals the optical ring and machined contact assembly.',chapter:'core',root:core.hub,anchor:[0,0,.45],motion:amount=>{core.cover.position.z=.18*amount;core.cover.rotation.z=.14*amount;}});
   register({id:'housing-core',label:'Machined housing',description:'A layered metal enclosure with recessed seams and fasteners.',chapter:'core',root:core.rear,anchor:[2.29,0,.12],motion:amount=>{core.rear.position.z-=.12*amount;}});
+  register({id:'cradle',label:'Suspension frame',description:'Three machined structural rails cradle the housing and rotate independently during inspection.',chapter:'core',root:core.cradle,anchor:[2.4*Math.cos(.84),2.4*Math.sin(.84),-.14],motion:amount=>{core.cradle.rotation.z=.18*amount;}});
   const packets=nexus(board,register);fintrack(display,()=>{dirty=true;requestFrame();},()=>renderer.capabilities.getMaxAnisotropy(),register);
   for(const root of [core.root,board,display])root.traverse(o=>{
     if(o.isMesh && !o.material.isMeshBasicMaterial){o.castShadow=true;o.receiveShadow=true;}
@@ -506,7 +596,7 @@ function mount() {
   const camera=new THREE.PerspectiveCamera(42,1,.1,60);
   let frame=0,last=0,elapsed=0,progress=0,desired=0,dirty=true,lost=false;
   let enabled=!reduced.matches&&!document.body.classList.contains('static');
-  let firstDraw=true,resolution=1,slow=0,px=0,py=0,ox=0,oy=0;
+  let firstDraw=true,resolution=1,nativeResolution=1,motionResolution=1,slow=0,px=0,py=0,ox=0,oy=0;
   let reveal=null;
   let shadows=true,qualityReduced=false,shadowProgress=NaN;
   const frameSamples=[];
@@ -522,6 +612,7 @@ function mount() {
     core.root.scale.setScalar(form.scale);
     core.root.rotation.set(form.pitch,form.yaw,form.roll);
     core.rear.position.z=-.4-form.spread*.7;
+    core.cradle.position.z=-.32-form.spread*.79;
     core.rotor.position.z=-.04+form.spread*.10;
     core.face.position.z=.43+form.spread*.8;
     core.rotor.rotation.z=form.turn;
@@ -569,6 +660,7 @@ function mount() {
     backdrop.dataset.triangles=String(renderer.info.render.triangles);
     backdrop.dataset.shadows=String(renderer.shadowMap.enabled);
     backdrop.dataset.pixelRatio=resolution.toFixed(2);
+    backdrop.dataset.nativePixelRatio=nativeResolution.toFixed(2);
     if(frameSamples.length>=8){
       const sorted=[...frameSamples].sort((a,b)=>a-b);
       backdrop.dataset.frameP50=sorted[Math.floor((sorted.length-1)*.5)].toFixed(1);
@@ -577,10 +669,17 @@ function mount() {
     }
     dirty=false;
   }
+  function renderScale(next){
+    if(Math.abs(next-resolution)<.001)return;
+    resolution=next;
+    renderer.setPixelRatio(resolution);renderer.setSize(backdrop.clientWidth,backdrop.clientHeight,false);
+    dirty=true;
+  }
   function resize(){
     if(lost)return;
     const {width,height}=backdrop.getBoundingClientRect(),budget=width<=760?1050000:5200000;
-    resolution=Math.min(devicePixelRatio||1,width<=760?1.4:2,Math.sqrt(budget/Math.max(1,width*height)));
+    nativeResolution=Math.min(devicePixelRatio||1,width<=760?1.4:2,Math.sqrt(budget/Math.max(1,width*height)));
+    resolution=motionResolution=nativeResolution;
     shadows=width>760&&!qualityReduced;
     renderer.shadowMap.enabled=shadows;
     key.castShadow=shadows;
@@ -596,20 +695,28 @@ function mount() {
     const dt=Math.min(wallTime,.1);last=now;elapsed+=dt;
     // Measure only consecutive active frames, never idle periods or hidden tabs.
     if(wallTime>0){frameSamples.push(wallTime*1000);if(frameSamples.length>120)frameSamples.shift();}
-    if(dt>.045)slow+=wallTime>.15?3:1;else slow=Math.max(0,slow-1);
-    if(slow>12){
-      if(shadows){shadows=false;qualityReduced=true;renderer.shadowMap.enabled=false;key.castShadow=false;}
-      else if(resolution>.78){resolution=Math.max(.75,resolution*.78);renderer.setPixelRatio(resolution);renderer.setSize(backdrop.clientWidth,backdrop.clientHeight,false);}
-      slow=0;dirty=true;
-    }
     if(firstDraw)progress=desired;
     const delta=desired-progress,ease=1-Math.exp(-Math.max(wallTime,.016)*7);
     progress=advanceProgress(progress,desired,wallTime||1/60);
     ox+=(px-ox)*ease;oy+=(py-oy)*ease;
     const moving=Math.abs(delta)>.001||Math.abs(px-ox)>.01||Math.abs(py-oy)>.01;
-    const queueActive=formAt(progress).board>.65;
-    if(dirty||moving||queueActive||inspect.animating||progress===desired&&backdrop.dataset.position!==progress.toFixed(3))draw(wallTime);
-    if(moving||queueActive||inspect.animating)requestFrame();else last=0;
+    const queueActive=formAt(progress).board>.65,active=moving||queueActive||inspect.animating;
+    // Lower resolution only during sustained motion on constrained devices.
+    // Restore the full display-resolution still frame once a shot settles;
+    // the visitor gets crisp materials instead of permanent dynamic blur.
+    if(active){
+      if(dt>.045)slow+=wallTime>.15?3:1;else slow=Math.max(0,slow-1);
+      if(slow>12){
+        if(shadows){shadows=false;qualityReduced=true;renderer.shadowMap.enabled=false;key.castShadow=false;}
+        else if(motionResolution>.68)motionResolution=Math.max(.66,motionResolution*.82);
+        slow=0;dirty=true;
+      }
+      renderScale(motionResolution);
+    }else{
+      slow=0;renderScale(nativeResolution);
+    }
+    if(dirty||active||progress===desired&&backdrop.dataset.position!==progress.toFixed(3))draw(wallTime);
+    if(active)requestFrame();else last=0;
   }
   function setMotion(value){
     enabled=!!value&&!lost;

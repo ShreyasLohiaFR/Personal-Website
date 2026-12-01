@@ -1,18 +1,18 @@
 // Six shots in one coordinate space, not six unrelated display stands.
 export const poses=[
  {camera:[.8,3.45,10.0],target:[-2.0,2.45,0]},
- {camera:[1.6,4.0,10.5],target:[-2.0,2.25,0]},
- {camera:[-1.15,6.35,9.65],target:[-2.2,1.70,0]},
+ {camera:[-1.0,4.3,10.9],target:[-2.08,2.32,0]},
+ {camera:[-1.7,6.0,9.2],target:[-2.12,1.65,0]},
  {camera:[-1.45,3.35,9.75],target:[2.20,1.86,0]},
- {camera:[1.5,4.8,9.7],target:[-1.95,2.5,0]},
- {camera:[.65,3.7,12.2],target:[-1.9,2.1,0]}
+ {camera:[1.3,4.9,10.4],target:[-2.02,2.43,0]},
+ {camera:[.25,2.85,11.65],target:[-1.96,2.20,0]}
 ];
 export const forms=[
  {spread:0,board:0,screen:0,scale:1.11,lift:2.65,yaw:-.58,pitch:.13,roll:-.16,turn:0},
- {spread:.78,board:0,screen:0,scale:.97,lift:2.45,yaw:.48,pitch:.19,roll:-.23,turn:.45},
+ {spread:.88,board:0,screen:0,scale:.98,lift:2.45,yaw:.91,pitch:.26,roll:-.12,turn:.45},
  {spread:0,board:1,screen:0,scale:.44,lift:.10,yaw:0,pitch:-1.5707963267948966,roll:0,turn:.8},
  {spread:0,board:0,screen:1,scale:.45,lift:.12,yaw:0,pitch:-1.5707963267948966,roll:0,turn:1.15},
- {spread:1.0,board:0,screen:0,scale:.92,lift:2.52,yaw:-.74,pitch:.29,roll:-.25,turn:1.6},
+ {spread:1.0,board:0,screen:0,scale:.97,lift:2.52,yaw:-.89,pitch:.24,roll:-.19,turn:1.6},
  {spread:0,board:0,screen:0,scale:1.03,lift:2.48,yaw:-.08,pitch:.04,roll:0,turn:2}
 ];
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
