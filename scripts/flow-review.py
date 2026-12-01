@@ -30,6 +30,32 @@ with sync_playwright() as p:
           mask:Number(document.body.style.getPropertyValue('--right-mask'))
         })""")
         samples.append(sample)
+    # Native wheel input, including a reversal, must move the document itself.
+    page.evaluate("scrollTo({top:240,behavior:'instant'})")
+    page.wait_for_function("Math.abs(scrollY-240)<2")
+    page.mouse.move(700,440)
+    for amount in (240,-160,360,-240):
+        before=page.evaluate("scrollY")
+        page.mouse.wheel(0,amount)
+        page.wait_for_function("a=>Math.sign(a[1])*(scrollY-a[0])>15",arg=[before,amount],timeout=90000)
+        page.wait_for_function("""()=>{
+            const d=document.querySelector('.world').dataset;
+            return Math.abs(Number(d.desired)-Number(d.position))<.038&&Number(d.scrollLag)<=.0351;
+        }""",timeout=90000)
+        samples.append(page.evaluate("""()=>({input:Number(document.body.dataset.scrollProgress),
+            rendered:Number(document.querySelector('.world').dataset.position),
+            lag:Number(document.querySelector('.world').dataset.scrollLag),
+            mask:Number(document.body.style.getPropertyValue('--right-mask'))})"""))
+    # Switching to the compact layout should keep the same fractional chapter.
+    page.evaluate("""()=>{const s=[...document.querySelectorAll('main>section[data-chapter]')],h=document.querySelector('.topbar').offsetHeight;
+        scrollTo({top:s[2].offsetTop-h+(s[3].offsetTop-s[2].offsetTop)*.42,behavior:'instant'});
+    }""")
+    page.wait_for_function("Math.floor(Number(document.body.dataset.scrollProgress))===2",timeout=90000)
+    prior=page.evaluate("Number(document.body.dataset.scrollProgress)")
+    page.get_by_role("button",name="Pause motion").click()
+    page.wait_for_function("p=>document.body.classList.contains('static')&&Math.abs(Number(document.body.dataset.scrollProgress)-p)<.015",arg=prior,timeout=90000)
+    page.get_by_role("button",name="Enable motion").click()
+    page.wait_for_function("p=>document.body.classList.contains('immersive')&&Math.abs(Number(document.body.dataset.scrollProgress)-p)<.015",arg=prior,timeout=90000)
     assert not errors,errors
     assert page.evaluate("getComputedStyle(document.documentElement).scrollBehavior")== "auto"
     assert page.evaluate("document.querySelectorAll('canvas#world-canvas').length") == 1
