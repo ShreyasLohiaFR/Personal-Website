@@ -415,3 +415,35 @@
 /* Never layer a browser-wide smooth scroll animation on native wheel gestures.
    The camera's authored curves provide the cinematic movement instead. */
 html:has(body.journey){scroll-behavior:auto;}
+
+/* Chromatic hierarchy: chapter-specific ink, material and action colors.
+   Readable copy stays ivory; bright hues identify emphasis and interaction. */
+.journey{--journey-ink:#10191f;--journey-surface:#15232b;--journey-subtle:#829eae;--journey-metal:#ceb299;--journey-signal:#b1dbea;background:var(--journey-ink);--accent:var(--journey-accent,#c5e0eb);}
+.journey .chapter{--local-accent:#c5e0eb;--local-ink:#10191f;--local-surface:#15232b;--local-subtle:#829eae;}
+.journey .work{--local-accent:#e1bb94;--local-ink:#1a1918;--local-surface:#252422;--local-subtle:#aa927d;}
+.journey .nexus{--local-accent:#a9dfed;--local-ink:#0e1c22;--local-surface:#12282e;--local-subtle:#7cabb7;}
+.journey .fintrack{--local-accent:#b4e0c7;--local-ink:#131d1b;--local-surface:#1a2926;--local-subtle:#86b29f;}
+.journey .about{--local-accent:#ead3ac;--local-ink:#1a1b18;--local-surface:#282722;--local-subtle:#b3a389;}
+.journey .contact{--local-accent:var(--contact-accent,#bce5ed);--local-ink:#111b24;--local-surface:#142630;--local-subtle:#8baebf;}
+.journey .topbar{background:var(--journey-ink);}
+.journey .chapter .copy{--line:#9fb9c438;--line:color-mix(in srgb,var(--local-subtle) 32%,transparent);}
+.journey .chapter .metrics,.journey .chapter .project-index,.journey .chapter .contact-links{border-color:var(--line);}
+.journey .chapter .button.primary{background:var(--local-accent);border-color:var(--local-accent);color:var(--local-ink);}
+.journey .chapter .button.primary:hover{background:var(--paper);border-color:var(--paper);color:var(--local-ink);}
+.journey .chapter .button.outline:hover{border-color:var(--local-accent);background:color-mix(in srgb,var(--local-accent) 12%,transparent);}
+.journey .chapter .project-index a> :last-child,.journey .contact-links a span{color:var(--local-accent);}
+.journey .contact-links a[data-signal=github]{--destination-accent:#ecd8ba;}
+.journey .contact-links a[data-signal=linkedin]{--destination-accent:#a7dafa;}
+.journey .contact-links a[data-signal=resume]{--destination-accent:#e8ca9e;}
+.journey .contact-links a:hover,.journey .contact-links a:focus-visible{color:var(--destination-accent);outline-color:var(--destination-accent);}
+.journey .contact-links a:hover span,.journey .contact-links a:focus-visible span{color:var(--destination-accent);}
+.journey .inspect-panel,.journey .mobile-menu nav{background:var(--journey-surface);}
+.journey .inspect-parts button[aria-pressed=true]{background:#29434e;background:color-mix(in oklch,var(--journey-accent) 24%,var(--journey-surface));border-color:var(--accent);}
+.journey .world-vignette{background:radial-gradient(ellipse at 53% 47%,transparent 46%,color-mix(in srgb,var(--journey-ink) 55%,transparent) 100%);}
+@media screen{
+ .journey.static .chapter,.journey.static .chapter.reverse{background:var(--local-ink);}
+ .journey.static .chapter .copy{background:transparent;}
+}
+@media(prefers-reduced-motion:no-preference){
+ .journey .contact .title-mark,.journey .contact .text-accent{transition:color .26s ease-out;}
+}

@@ -1,5 +1,5 @@
 import { chapterProgress, scrollAtProgress, copyAt, holds, rightMaskAt, interludeAt } from './timeline.mjs';
-import { chromaAt } from './chroma.mjs';
+import { chromaAt, applyChroma } from './chroma.mjs';
 
 const sections = [...document.querySelectorAll('main > section[data-chapter]')];
 const nav = [...document.querySelectorAll('nav a[href^="#"]')];
@@ -43,7 +43,7 @@ function refresh() {
   // Snap only sub-pixel chapter-boundary error from native anchor rounding.
   const rounded=Math.round(progress);
   const readingProgress=Math.abs(progress-rounded)<.002?rounded:progress;
-  if(rendererState!=='ready'||!enabled)document.body.style.setProperty('--journey-accent',chromaAt(progress).accent);
+  if(rendererState!=='ready'||!enabled)applyChroma(document.body,chromaAt(progress));
   const active = Math.min(sections.length - 1, Math.floor(progress + .08));
   bar.style.transform = 'scaleX(' + Math.min(1, Math.max(0, scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight))) + ')';
   if (active !== current) {

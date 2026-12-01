@@ -4,7 +4,8 @@ import { createInspector } from './inspect.mjs';
 import { signalPoints, signalVisibility, signalModes, markDepth } from './signal.mjs';
 import { createCinema, createAtmosphericDust } from './cinema.mjs';
 import { createFoundry } from './foundry.mjs';
-import { chromaAt } from './chroma.mjs';
+import { chromaAt, applyChroma, contactColors, perceptualMix } from './chroma.mjs';
+import { createParticleFlow } from './particle-flow.mjs';
 
 const canvas = document.querySelector('#world-canvas');
 const backdrop = document.querySelector('.world');
@@ -518,7 +519,8 @@ function fintrack(group, onTexture, rendererAnisotropy, register) {
 // A GPU-driven signal sculpture: every point travels continuously between
 // the four distributions. Link hover/focus changes weights, never the URL.
 function buildSignal(scene){
-  const {fields,seeds,normals}=signalPoints();
+  const {fields,seeds,normals,resumeDetail}=signalPoints();
+  const fieldList=signalModes.map(k=>fields[k]),flow=createParticleFlow(seeds.length);
   const g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.BufferAttribute(fields.idle,3));
   g.setAttribute('githubMark',new THREE.BufferAttribute(fields.github,3));
@@ -528,84 +530,154 @@ function buildSignal(scene){
   g.setAttribute('githubNormal',new THREE.BufferAttribute(normals.github,3));
   g.setAttribute('linkedinNormal',new THREE.BufferAttribute(normals.linkedin,3));
   g.setAttribute('resumeNormal',new THREE.BufferAttribute(normals.resume,3));
+  g.setAttribute('resumeDetail',new THREE.BufferAttribute(resumeDetail,1));
+  const displacement=new THREE.BufferAttribute(flow.offsets,3).setUsage(THREE.DynamicDrawUsage);
+  g.setAttribute('displacement',displacement);
   const weights=new THREE.Vector4(1,0,0,0),facing=new THREE.Quaternion(),angle=new THREE.Quaternion(),euler=new THREE.Euler(0,0,0,'YXZ'),up=new THREE.Vector3(0,1,0);
+  const lowColor=new THREE.Color(contactColors.idle.low),highColor=new THREE.Color(contactColors.idle.high);
   const m=new THREE.ShaderMaterial({
-    uniforms:{weights:{value:weights},visibility:{value:0},pixelScale:{value:1},clock:{value:0},pointer:{value:new THREE.Vector2()}},
+    uniforms:{weights:{value:weights},visibility:{value:0},pixelScale:{value:1},clock:{value:0},lowColor:{value:lowColor},highColor:{value:highColor}},
     transparent:true,depthWrite:false,
     vertexShader:`
       attribute vec3 githubMark; attribute vec3 linkedinMark; attribute vec3 resumeMark;
       attribute vec3 githubNormal;attribute vec3 linkedinNormal;attribute vec3 resumeNormal;
-      attribute float seed; uniform vec4 weights; uniform float visibility; uniform float pixelScale; uniform float clock; uniform vec2 pointer;
-      varying float intensity; varying float variation; varying vec4 mode;varying vec3 litNormal;varying float surfaceFront;
+      attribute float resumeDetail;attribute vec3 displacement;attribute float seed;
+      uniform vec4 weights;uniform float visibility;uniform float pixelScale;uniform float clock;
+      varying float intensity;varying float variation;varying vec4 mode;
+      varying vec3 litNormal;varying float detail;varying float disturbance;
       void main(){
         vec3 p=position*weights.x+githubMark*weights.y+linkedinMark*weights.z+resumeMark*weights.w;
         vec3 n=normalize(normalize(position)*weights.x+githubNormal*weights.y+linkedinNormal*weights.z+resumeNormal*weights.w+vec3(0.,0.,.0001));
         litNormal=normalize(normalMatrix*n);
-        surfaceFront=n.z;
-        float ripple=mix(.004,.065,weights.x);
+        detail=resumeDetail*weights.w;
+        disturbance=min(1.,length(displacement)*2.4);
+        float ripple=mix(.003,.042,weights.x);
         p.xy+=ripple*vec2(sin(clock*.42+seed*6.283),cos(clock*.36+seed*9.0));
-        p.xy+=pointer*.07*weights.x*(.4+seed);
+        p+=displacement;
         vec4 mv=modelViewMatrix*vec4(p,1.);
         gl_Position=projectionMatrix*mv;
-        float size=dot(weights,vec4(2.35,2.35,2.5,2.15));
-        gl_PointSize=clamp((size+1.2*seed)*pixelScale*10.5/max(1.,-mv.z),1.2,7.);
-        intensity=visibility*mix(.76+.24*seed,.28+.30*seed,weights.x);
+        float size=dot(weights,vec4(2.05,2.55,2.40,2.45));
+        gl_PointSize=clamp((size+1.2*seed+disturbance*.40)*pixelScale*10.5/max(1.,-mv.z),1.15,7.0);
+        intensity=visibility*mix(.84+.16*seed,.31+.33*seed,weights.x);
         variation=seed;mode=weights;
       }`,
     fragmentShader:`
-      varying float intensity; varying float variation; varying vec4 mode;varying vec3 litNormal;varying float surfaceFront;
+      uniform vec3 lowColor;uniform vec3 highColor;
+      varying float intensity;varying float variation;varying vec4 mode;
+      varying vec3 litNormal;varying float detail;varying float disturbance;
       void main(){
         float r=length(gl_PointCoord-.5)*2.;
-        float a=(1.-smoothstep(.20,1.,r))*intensity;
-        vec3 low=vec3(.30,.53,.63)*mode.x+vec3(.60,.66,.69)*mode.y+vec3(.22,.49,.80)*mode.z+vec3(.64,.60,.50)*mode.w;
-        vec3 high=vec3(.85,.97,.96)*mode.x+vec3(.98,.98,.95)*mode.y+vec3(.64,.87,1.)*mode.z+vec3(1.,.93,.77)*mode.w;
-        float light=.30+.70*max(0.,dot(normalize(litNormal),normalize(vec3(-.55,.72,1.))));
-        float rim=.12*pow(1.-abs(litNormal.z),2.);
-        float surface=mix(.80,1.,smoothstep(-.1,.8,surfaceFront));
-        vec3 color=mix(low,high,variation)*(mix(light*surface+rim,1.,mode.x));
+        float a=(1.-smoothstep(.16,.95,r))*intensity;
+        if(a<.055)discard;
+        float diffuse=.24+.76*max(0.,dot(normalize(litNormal),normalize(vec3(-.57,.72,1.))));
+        float rim=.16*pow(1.-abs(litNormal.z),2.);
+        float sheen=pow(max(0.,dot(normalize(litNormal),normalize(vec3(.21,.48,1.)))),14.)*.22;
+        vec3 color=mix(lowColor,highColor,.38+.62*variation)*mix(diffuse+rim+sheen,1.,mode.x);
+        // Printed resume details are raised warm highlights; disturbed matter
+        // catches more light without replacing the destination's color identity.
+        color*=mix(1.,.61+detail*.95,mode.w);
+        color=mix(color,highColor*1.18,disturbance*.24);
         gl_FragColor=vec4(color,a);
       }`
   });
   const points=new THREE.Points(g,m);points.frustumCulled=false;points.visible=false;points.position.set(0,2.35,.2);scene.add(points);
-  let target=0,clock=0;
+  let target=0,clock=0,graceUntil=0,lastMode=0,rayHit=false,pointerActive=false;
+  const pointer=new THREE.Vector2(),raycaster=new THREE.Raycaster(),inverse=new THREE.Matrix4(),origin=new THREE.Vector3(),direction=new THREE.Vector3(),centerHit=new THREE.Vector3(),priorHit=new THREE.Vector3(),drag=new THREE.Vector3();
+  let lastHit=false,wake=()=>{},hovered=null,focused=null;
   const links=[...document.querySelectorAll('#contact .contact-links a')];
-  const index=link=>signalModes.indexOf(link.dataset.signal);
-  let hovered=null,focused=null;
-  function select(){const link=hovered||focused;target=link?Math.max(0,index(link)):0;backdrop.dataset.signalTarget=signalModes[target];}
+  function select(){
+    const link=hovered||focused;
+    if(link){target=Math.max(0,signalModes.indexOf(link.dataset.signal));lastMode=target;}
+    else if(lastMode&&(rayHit||performance.now()<graceUntil)){target=lastMode;}
+    else{target=0;lastMode=0;}
+    backdrop.dataset.signalTarget=signalModes[target];
+  }
   for(const link of links){
     link.addEventListener('pointerenter',()=>{hovered=link;select();wake();});
-    link.addEventListener('pointerleave',()=>{if(hovered===link)hovered=null;select();wake();});
+    link.addEventListener('pointerleave',()=>{if(hovered===link){hovered=null;graceUntil=performance.now()+700;}select();wake();});
     link.addEventListener('focus',()=>{focused=link;select();wake();});
     link.addEventListener('blur',()=>{if(focused===link)focused=null;select();wake();});
   }
-  let wake=()=>{};
+  addEventListener('pointermove',event=>{
+    if(event.pointerType==='touch')return;
+    const bounds=canvas.getBoundingClientRect();
+    if(bounds.width&&bounds.height){
+      pointer.set((event.clientX-bounds.left)/bounds.width*2-1,1-(event.clientY-bounds.top)/bounds.height*2);
+      pointerActive=event.clientX>=bounds.left&&event.clientX<=bounds.right&&event.clientY>=bounds.top&&event.clientY<=bounds.bottom;
+    }
+    if(points.visible)wake();
+  },{passive:true});
+  document.documentElement.addEventListener('pointerleave',()=>{pointerActive=false;rayHit=false;graceUntil=0;select();if(points.visible)wake();});
   backdrop.dataset.signalTarget='idle';
+  function palette(){
+    let low=contactColors.idle.low,high=contactColors.idle.high,accent=contactColors.idle.accent,total=weights.x;
+    for(let i=1;i<4;i++){
+      const w=weights.getComponent(i);
+      if(w<=0)continue;
+      const c=contactColors[signalModes[i]],t=w/Math.max(.00001,total+w);
+      low=perceptualMix(low,c.low,t);high=perceptualMix(high,c.high,t);accent=perceptualMix(accent,c.accent,t);total+=w;
+    }
+    lowColor.set(low);highColor.set(high);
+    document.body.style.setProperty('--contact-accent',accent);
+  }
   return {
     wake(fn){wake=fn;},
     update(progress,dt,ratio,x,y,camera){
       const v=signalVisibility(progress);
-      points.visible=v>.002;
-      m.uniforms.visibility.value=v;
-      m.uniforms.pixelScale.value=ratio;
-      m.uniforms.pointer.value.set(x,y);
-      if(!points.visible){weights.set(1,0,0,0);backdrop.dataset.signalVisibility='0.000';return;}
-      clock+=Math.min(dt,.12);m.uniforms.clock.value=clock;
-      const ease=1-Math.exp(-Math.max(dt,.016)*9);
-      for(let i=0;i<4;i++){let n=weights.getComponent(i);const t=i===target?1:0;n+=(t-n)*ease;weights.setComponent(i,Math.abs(t-n)<.002?t:n);}
-      // A deliberate three-quarter view exposes the depth walls and rear
-      // silhouette. Pointer parallax changes the angle without losing the mark.
-      const yaw=-.47+.24*x,pitch=.13+.14*y;
-      angle.setFromEuler(euler.set(pitch,yaw,.035));
+      points.visible=v>.002;m.uniforms.visibility.value=v;m.uniforms.pixelScale.value=ratio;
+      m.depthWrite=v>.98;
+      if(!points.visible){
+        weights.set(1,0,0,0);flow.reset();displacement.needsUpdate=true;
+        rayHit=false;lastHit=false;lastMode=0;graceUntil=0;target=0;
+        backdrop.dataset.signalVisibility='0.000';backdrop.dataset.particleFlow='0.0000';
+        document.body.style.removeProperty('--contact-accent');
+        return;
+      }
+      clock+=Math.min(dt||1/60,.10);m.uniforms.clock.value=clock;
+      // The angle follows the visitor gently, preserving readability and
+      // revealing the actual curvature, tail, folded paper and bevels.
+      const yaw=-.40+.25*x,pitch=.10+.13*y;
+      angle.setFromEuler(euler.set(pitch,yaw,.025));
       facing.copy(camera.quaternion).multiply(angle);
       points.quaternion.setFromAxisAngle(up,-.22+.12*x).slerp(facing,1-weights.x);
+      camera.updateMatrixWorld(true);points.updateMatrixWorld(true);
+      // Project the real artwork's center into client coordinates for the
+      // visual review; the pointer field itself uses the actual 3D ray.
+      const projected=centerHit.copy(points.position).project(camera);
+      const bounds=canvas.getBoundingClientRect();
+      backdrop.dataset.signalCenter=[bounds.left+(projected.x+1)*bounds.width*.5,bounds.top+(1-projected.y)*bounds.height*.5].map(n=>n.toFixed(1)).join(',');
+      let ray=null;rayHit=false;
+      if(pointerActive&&v>.93){
+        raycaster.setFromCamera(pointer,camera);
+        inverse.copy(points.matrixWorld).invert();
+        origin.copy(raycaster.ray.origin).applyMatrix4(inverse);
+        direction.copy(raycaster.ray.direction).transformDirection(inverse);
+        const t=-origin.dot(direction);
+        centerHit.copy(origin).addScaledVector(direction,t);
+        rayHit=t>0&&centerHit.length()<2.13;
+        if(rayHit){
+          drag.set(0,0,0);
+          if(lastHit)drag.copy(centerHit).sub(priorHit).multiplyScalar(1/Math.max(.016,Math.min(.10,dt||1/60))).clampLength(0,8);
+          priorHit.copy(centerHit);
+          ray={origin:origin.toArray(),direction:direction.toArray(),velocity:drag.toArray()};
+        }
+      }
+      lastHit=rayHit;select();
+      const ease=1-Math.exp(-Math.max(dt,.016)*8);
+      for(let i=0;i<4;i++){let n=weights.getComponent(i),t=i===target?1:0;n+=(t-n)*ease;weights.setComponent(i,Math.abs(t-n)<.002?t:n);}
+      if(flow.step(fieldList,weights.toArray(),ray,dt))displacement.needsUpdate=true;
+      palette();
       backdrop.dataset.signalAngle=yaw.toFixed(3);
       backdrop.dataset.signalDepth=target===0?'3.54':String(markDepth[signalModes[target]]);
       backdrop.dataset.signalVisibility=v.toFixed(3);
       backdrop.dataset.signalWeights=weights.toArray().map(x=>x.toFixed(3)).join(',');
+      backdrop.dataset.particleFlow=flow.energy.toFixed(4);
+      backdrop.dataset.particlePointer=String(rayHit);
     },
-    get animating(){return points.visible&&weights.getComponent(target)<.998;}
+    get animating(){return points.visible&&(weights.getComponent(target)<.998||rayHit||flow.energy>.00005||(!hovered&&!focused&&lastMode>0));}
   };
 }
+
 async function loadRock(renderer){
   const loader=new THREE.TextureLoader();
   try{
@@ -691,7 +763,9 @@ async function mount() {
     display.position.set(0,lerp(-.25,.45,form.screen),lerp(-1.2,.45,form.screen));
     display.rotation.y=lerp(.5,-.06,form.screen)+.055*inspect.strength('screen');
     const light=lightingAt(progress),chroma=chromaAt(progress);
-    document.body.style.setProperty('--journey-accent',chroma.accent);
+    applyChroma(document.body,chroma);
+    materials.copper.color.set(chroma.metal);
+    baseRoute.set(chroma.signal);brightRoute.set(chroma.accent);
     key.color.set(chroma.key);rim.color.set(chroma.rim);fill.color.set(chroma.sky);fill.groundColor.set(chroma.ground);scene.fog.color.set(chroma.fog);
     key.position.set(...light.key);
     key.intensity=light.intensity;rim.intensity=light.rim;fill.intensity=light.fill;

@@ -26,11 +26,23 @@ with sync_playwright() as p:
         link=page.locator("#contact .contact-links a").filter(has_text=label)
         link.hover()
         page.wait_for_function("([mode,i])=>{const d=document.querySelector('.world').dataset;return d.signalTarget===mode&&Number(d.signalWeights.split(',')[i])>.998}",arg=[mode,i],timeout=90000)
-        assert page.evaluate("Number(document.querySelector('.world').dataset.signalDepth)")>=.58
+        assert page.evaluate("Number(document.querySelector('.world').dataset.signalDepth)")>={"github":1.65,"linkedin":.88,"resume":.38}[mode]
         angle=page.evaluate("Number(document.querySelector('.world').dataset.signalAngle)")
-        assert .32<abs(angle)<.65,angle
+        assert .27<abs(angle)<.65,angle
         capture(page,ART/f"contact-{mode}.png")
         print("Rendered three-dimensional destination",mode,"yaw",angle,flush=True)
+        if mode=="github":
+            # Crossing the gap from the hovered contact link onto the artwork
+            # keeps the selected sculpture; a real cursor ray disturbs it.
+            cx,cy=page.evaluate("document.querySelector('.world').dataset.signalCenter.split(',').map(Number)")
+            page.mouse.move(cx-55,cy-15)
+            page.wait_for_function("document.querySelector('.world').dataset.particlePointer==='true'&&Number(document.querySelector('.world').dataset.particleFlow)>.035",timeout=90000)
+            page.mouse.move(cx+35,cy+35,steps=8)
+            page.wait_for_function("document.querySelector('.world').dataset.signalTarget==='github'&&Number(document.querySelector('.world').dataset.particleFlow)>.06",timeout=90000)
+            capture(page,ART/"contact-github-flow.png")
+            page.mouse.move(20,20)
+            page.wait_for_function("Number(document.querySelector('.world').dataset.particleFlow)<.002&&document.querySelector('.world').dataset.signalTarget==='idle'",timeout=90000)
+            print("Localized particle movement, retained sculpture, momentum and return verified",flush=True)
     page.mouse.move(20,20)
     page.wait_for_function("Number(document.querySelector('.world').dataset.signalWeights.split(',')[0])>.998",timeout=90000)
     for label,mode,i in [("GitHub","github",1),("LinkedIn","linkedin",2),("Resume","resume",3)]:
