@@ -12,7 +12,8 @@ def fetch(url):
     with urllib.request.urlopen(req,timeout=45) as r:
         return r.read()
 manifest=json.loads(fetch("https://api.polyhaven.com/files/dark_rock"))
-specs={"diff":"albedo","nor_gl":"normal","rough":"roughness"}
+specs={"Diffuse":"albedo","nor_gl":"normal","Rough":"roughness"}
+print("Available channels:",list(manifest),flush=True)
 records=[]
 for key,name in specs.items():
     fmt=manifest[key]["2k"]["jpg"]
