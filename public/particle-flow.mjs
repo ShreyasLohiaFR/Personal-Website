@@ -10,8 +10,10 @@ export function createParticleFlow(count){
   const dt=clamp(seconds||1/60,1/240,.10),steps=Math.ceil(dt/.016),h=dt/steps;
   if(!ray&&energy<.00005)return false;
   const active=!!ray,origin=ray?.origin||[0,0,0],direction=ray?.direction||[0,0,1],drag=ray?.velocity||[0,0,0];
+  const decay=Math.exp(-damping*h);
   let peak=0;
   for(let i=0;i<offsets.length;i+=3){
+   if(!active&&offsets[i]===0&&offsets[i+1]===0&&offsets[i+2]===0&&velocities[i]===0&&velocities[i+1]===0&&velocities[i+2]===0)continue;
    const bx=fields[0][i]*weights[0]+fields[1][i]*weights[1]+fields[2][i]*weights[2]+fields[3][i]*weights[3];
    const by=fields[0][i+1]*weights[0]+fields[1][i+1]*weights[1]+fields[2][i+1]*weights[2]+fields[3][i+1]*weights[3];
    const bz=fields[0][i+2]*weights[0]+fields[1][i+2]*weights[1]+fields[2][i+2]*weights[2]+fields[3][i+2]*weights[3];
@@ -29,7 +31,6 @@ export function createParticleFlow(count){
       fz+=push*rz+swirl*(direction[0]*ry-direction[1]*rx)+fall*clamp(drag[2]*dragGain,-dragLimit,dragLimit);
      }
     }
-    const decay=Math.exp(-damping*h);
     vx=(vx+fx*h)*decay;vy=(vy+fy*h)*decay;vz=(vz+fz*h)*decay;
     ox+=vx*h;oy+=vy*h;oz+=vz*h;
     const length=Math.hypot(ox,oy,oz);
