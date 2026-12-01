@@ -146,7 +146,7 @@ test('mode changes preserve fractional chapter position on both layout scales',(
 
 import {decodeMark,contactMarkSize} from '../public/contact-marks.mjs';
 import {catField,sculptResume} from '../public/sculpture.mjs';
-import {createParticleFlow} from '../public/particle-flow.mjs';
+import {createParticleFlow,particleTuning} from '../public/particle-flow.mjs';
 test('three contact sculptures are volumetric, finite and preserve their designed surface details',()=>{
  const count=14400,{fields,normals,resumeDetail}=signalPoints(count);
  assert.deepEqual(signalModes,['idle','github','linkedin','resume']);
@@ -196,7 +196,7 @@ test('particle integration remains bounded even after slow frames and rapid poin
  const flow=createParticleFlow(2);
  for(const dt of [1/240,1/60,1/20,.1,.5]){
   for(let i=0;i<30;i++)flow.step(fields,[.25,.25,.25,.25],{origin:[0,0,5],direction:[0,0,-1],velocity:[20,-20,10]},dt);
-  assert.ok(Math.hypot(...flow.offsets.subarray(0,3))<=.621);
+  assert.ok(Math.hypot(...flow.offsets.subarray(0,3))<=particleTuning.maxDisplacement+.001);
   assert.ok(flow.offsets.every(Number.isFinite));
  }
 });
@@ -225,4 +225,16 @@ test('document face and folded corner normals match their analytic surface slope
   }else continue;
   assert.ok(dot(n,expected)/Math.hypot(...expected)>.99999,'normal at sample '+i);
  }
+});
+
+test('broader cursor wake reaches nearby particles without disturbing distant ones',()=>{
+ const fields=Array.from({length:4},()=>new Float32Array([.2,0,0,.81,0,0,1.1,0,0]));
+ const flow=createParticleFlow(3),weights=[1,0,0,0],ray={origin:[0,0,5],direction:[0,0,-1],velocity:[2,0,0]};
+ for(let i=0;i<20;i++)flow.step(fields,weights,ray,1/60);
+ assert.ok(Math.hypot(...flow.offsets.subarray(0,3))>.18);
+ assert.ok(Math.hypot(...flow.offsets.subarray(3,6))>.005);
+ assert.deepEqual(Array.from(flow.offsets.subarray(6)),[0,0,0]);
+ for(let i=0;i<240;i++)flow.step(fields,weights,null,1/60);
+ assert.equal(flow.energy,0);
+ assert.ok(flow.offsets.every(v=>v===0));
 });
