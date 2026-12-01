@@ -289,3 +289,12 @@
 @media(max-width:760px){
  .journey.immersive[data-chapter] .world-fallback,.journey.immersive.standby .world-fallback{background-position:right center;}
 }
+
+/* Reveal the entire 3D frame only when both the visual camera and the
+   document are in the same interlude. Never fade focused text contrast. */
+@media screen and (min-width:1051px) and (min-height:741px) and (prefers-reduced-motion:no-preference){
+ .journey.immersive:not(.standby) .world-vignette::before{opacity:calc((1 - var(--right-mask,0)) * (1 - .80 * min(var(--scroll-glimpse,0),var(--visual-glimpse,0))));}
+ .journey.immersive:not(.standby) .world-vignette::after{opacity:calc(var(--right-mask,0) * (1 - .80 * min(var(--scroll-glimpse,0),var(--visual-glimpse,0))));}
+ .journey.immersive:has(.copy:focus-within) .world-vignette::before{opacity:calc(1 - var(--right-mask,0));}
+ .journey.immersive:has(.copy:focus-within) .world-vignette::after{opacity:var(--right-mask,0);}
+}

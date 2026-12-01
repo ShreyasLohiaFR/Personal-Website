@@ -1,7 +1,8 @@
 import * as THREE from './vendor/three/three.module.min.js';
-import { cameraAt, formAt, lightingAt, advanceProgress } from './timeline.mjs';
+import { cameraAt, formAt, lightingAt, advanceProgress, interludeAt } from './timeline.mjs';
 import { createInspector } from './inspect.mjs';
 import { signalPoints, signalVisibility, signalModes } from './signal.mjs';
+import { createCinema, createAtmosphericDust } from './cinema.mjs';
 
 const canvas = document.querySelector('#world-canvas');
 const backdrop = document.querySelector('.world');
@@ -95,18 +96,20 @@ function strip(parent, points, width = .034, material = materials.route) {
 }
 
 function studio(renderer) {
-  const width=384,height=192;
+  const width=1024,height=512;
   const pixels=new Float32Array(width*height*4);
   for(let y=0;y<height;y++)for(let x=0;x<width;x++){
     const u=x/width,v=y/height;
     const key=Math.exp(-Math.pow((u-.22)/.16,4)-Math.pow((v-.30)/.25,4));
     const fill=Math.exp(-Math.pow((u-.75)/.13,4)-Math.pow((v-.35)/.29,4));
     const top=Math.exp(-Math.pow((v-.12)/.10,2));
+    // A slender reflection strip makes the original machined edges read as metal.
+    const strip=Math.exp(-Math.pow((u-.46)/.035,4)-Math.pow((v-.37)/.21,4));
     const i=(y*width+x)*4;
     // HDR panels provide physically meaningful highlights above display white.
-    pixels[i]=.07+key*3.55+fill*.70+top*1.40;
-    pixels[i+1]=.09+key*3.43+fill*.93+top*1.48;
-    pixels[i+2]=.13+key*3.20+fill*1.32+top*1.62;
+    pixels[i]=.06+key*3.75+fill*.67+top*1.40+strip*1.25;
+    pixels[i+1]=.08+key*3.58+fill*.90+top*1.48+strip*1.58;
+    pixels[i+2]=.12+key*3.30+fill*1.30+top*1.62+strip*2.10;
     pixels[i+3]=1;
   }
   const texture=new THREE.DataTexture(pixels,width,height,THREE.RGBAFormat,THREE.FloatType);
@@ -272,16 +275,17 @@ function buildCore() {
 }
 // A procedural horizon adds spatial depth without downloading any HDR image.
 function atmosphere(scene){
-  const w=512,h=256,pixels=new Uint8Array(w*h*4);
+  const w=1024,h=512,pixels=new Uint8Array(w*h*4);
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
     const u=x/w,v=y/(h-1);
     const horizon=Math.exp(-Math.pow((v-.53)/.085,2));
     const halo=(.5+.5*Math.cos((u-.64)*Math.PI*2))*horizon;
+    const mist=Math.exp(-Math.pow((v-.548)/.021,2))*(.5+.5*Math.cos((u-.61)*Math.PI*2));
     const upper=Math.max(0,1-v);
     const i=(y*w+x)*4;
-    pixels[i]=Math.round(12+4*upper+15*horizon+7*halo);
-    pixels[i+1]=Math.round(15+5*upper+19*horizon+10*halo);
-    pixels[i+2]=Math.round(21+7*upper+28*horizon+14*halo);
+    pixels[i]=Math.round(12+4*upper+15*horizon+7*halo+13*mist);
+    pixels[i+1]=Math.round(15+5*upper+19*horizon+10*halo+17*mist);
+    pixels[i+2]=Math.round(21+7*upper+28*horizon+14*halo+24*mist);
     pixels[i+3]=255;
   }
   const sky=new THREE.DataTexture(pixels,w,h);
@@ -293,9 +297,9 @@ function atmosphere(scene){
 }
 // The foundry is an original, quiet mineral amphitheatre rather than a blank
 // product turntable. A deterministic mesh gives the horizon real parallax.
-function strata(scene) {
+function strata(scene,rock) {
   const positions=[],colors=[],uvs=[],normal=new THREE.Vector3(),a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();
-  const dark=new THREE.Color(0x171d26),light=new THREE.Color(0x414b5a),tone=new THREE.Color();
+  const dark=new THREE.Color(rock?0x8a9097:0x171d26),light=new THREE.Color(rock?0xd7dce3:0x414b5a),tone=new THREE.Color();
   const rng=n=>{const v=Math.sin(n*127.1+311.7)*43758.5453123;return v-Math.floor(v);};
   function triangle(p,q,r,shade){
     a.set(...p);b.set(...q);c.set(...r);
@@ -334,7 +338,7 @@ function strata(scene) {
   geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
   geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
   geometry.computeVertexNormals();
-  const stone=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.94,metalness:.06,side:THREE.DoubleSide,bumpMap:micro,bumpScale:.055});
+  const stone=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.94,metalness:.06,side:THREE.DoubleSide,...(rock?{map:rock.albedo,normalMap:rock.normal,normalScale:new THREE.Vector2(.9,.9),roughnessMap:rock.roughness}:{bumpMap:micro,bumpScale:.055})});
   scene.add(new THREE.Mesh(geometry,stone));
   // Precision-cut circular channels in the stage echo the same engineered
   // geometry as the central object, keeping the six scenes spatially connected.
@@ -353,12 +357,13 @@ function strata(scene) {
   }
   marks.instanceMatrix.needsUpdate=true;stage.add(marks);
 }
-function landscape(scene) {
+function landscape(scene,rock) {
   const g=new THREE.PlaneGeometry(46,46,104,104);g.rotateX(-Math.PI/2);
   const a=g.attributes.position,colors=new Float32Array(a.count*3);
-  const base=new THREE.Color(0x292f37),ridgeColor=new THREE.Color(0x39404a),tone=new THREE.Color();
+  const base=new THREE.Color(rock?0x8c949e:0x292f37),ridgeColor=new THREE.Color(rock?0xb0b6c1:0x39404a),tone=new THREE.Color();
   for(let i=0;i<a.count;i++){
     const x=a.getX(i),z=a.getZ(i),r=Math.hypot(x,z);
+    if(rock)g.attributes.uv.setXY(i,x*.31,z*.31);
     const edge=Math.max(0,r-4.4);
     const ridge=Math.sin(x*.53+z*.23)*.34+Math.sin(x*1.1-z*.48)*.11+Math.sin(x*1.9+z*1.2)*.055;
     const rise=Math.min(2.5,edge*.13)*(1+ridge);
@@ -369,7 +374,7 @@ function landscape(scene) {
   }
   g.setAttribute('color',new THREE.BufferAttribute(colors,3));
   g.computeVertexNormals();
-  const floor=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.92,metalness:.08,bumpMap:micro,bumpScale:.055}));
+  const floor=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.92,metalness:.08,...(rock?{map:rock.albedo,normalMap:rock.normal,normalScale:new THREE.Vector2(.65,.65),roughnessMap:rock.roughness}:{bumpMap:micro,bumpScale:.055})}));
   floor.receiveShadow=true;scene.add(floor);
   // Soft grounding shadow remains available even when dynamic shadow maps are off.
   const mat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,
@@ -629,7 +634,16 @@ function buildSignal(scene){
     get animating(){return points.visible&&weights.getComponent(target)<.998;}
   };
 }
-function mount() {
+async function loadRock(renderer){
+  const loader=new THREE.TextureLoader();
+  try{
+    const textures=await Promise.all(['albedo','normal','roughness'].map(name=>loader.loadAsync('images/materials/dark-rock-'+name+'.jpg')));
+    for(const t of textures){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=renderer.capabilities.getMaxAnisotropy();}
+    textures[0].colorSpace=THREE.SRGBColorSpace;
+    return {albedo:textures[0],normal:textures[1],roughness:textures[2]};
+  }catch(error){console.warn('Scanned material unavailable; keeping procedural stone.',error);return null;}
+}
+async function mount() {
   const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure=1.09;renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -653,7 +667,10 @@ function mount() {
   renderer.shadowMap.autoUpdate=false;
   const rim=new THREE.DirectionalLight(0x94b3ff,2.0);
   rim.position.set(5,3,-4);scene.add(rim,rim.target);
-  landscape(scene);strata(scene);
+  const rock=await loadRock(renderer);backdrop.dataset.rockMaterial=rock?'scanned':'procedural';
+  landscape(scene,rock);strata(scene,rock);
+  const cinema=createCinema(THREE,renderer),dust=createAtmosphericDust(THREE,scene);
+  backdrop.dataset.cinematic=cinema?'hdr':'direct';
   const core=buildCore();scene.add(core.root);
   const signal=buildSignal(scene);
   const board=new THREE.Group(), display=new THREE.Group();scene.add(board,display);
@@ -722,7 +739,8 @@ function mount() {
     if(shadows&&(!Number.isFinite(shadowProgress)||Math.abs(shadowProgress-progress)>.0005||inspect.changed)){
       renderer.shadowMap.needsUpdate=true;shadowProgress=progress;
     }
-    renderer.render(scene,camera);
+    dust.update(progress,elapsed,resolution,ox,oy);
+    if(cinema)cinema.render(scene,camera,progress);else renderer.render(scene,camera);
     if(firstDraw){
       firstDraw=false;
       canvas.hidden=false;
@@ -733,6 +751,7 @@ function mount() {
         reveal.onfinish=()=>{reveal=null;if(enabled&&!lost)fallback.hidden=true;};
       }
     }
+    document.body.style.setProperty('--visual-glimpse',String(interludeAt(progress)));
     backdrop.dataset.position=progress.toFixed(3);
     backdrop.dataset.form=[form.spread,form.board,form.screen].map(v=>v.toFixed(3)).join(',');
     backdrop.dataset.drawCalls=String(renderer.info.render.calls);
@@ -816,4 +835,4 @@ function mount() {
   canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();lost=true;setMotion(false);backdrop.dataset.renderer='fallback';document.dispatchEvent(new Event('path:fallback'));});
   resize();backdrop.dataset.renderer='webgl';setMotion(enabled);document.dispatchEvent(new Event('path:ready'));
 }
-try{mount();}catch(error){console.warn('3D unavailable; using the readable experience.',error);canvas.hidden=true;fallback.hidden=false;backdrop.dataset.renderer='fallback';document.dispatchEvent(new Event('path:fallback'));}
+mount().catch(error=>{console.warn('3D unavailable; using the readable experience.',error);canvas.hidden=true;fallback.hidden=false;backdrop.dataset.renderer='fallback';document.dispatchEvent(new Event('path:fallback'));});

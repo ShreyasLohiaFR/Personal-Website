@@ -1,0 +1,38 @@
+name: Cinematic material and render review
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  visual:
+    if: github.head_ref == 'studio/signal-cinematic' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify vendored CC0 materials
+        run: |
+          python - <<'PY'
+          import json, hashlib, pathlib
+          root=pathlib.Path('public/images/materials')
+          for record in json.loads((root/'source.json').read_text())['maps']:
+              data=(root/record['file']).read_bytes()
+              assert hashlib.sha256(data).hexdigest()==record['sha256']
+          PY
+      - run: pip install playwright==1.51.0 && python -m playwright install --with-deps chromium
+      - name: Render clean photographic preview
+        run: |
+          python -m http.server 8000 --directory public &
+          python scripts/capture_poster.py --emit-base64
+          python scripts/cinematic-review.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cinematic-visual-review
+          path: artifacts/*
