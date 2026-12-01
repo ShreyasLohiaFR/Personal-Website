@@ -530,13 +530,13 @@ function buildSignal(scene){
   g.setAttribute('resumeNormal',new THREE.BufferAttribute(normals.resume,3));
   const weights=new THREE.Vector4(1,0,0,0),facing=new THREE.Quaternion(),angle=new THREE.Quaternion(),euler=new THREE.Euler(0,0,0,'YXZ'),up=new THREE.Vector3(0,1,0);
   const m=new THREE.ShaderMaterial({
-    uniforms:{weights:{value:weights},visibility:{value:0},pixelScale:{value:1},clock:{value:0},pointer:{value:new THREE.Vector2()}},
+    uniforms:{weights:{value:weights},visibility:{value:0},pixelScale:{value:1},clock:{value:0},pointer:{value:new THREE.Vector2()},cursor:{value:new THREE.Vector2(4,4)},sweep:{value:new THREE.Vector2()},fieldStrength:{value:0},screenAspect:{value:1}},
     transparent:true,depthWrite:false,
     vertexShader:`
       attribute vec3 githubMark; attribute vec3 linkedinMark; attribute vec3 resumeMark;
       attribute vec3 githubNormal;attribute vec3 linkedinNormal;attribute vec3 resumeNormal;
-      attribute float seed; uniform vec4 weights; uniform float visibility; uniform float pixelScale; uniform float clock; uniform vec2 pointer;
-      varying float intensity; varying float variation; varying vec4 mode;varying vec3 litNormal;varying float surfaceFront;
+      attribute float seed; uniform vec4 weights; uniform float visibility; uniform float pixelScale; uniform float clock; uniform vec2 pointer; uniform vec2 cursor; uniform vec2 sweep; uniform float fieldStrength; uniform float screenAspect;
+      varying float intensity; varying float variation; varying vec4 mode;varying vec3 litNormal;varying float surfaceFront; varying float disturbance;
       void main(){
         vec3 p=position*weights.x+githubMark*weights.y+linkedinMark*weights.z+resumeMark*weights.w;
         vec3 n=normalize(normalize(position)*weights.x+githubNormal*weights.y+linkedinNormal*weights.z+resumeNormal*weights.w+vec3(0.,0.,.0001));
@@ -546,14 +546,29 @@ function buildSignal(scene){
         p.xy+=ripple*vec2(sin(clock*.42+seed*6.283),cos(clock*.36+seed*9.0));
         p.xy+=pointer*.07*weights.x*(.4+seed);
         vec4 mv=modelViewMatrix*vec4(p,1.);
+        // Screen-space field follows the projected 3D sculpture.
+        vec4 clip=projectionMatrix*mv;
+        vec2 aspect=vec2(screenAspect,1.);
+        vec2 delta=(clip.xy/max(clip.w,.001)-cursor)*aspect;
+        float d=length(delta);
+        float influence=fieldStrength*(1.-smoothstep(.025,.29,d));
+        vec2 radial=delta/max(d,.025);
+        vec2 tangent=vec2(-radial.y,radial.x);
+        vec2 direction=sweep*aspect;
+        float speed=min(length(direction),.16);
+        vec2 flow=(radial*.032+tangent*(.009+.09*speed)+direction*.42)
+          *influence*mix(.64,1.,weights.x)*(.76+.40*seed);
+        mv.z-=influence*(.05+.08*seed);
         gl_Position=projectionMatrix*mv;
+        gl_Position.xy+=flow/aspect*gl_Position.w;
+        disturbance=influence;
         float size=dot(weights,vec4(2.35,2.35,2.5,2.15));
         gl_PointSize=clamp((size+1.2*seed)*pixelScale*10.5/max(1.,-mv.z),1.2,7.);
         intensity=visibility*mix(.76+.24*seed,.28+.30*seed,weights.x);
         variation=seed;mode=weights;
       }`,
     fragmentShader:`
-      varying float intensity; varying float variation; varying vec4 mode;varying vec3 litNormal;varying float surfaceFront;
+      varying float intensity; varying float variation; varying vec4 mode;varying vec3 litNormal;varying float surfaceFront; varying float disturbance;
       void main(){
         float r=length(gl_PointCoord-.5)*2.;
         float a=(1.-smoothstep(.20,1.,r))*intensity;
@@ -563,11 +578,13 @@ function buildSignal(scene){
         float rim=.12*pow(1.-abs(litNormal.z),2.);
         float surface=mix(.80,1.,smoothstep(-.1,.8,surfaceFront));
         vec3 color=mix(low,high,variation)*(mix(light*surface+rim,1.,mode.x));
-        gl_FragColor=vec4(color,a);
+        gl_FragColor=vec4(color*(1.+.12*disturbance),a);
       }`
   });
   const points=new THREE.Points(g,m);points.frustumCulled=false;points.visible=false;points.position.set(0,2.35,.2);scene.add(points);
   let target=0,clock=0;
+  const cursor=new THREE.Vector2(4,4),velocity=new THREE.Vector2(),impulse=new THREE.Vector2();
+  let cursorInside=false,field=0,lastPointerTime=0;
   const links=[...document.querySelectorAll('#contact .contact-links a')];
   const index=link=>signalModes.indexOf(link.dataset.signal);
   let hovered=null,focused=null;
@@ -579,6 +596,21 @@ function buildSignal(scene){
     link.addEventListener('blur',()=>{if(focused===link)focused=null;select();wake();});
   }
   let wake=()=>{};
+  function clearCursor(){cursorInside=false;impulse.set(0,0);if(points.visible)wake();}
+  addEventListener('pointermove',event=>{
+    if(event.pointerType==='touch'){clearCursor();return;}
+    const nx=event.clientX/Math.max(innerWidth,1)*2-1;
+    const ny=1-event.clientY/Math.max(innerHeight,1)*2;
+    const elapsed=event.timeStamp-lastPointerTime;
+    if(cursorInside&&elapsed>0&&elapsed<180){
+      impulse.set(nx-cursor.x,ny-cursor.y).multiplyScalar(Math.min(2,16/elapsed));
+      if(impulse.length()>.18)impulse.setLength(.18);
+    }else impulse.set(0,0);
+    cursor.set(nx,ny);cursorInside=true;lastPointerTime=event.timeStamp;
+    if(points.visible)wake();
+  },{passive:true});
+  document.documentElement.addEventListener('pointerleave',clearCursor);
+  addEventListener('blur',clearCursor);
   backdrop.dataset.signalTarget='idle';
   return {
     wake(fn){wake=fn;},
@@ -588,7 +620,21 @@ function buildSignal(scene){
       m.uniforms.visibility.value=v;
       m.uniforms.pixelScale.value=ratio;
       m.uniforms.pointer.value.set(x,y);
-      if(!points.visible){weights.set(1,0,0,0);backdrop.dataset.signalVisibility='0.000';return;}
+      if(!points.visible){weights.set(1,0,0,0);field=0;velocity.set(0,0);impulse.set(0,0);m.uniforms.fieldStrength.value=0;backdrop.dataset.signalVisibility='0.000';return;}
+      const step=Math.min(.10,Math.max(dt,1/60));
+      const targetField=cursorInside?1:0;
+      field+=(targetField-field)*(1-Math.exp(-step*13));
+      if(Math.abs(field-targetField)<.002)field=targetField;
+      velocity.lerp(impulse,1-Math.exp(-step*19));
+      impulse.multiplyScalar(Math.exp(-step*10));
+      if(impulse.lengthSq()<.000004)impulse.set(0,0);
+      if(velocity.lengthSq()<.000004)velocity.set(0,0);
+      m.uniforms.cursor.value.copy(cursor);
+      m.uniforms.sweep.value.copy(velocity);
+      m.uniforms.fieldStrength.value=field;
+      m.uniforms.screenAspect.value=innerWidth/Math.max(innerHeight,1);
+      backdrop.dataset.signalField=field.toFixed(3);
+      backdrop.dataset.signalSweep=velocity.length().toFixed(3);
       clock+=Math.min(dt,.12);m.uniforms.clock.value=clock;
       const ease=1-Math.exp(-Math.max(dt,.016)*9);
       for(let i=0;i<4;i++){let n=weights.getComponent(i);const t=i===target?1:0;n+=(t-n)*ease;weights.setComponent(i,Math.abs(t-n)<.002?t:n);}
@@ -603,7 +649,7 @@ function buildSignal(scene){
       backdrop.dataset.signalVisibility=v.toFixed(3);
       backdrop.dataset.signalWeights=weights.toArray().map(x=>x.toFixed(3)).join(',');
     },
-    get animating(){return points.visible&&weights.getComponent(target)<.998;}
+    get animating(){return points.visible&&(weights.getComponent(target)<.998||Math.abs(field-(cursorInside?1:0))>.002||velocity.lengthSq()>0||impulse.lengthSq()>0);}
   };
 }
 async function loadRock(renderer){
