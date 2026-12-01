@@ -156,3 +156,16 @@
 .journey .chapter h1,.journey .chapter h2{letter-spacing:-.062em;}
 .journey .project-index a{transition:background-color .2s ease;}
 .journey .project-index a:hover{background:#ffffff08;}
+
+/* Give the sticky reading layer enough actual scroll distance to remain in
+   place throughout the authored hold. More time for work, less for index. */
+@media screen and (min-width:1051px) and (min-height:741px) and (prefers-reduced-motion:no-preference){
+ .journey.immersive .arrival{min-height:max(960px,165svh);}
+ .journey.immersive .work{min-height:max(960px,172svh);}
+ .journey.immersive .nexus,.journey.immersive .fintrack{min-height:max(1150px,198svh);}
+ .journey.immersive .about{min-height:max(960px,172svh);}
+ .journey.immersive .contact{min-height:max(700px,100svh);}
+ .journey.immersive:not(.standby) .chapter.between-beats .copy:not(:focus-within){pointer-events:none;}
+ .journey.immersive .work .lead{max-width:28ch;}
+ .journey.immersive .nexus .lead,.journey.immersive .fintrack .lead{max-width:25ch;}
+}

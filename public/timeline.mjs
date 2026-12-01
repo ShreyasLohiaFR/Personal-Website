@@ -22,9 +22,13 @@ export function chapterProgress(scroll,starts){
  for(let i=1;i<starts.length;i++)if(scroll<starts[i])return i-1+clamp((scroll-starts[i-1])/Math.max(1,starts[i]-starts[i-1]),0,1);
  return starts.length-1;
 }
+// Important project chapters get longer reading holds than the introduction.
+export const holds=Object.freeze([.38,.40,.49,.49,.40,1]);
+const smooth=x=>{const t=clamp(x,0,1);return t*t*(3-2*t);};
 function shot(progress){
  const p=clamp(progress,0,poses.length-1),a=Math.floor(p),b=Math.min(a+1,poses.length-1);
- const u=clamp((p-a-.24)/.66,0,1);
+ const hold=holds[a];
+ const u=a===b?0:clamp((p-a-hold)/(.96-hold),0,1);
  // Zero velocity and acceleration at either end: reversible, no cut or jump.
  const t=clamp(u*u*u*(u*(u*6-15)+10),0,1);
  return {a,b,t};
@@ -66,9 +70,13 @@ export function lightingAt(progress){
 // Hold the reading beat, then let the sculpture carry the handoff. This curve
 // is based only on scroll position, so reverse scrolling is deterministic.
 export function copyAt(progress,index){
- const smooth=x=>{const u=clamp(x,0,1);return u*u*(3-2*u);};
  const relative=progress-index;
- const arrival=index===0?1:smooth((relative+.36)/.28);
- const departure=index===poses.length-1?1:1-smooth((relative-.31)/.31);
+ const arrival=index===0?1:smooth((relative+.22)/.18);
+ const departure=index===poses.length-1?1:1-smooth((relative-holds[index])/.23);
  return clamp(arrival*departure,0,1);
+}
+
+// Move the contrast mask only after the outgoing project has had its reading beat.
+export function rightMaskAt(progress){
+ return smooth((progress-2.66)/.29)*(1-smooth((progress-3.66)/.29));
 }
