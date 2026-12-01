@@ -521,34 +521,38 @@ function buildSignal(scene){
   const {fields,seeds}=signalPoints();
   const g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.BufferAttribute(fields.idle,3));
-  g.setAttribute('network',new THREE.BufferAttribute(fields.network,3));
-  g.setAttribute('collaboration',new THREE.BufferAttribute(fields.collaboration,3));
-  g.setAttribute('documentShape',new THREE.BufferAttribute(fields.document,3));
+  g.setAttribute('githubMark',new THREE.BufferAttribute(fields.github,3));
+  g.setAttribute('linkedinMark',new THREE.BufferAttribute(fields.linkedin,3));
+  g.setAttribute('resumeMark',new THREE.BufferAttribute(fields.resume,3));
   g.setAttribute('seed',new THREE.BufferAttribute(seeds,1));
-  const weights=new THREE.Vector4(1,0,0,0);
+  const weights=new THREE.Vector4(1,0,0,0),facing=new THREE.Quaternion();
   const m=new THREE.ShaderMaterial({
     uniforms:{weights:{value:weights},visibility:{value:0},pixelScale:{value:1},clock:{value:0},pointer:{value:new THREE.Vector2()}},
     transparent:true,depthWrite:false,
     vertexShader:`
-      attribute vec3 network; attribute vec3 collaboration; attribute vec3 documentShape;
+      attribute vec3 githubMark; attribute vec3 linkedinMark; attribute vec3 resumeMark;
       attribute float seed; uniform vec4 weights; uniform float visibility; uniform float pixelScale; uniform float clock; uniform vec2 pointer;
-      varying float intensity; varying float variation;
+      varying float intensity; varying float variation; varying vec4 mode;
       void main(){
-        vec3 p=position*weights.x+network*weights.y+collaboration*weights.z+documentShape*weights.w;
-        p.xy+=.08*vec2(sin(clock*.42+seed*6.283),cos(clock*.36+seed*9.0));
-        p.xy+=pointer*.11*(.4+seed);
+        vec3 p=position*weights.x+githubMark*weights.y+linkedinMark*weights.z+resumeMark*weights.w;
+        float ripple=mix(.009,.065,weights.x);
+        p.xy+=ripple*vec2(sin(clock*.42+seed*6.283),cos(clock*.36+seed*9.0));
+        p.xy+=pointer*.07*weights.x*(.4+seed);
         vec4 mv=modelViewMatrix*vec4(p,1.);
         gl_Position=projectionMatrix*mv;
-        gl_PointSize=clamp((2.6+3.1*seed)*pixelScale*10.5/max(1.,-mv.z),1.3,9.);
-        intensity=visibility*(.39+.61*seed);variation=seed;
+        float size=dot(weights,vec4(2.75,3.0,3.25,2.45));
+        gl_PointSize=clamp((size+1.8*seed)*pixelScale*10.5/max(1.,-mv.z),1.2,7.);
+        intensity=visibility*mix(.66+.34*seed,.36+.34*seed,weights.x);
+        variation=seed;mode=weights;
       }`,
     fragmentShader:`
-      varying float intensity; varying float variation;
+      varying float intensity; varying float variation; varying vec4 mode;
       void main(){
         float r=length(gl_PointCoord-.5)*2.;
-        float a=clamp((1.-smoothstep(.10,.48,r))*.78+(1.-smoothstep(.25,1.,r))*.33,0.,1.)*intensity;
-        vec3 c=mix(vec3(.30,.53,.63),vec3(.85,.97,.96),variation);
-        gl_FragColor=vec4(c,a);
+        float a=(1.-smoothstep(.20,1.,r))*intensity;
+        vec3 low=vec3(.30,.53,.63)*mode.x+vec3(.60,.66,.69)*mode.y+vec3(.22,.49,.80)*mode.z+vec3(.64,.60,.50)*mode.w;
+        vec3 high=vec3(.85,.97,.96)*mode.x+vec3(.98,.98,.95)*mode.y+vec3(.64,.87,1.)*mode.z+vec3(1.,.93,.77)*mode.w;
+        gl_FragColor=vec4(mix(low,high,variation),a);
       }`
   });
   const points=new THREE.Points(g,m);points.frustumCulled=false;points.visible=false;points.position.set(0,2.35,.2);scene.add(points);
@@ -567,7 +571,7 @@ function buildSignal(scene){
   backdrop.dataset.signalTarget='idle';
   return {
     wake(fn){wake=fn;},
-    update(progress,dt,ratio,x,y){
+    update(progress,dt,ratio,x,y,camera){
       const v=signalVisibility(progress);
       points.visible=v>.002;
       m.uniforms.visibility.value=v;
@@ -575,9 +579,12 @@ function buildSignal(scene){
       m.uniforms.pointer.value.set(x,y);
       if(!points.visible){weights.set(1,0,0,0);backdrop.dataset.signalVisibility='0.000';return;}
       clock+=Math.min(dt,.12);m.uniforms.clock.value=clock;
-      const ease=1-Math.exp(-Math.max(dt,.016)*6);
+      const ease=1-Math.exp(-Math.max(dt,.016)*9);
       for(let i=0;i<4;i++){let n=weights.getComponent(i);const t=i===target?1:0;n+=(t-n)*ease;weights.setComponent(i,Math.abs(t-n)<.002?t:n);}
-      points.rotation.y=-.22+.12*x;
+      // Spherical artwork can rotate freely; flat brand marks face the lens.
+      // Blend the orientation continuously so logos never flip or skew.
+      facing.copy(camera.quaternion);
+      points.quaternion.setFromAxisAngle(new THREE.Vector3(0,1,0),-.22+.12*x).slerp(facing,1-weights.x);
       backdrop.dataset.signalVisibility=v.toFixed(3);
       backdrop.dataset.signalWeights=weights.toArray().map(x=>x.toFixed(3)).join(',');
     },
@@ -655,7 +662,7 @@ async function mount() {
     const closing=signalVisibility(progress);
     core.root.visible=closing<.998;
     core.root.scale.setScalar(form.scale*Math.max(.002,1-closing));
-    signal.update(progress,wallTime,resolution,ox,oy);
+    signal.update(progress,wallTime,resolution,ox,oy,camera);
     core.root.rotation.set(form.pitch,form.yaw,form.roll);
     core.rear.position.z=-.4-form.spread*.7;
     core.cradle.position.z=-.32-form.spread*.79;
