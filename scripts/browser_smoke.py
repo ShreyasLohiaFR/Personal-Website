@@ -84,6 +84,23 @@ with sync_playwright() as p:
         assert abs(form[1] - (1 if index == 2 else 0)) < .03
         assert abs(form[2] - (1 if index == 3 else 0)) < .03
         page.screenshot(path=str(ART / f"desktop-{index + 1:02}-{name}.png"), animations="disabled")
+    # The closing artwork responds to keyboard focus without changing hrefs.
+    go_chapter(page, 5)
+    page.wait_for_function("Number(document.querySelector('.world').dataset.signalVisibility) > .98")
+    assert page.locator('#model-inspector').is_hidden()
+    for label,mode,index in [('GitHub','network',1),('LinkedIn','collaboration',2),('Resume','document',3)]:
+        link=page.locator('#contact .contact-links a').filter(has_text=label)
+        link.focus()
+        page.wait_for_function("([mode,i]) => {const d=document.querySelector('.world').dataset;return d.signalTarget===mode && Number(d.signalWeights.split(',')[i])>.98}",arg=[mode,index],timeout=20000)
+        page.screenshot(path=str(ART / ('closing-'+mode+'.png')))
+    page.locator('#contact .contact-links a').last.evaluate('el => el.blur()')
+    page.mouse.move(20,20)
+    page.wait_for_function("Number(document.querySelector('.world').dataset.signalWeights.split(',')[0])>.98",timeout=20000)
+    # Actual pointer hover must work independently of keyboard focus.
+    page.locator('#contact .contact-links a').filter(has_text='GitHub').hover()
+    page.wait_for_function("Number(document.querySelector('.world').dataset.signalWeights.split(',')[1])>.98",timeout=20000)
+    page.mouse.move(20,20)
+    page.wait_for_function("Number(document.querySelector('.world').dataset.signalWeights.split(',')[0])>.98",timeout=20000)
     # Independently inspect the inner hub and confirm it settles before proceeding.
     go_chapter(page, 0)
     page.mouse.move(20, 20)
