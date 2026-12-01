@@ -98,6 +98,8 @@ with sync_playwright() as p:
     point = page.locator(".world").evaluate("el => JSON.parse(el.dataset.partPoints)['worker-1']")
     page.mouse.move(*point)
     page.wait_for_function("document.querySelector('.world').dataset.activePart === 'worker-1'", timeout=10000)
+    assert page.locator('.model-hint').is_visible()
+    assert 'Worker 1' in page.locator('.model-hint').inner_text()
     page.wait_for_function("JSON.parse(document.querySelector('.world').dataset.partStrengths || '{}')['worker-1'] > .92", timeout=15000)
     page.screenshot(path=str(ART / "interactive-worker.png"))
     page.mouse.move(20, 20)
