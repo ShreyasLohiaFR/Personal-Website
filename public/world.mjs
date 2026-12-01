@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three/three.module.min.js';
 import { cameraAt, formAt, lightingAt, advanceProgress, interludeAt } from './timeline.mjs';
 import { createInspector } from './inspect.mjs';
-import { signalPoints, signalVisibility, signalModes } from './signal.mjs';
+import { signalPoints, signalVisibility, signalModes, markDepth } from './signal.mjs';
 import { createCinema, createAtmosphericDust } from './cinema.mjs';
 import { createFoundry } from './foundry.mjs';
 import { chromaAt } from './chroma.mjs';
@@ -518,41 +518,52 @@ function fintrack(group, onTexture, rendererAnisotropy, register) {
 // A GPU-driven signal sculpture: every point travels continuously between
 // the four distributions. Link hover/focus changes weights, never the URL.
 function buildSignal(scene){
-  const {fields,seeds}=signalPoints();
+  const {fields,seeds,normals}=signalPoints();
   const g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.BufferAttribute(fields.idle,3));
   g.setAttribute('githubMark',new THREE.BufferAttribute(fields.github,3));
   g.setAttribute('linkedinMark',new THREE.BufferAttribute(fields.linkedin,3));
   g.setAttribute('resumeMark',new THREE.BufferAttribute(fields.resume,3));
   g.setAttribute('seed',new THREE.BufferAttribute(seeds,1));
-  const weights=new THREE.Vector4(1,0,0,0),facing=new THREE.Quaternion();
+  g.setAttribute('githubNormal',new THREE.BufferAttribute(normals.github,3));
+  g.setAttribute('linkedinNormal',new THREE.BufferAttribute(normals.linkedin,3));
+  g.setAttribute('resumeNormal',new THREE.BufferAttribute(normals.resume,3));
+  const weights=new THREE.Vector4(1,0,0,0),facing=new THREE.Quaternion(),angle=new THREE.Quaternion(),euler=new THREE.Euler(0,0,0,'YXZ'),up=new THREE.Vector3(0,1,0);
   const m=new THREE.ShaderMaterial({
     uniforms:{weights:{value:weights},visibility:{value:0},pixelScale:{value:1},clock:{value:0},pointer:{value:new THREE.Vector2()}},
     transparent:true,depthWrite:false,
     vertexShader:`
       attribute vec3 githubMark; attribute vec3 linkedinMark; attribute vec3 resumeMark;
+      attribute vec3 githubNormal;attribute vec3 linkedinNormal;attribute vec3 resumeNormal;
       attribute float seed; uniform vec4 weights; uniform float visibility; uniform float pixelScale; uniform float clock; uniform vec2 pointer;
-      varying float intensity; varying float variation; varying vec4 mode;
+      varying float intensity; varying float variation; varying vec4 mode;varying vec3 litNormal;varying float surfaceFront;
       void main(){
         vec3 p=position*weights.x+githubMark*weights.y+linkedinMark*weights.z+resumeMark*weights.w;
-        float ripple=mix(.009,.065,weights.x);
+        vec3 n=normalize(normalize(position)*weights.x+githubNormal*weights.y+linkedinNormal*weights.z+resumeNormal*weights.w+vec3(0.,0.,.0001));
+        litNormal=normalize(normalMatrix*n);
+        surfaceFront=n.z;
+        float ripple=mix(.004,.065,weights.x);
         p.xy+=ripple*vec2(sin(clock*.42+seed*6.283),cos(clock*.36+seed*9.0));
         p.xy+=pointer*.07*weights.x*(.4+seed);
         vec4 mv=modelViewMatrix*vec4(p,1.);
         gl_Position=projectionMatrix*mv;
-        float size=dot(weights,vec4(2.75,3.0,3.25,2.45));
-        gl_PointSize=clamp((size+1.8*seed)*pixelScale*10.5/max(1.,-mv.z),1.2,7.);
-        intensity=visibility*mix(.66+.34*seed,.36+.34*seed,weights.x);
+        float size=dot(weights,vec4(2.35,2.35,2.5,2.15));
+        gl_PointSize=clamp((size+1.2*seed)*pixelScale*10.5/max(1.,-mv.z),1.2,7.);
+        intensity=visibility*mix(.76+.24*seed,.28+.30*seed,weights.x);
         variation=seed;mode=weights;
       }`,
     fragmentShader:`
-      varying float intensity; varying float variation; varying vec4 mode;
+      varying float intensity; varying float variation; varying vec4 mode;varying vec3 litNormal;varying float surfaceFront;
       void main(){
         float r=length(gl_PointCoord-.5)*2.;
         float a=(1.-smoothstep(.20,1.,r))*intensity;
         vec3 low=vec3(.30,.53,.63)*mode.x+vec3(.60,.66,.69)*mode.y+vec3(.22,.49,.80)*mode.z+vec3(.64,.60,.50)*mode.w;
         vec3 high=vec3(.85,.97,.96)*mode.x+vec3(.98,.98,.95)*mode.y+vec3(.64,.87,1.)*mode.z+vec3(1.,.93,.77)*mode.w;
-        gl_FragColor=vec4(mix(low,high,variation),a);
+        float light=.30+.70*max(0.,dot(normalize(litNormal),normalize(vec3(-.55,.72,1.))));
+        float rim=.12*pow(1.-abs(litNormal.z),2.);
+        float surface=mix(.80,1.,smoothstep(-.1,.8,surfaceFront));
+        vec3 color=mix(low,high,variation)*(mix(light*surface+rim,1.,mode.x));
+        gl_FragColor=vec4(color,a);
       }`
   });
   const points=new THREE.Points(g,m);points.frustumCulled=false;points.visible=false;points.position.set(0,2.35,.2);scene.add(points);
@@ -581,10 +592,14 @@ function buildSignal(scene){
       clock+=Math.min(dt,.12);m.uniforms.clock.value=clock;
       const ease=1-Math.exp(-Math.max(dt,.016)*9);
       for(let i=0;i<4;i++){let n=weights.getComponent(i);const t=i===target?1:0;n+=(t-n)*ease;weights.setComponent(i,Math.abs(t-n)<.002?t:n);}
-      // Spherical artwork can rotate freely; flat brand marks face the lens.
-      // Blend the orientation continuously so logos never flip or skew.
-      facing.copy(camera.quaternion);
-      points.quaternion.setFromAxisAngle(new THREE.Vector3(0,1,0),-.22+.12*x).slerp(facing,1-weights.x);
+      // A deliberate three-quarter view exposes the depth walls and rear
+      // silhouette. Pointer parallax changes the angle without losing the mark.
+      const yaw=-.47+.24*x,pitch=.13+.14*y;
+      angle.setFromEuler(euler.set(pitch,yaw,.035));
+      facing.copy(camera.quaternion).multiply(angle);
+      points.quaternion.setFromAxisAngle(up,-.22+.12*x).slerp(facing,1-weights.x);
+      backdrop.dataset.signalAngle=yaw.toFixed(3);
+      backdrop.dataset.signalDepth=target===0?'3.54':String(markDepth[signalModes[target]]);
       backdrop.dataset.signalVisibility=v.toFixed(3);
       backdrop.dataset.signalWeights=weights.toArray().map(x=>x.toFixed(3)).join(',');
     },
