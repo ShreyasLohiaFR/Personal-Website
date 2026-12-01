@@ -83,6 +83,26 @@ with sync_playwright() as p:
         assert abs(form[1] - (1 if index == 2 else 0)) < .03
         assert abs(form[2] - (1 if index == 3 else 0)) < .03
         page.screenshot(path=str(ART / f"desktop-{index + 1:02}-{name}.png"), animations="disabled")
+    # Actual pointer raycast and accessible inspection; no synthetic selection event.
+    go_chapter(page, 2)
+    page.wait_for_function("JSON.parse(document.querySelector('.world').dataset.partPoints || '{}')['worker-1']")
+    point = page.locator(".world").evaluate("el => JSON.parse(el.dataset.partPoints)['worker-1']")
+    page.mouse.move(*point)
+    page.wait_for_function("document.querySelector('.world').dataset.activePart === 'worker-1'", timeout=10000)
+    page.screenshot(path=str(ART / "interactive-worker.png"))
+    page.mouse.move(20, 20)
+    page.locator("#model-inspector summary").click()
+    page.get_by_role("button", name="Durable queue").click()
+    page.wait_for_function("document.querySelector('.world').dataset.activePart === 'queue'")
+    assert "PostgreSQL" in page.locator("#inspect-description").inner_text()
+    page.keyboard.press("Escape")
+    go_chapter(page, 3)
+    page.locator("#model-inspector summary").click()
+    page.get_by_role("button", name="Screen", exact=True).click()
+    page.wait_for_function("document.querySelector('.world').dataset.screenView === 'login'", timeout=15000)
+    page.get_by_role("button", name="Screen", exact=True).click()
+    page.wait_for_function("document.querySelector('.world').dataset.screenView === 'register'", timeout=15000)
+    page.keyboard.press("Escape")
     # Capture the actual handoff, including reverse scroll, not just endpoints.
     for progress in (0.38, 0.71, 1.71, 2.48, 2.70, 2.77, 2.87, 3.75, 4.73):
         form = go_fraction(page, progress)
