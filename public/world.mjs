@@ -164,6 +164,39 @@ function radial(parent, count, radius, geometry, material, z, tilt=0) {
   }
   mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();parent.add(mesh);
 }
+function sweptVane() {
+  const positions=[],uv=[],indices=[],spans=12,sides=10;
+  for(let i=0;i<=spans;i++){
+    const u=i/spans, radius=.65+.91*u, sweep=.24*u*u;
+    const width=.033+.046*u, depth=.042+.025*Math.sin(Math.PI*u);
+    const twist=.70-.38*u;
+    for(let j=0;j<sides;j++){
+      const a=j*2*Math.PI/sides;
+      const y=width*Math.cos(a),z=depth*Math.sin(a);
+      positions.push(radius-1.10,sweep+y*Math.cos(twist)-z*Math.sin(twist),z*Math.cos(twist)+y*Math.sin(twist));
+      uv.push(u,j/sides);
+    }
+  }
+  for(let i=0;i<spans;i++)for(let j=0;j<sides;j++){
+    const a=i*sides+j,b=i*sides+(j+1)%sides,c=a+sides,d=b+sides;
+    indices.push(a,b,c,b,d,c);
+  }
+  // Close both ends with a fan; the hub and shroud hide the mounting faces.
+  for(let j=1;j<sides-1;j++)indices.push(0,j+1,j,spans*sides,spans*sides+j,spans*sides+j+1);
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  geometry.setIndex(indices);geometry.computeVertexNormals();
+  return geometry;
+}
+function ceramicSector(){
+  const shape=new THREE.Shape(),half=Math.PI/12-.019;
+  shape.absarc(0,0,2.17,-half,half,false);
+  shape.lineTo(1.87*Math.cos(half),1.87*Math.sin(half));
+  shape.absarc(0,0,1.87,half,-half,true);
+  shape.closePath();
+  return new THREE.ExtrudeGeometry(shape,{depth:.027,bevelEnabled:true,bevelThickness:.009,bevelSize:.008,bevelSegments:2,curveSegments:20});
+}
 function buildCore() {
   const root=new THREE.Group(), rear=new THREE.Group(), rotor=new THREE.Group(), face=new THREE.Group();
   root.add(rear,rotor,face);
@@ -174,18 +207,20 @@ function buildCore() {
   radial(rear,96,2.16,new THREE.BoxGeometry(.20,.038,.29),dark,.13,.14);
   radial(rear,48,2.34,new THREE.BoxGeometry(.09,.038,.12),materials.nickel,-.11);
   // Ceramic sectors, recessed seams, fasteners and a continuous optical track.
-  profileRing(face,[[1.68,-.09],[2.23,-.09],[2.29,-.03],[2.29,.04],[2.23,.11],[1.68,.11],[1.64,.06],[1.64,-.04],[1.68,-.09]],0,ceramic);
+  profileRing(face,[[1.68,-.09],[2.23,-.09],[2.29,-.03],[2.29,.04],[2.23,.11],[1.68,.11],[1.64,.06],[1.64,-.04],[1.68,-.09]],0,dark);
+  radial(face,12,0,ceramicSector(),ceramic,.116);
   ring(face,2.19,.024,.125,materials.nickel);
   ring(face,2.24,.012,.107,dark);
   ring(face,1.92,.008,.118,materials.nickel);
   ring(face,1.73,.018,.125,glow);
   ring(face,1.81,.025,.12,anodized);
-  radial(face,48,2.00,new THREE.BoxGeometry(.34,.013,.015),dark,.115);
-  radial(face,12,2.10,new THREE.CylinderGeometry(.045,.045,.027,20).rotateX(Math.PI/2),materials.nickel,.134);
-  radial(face,12,2.10,new THREE.BoxGeometry(.054,.012,.008),dark,.151);
+  radial(face,12,2.00,new THREE.BoxGeometry(.12,.012,.009),materials.nickel,.155);
+  radial(face,12,2.10,new THREE.CylinderGeometry(.045,.045,.027,20).rotateX(Math.PI/2),materials.nickel,.159);
+  radial(face,12,2.10,new THREE.BoxGeometry(.054,.012,.008),dark,.176);
   // Internal rotor: fins radiate around a solid machined hub.
   profileRing(rotor,[[.58,-.17],[1.54,-.17],[1.60,-.1],[1.60,.08],[1.54,.15],[.58,.15],[.58,-.17]],0,anodized);
-  radial(rotor,64,1.10,blockGeometry(.84,.045,.23),materials.nickel,.19,.13);
+  radial(rotor,44,1.10,sweptVane(),materials.nickel,.22);
+  ring(rotor,1.49,.017,.29,materials.nickel);
   radial(rotor,32,1.43,new THREE.BoxGeometry(.10,.024,.06),dark,.321);
   ring(rotor,1.56,.032,.20,materials.copper);
   ring(rotor,.65,.027,.25,glow);
@@ -197,7 +232,7 @@ function buildCore() {
   return {root,rear,rotor,face};
 }
 function landscape(scene) {
-  const g=new THREE.PlaneGeometry(46,46,160,160);g.rotateX(-Math.PI/2);
+  const g=new THREE.PlaneGeometry(46,46,104,104);g.rotateX(-Math.PI/2);
   const a=g.attributes.position;
   for(let i=0;i<a.count;i++){
     const x=a.getX(i),z=a.getZ(i),r=Math.hypot(x,z);
@@ -306,6 +341,7 @@ function mount() {
   key.shadow.radius=4;
   key.shadow.intensity=.48;
   renderer.shadowMap.type=THREE.PCFShadowMap;
+  renderer.shadowMap.autoUpdate=false;
   const rim=new THREE.DirectionalLight(0x94b3ff,2.0);
   rim.position.set(5,3,-4);scene.add(rim,rim.target);
   landscape(scene);
@@ -320,7 +356,7 @@ function mount() {
   let enabled=!reduced.matches&&!document.body.classList.contains('static');
   let firstDraw=true,resolution=1,slow=0,px=0,py=0,ox=0,oy=0;
   let reveal=null;
-  let shadows=true,qualityReduced=false;
+  let shadows=true,qualityReduced=false,shadowProgress=NaN;
   const frameSamples=[];
   const lerp=(a,b,t)=>a+(b-a)*t;
   function draw(){
@@ -346,6 +382,10 @@ function mount() {
     scene.environmentIntensity=light.environment;renderer.toneMappingExposure=light.exposure;
     for(const [i,{mesh,route}] of packets.entries()){
       mesh.position.copy(route.getPointAt((elapsed*.18+i*.19)%1));mesh.position.y+=.055;
+    }
+    // Emissive queue packets and pointer parallax do not affect the key-light shadow.
+    if(shadows&&(!Number.isFinite(shadowProgress)||Math.abs(shadowProgress-progress)>.0005)){
+      renderer.shadowMap.needsUpdate=true;shadowProgress=progress;
     }
     renderer.render(scene,camera);
     if(firstDraw){
@@ -379,6 +419,7 @@ function mount() {
     shadows=width>760&&!qualityReduced;
     renderer.shadowMap.enabled=shadows;
     key.castShadow=shadows;
+    shadowProgress=NaN;
     renderer.setPixelRatio(resolution);renderer.setSize(width,height,false);
     camera.aspect=width/Math.max(height,1);camera.fov=width<=760?43:42;camera.updateProjectionMatrix();
     dirty=true;requestFrame();
@@ -391,7 +432,7 @@ function mount() {
     // Measure only consecutive active frames, never idle periods or hidden tabs.
     if(wallTime>0){frameSamples.push(wallTime*1000);if(frameSamples.length>120)frameSamples.shift();}
     if(dt>.045)slow++;else slow=Math.max(0,slow-1);
-    if(slow>24){
+    if(slow>12){
       if(shadows){shadows=false;qualityReduced=true;renderer.shadowMap.enabled=false;key.castShadow=false;}
       else if(resolution>.78){resolution=Math.max(.75,resolution*.78);renderer.setPixelRatio(resolution);renderer.setSize(backdrop.clientWidth,backdrop.clientHeight,false);}
       slow=0;dirty=true;

@@ -141,3 +141,18 @@
    background:url("core-poster.svg") right 3% center/min(60vw,900px) auto no-repeat,#101216;
  }
 }
+
+/* Reading beats remain native document sections. Fade clipped fragments during
+   the camera handoff, but never hide focused controls or reduced-motion copy. */
+@media screen and (min-width:1051px) and (min-height:741px) and (prefers-reduced-motion:no-preference){
+ .journey.immersive:not(.standby) .chapter .copy{opacity:var(--copy-visibility,1);}
+ .journey.immersive .chapter .copy:focus-within{opacity:1;transform:none;}
+ .journey.immersive .chapter{min-height:max(840px,137svh);}
+ .journey.immersive .contact{min-height:max(700px,100svh);}
+ .journey .arrival .copy{max-width:650px;}
+ .journey .chapter .copy>p:not(.lead):not(.availability):not(.hero-role){max-width:37ch;font-size:17px;line-height:1.6;}
+ .journey .chapter .lead{max-width:24ch;}
+}
+.journey .chapter h1,.journey .chapter h2{letter-spacing:-.062em;}
+.journey .project-index a{transition:background-color .2s ease;}
+.journey .project-index a:hover{background:#ffffff08;}

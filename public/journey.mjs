@@ -1,4 +1,4 @@
-import { chapterProgress } from './timeline.mjs';
+import { chapterProgress, copyAt } from './timeline.mjs';
 
 const sections = [...document.querySelectorAll('main > section[data-chapter]')];
 const nav = [...document.querySelectorAll('nav a[href^="#"]')];
@@ -55,6 +55,7 @@ function refresh() {
   document.body.style.setProperty('--right-mask',String(right));
   for (let i=0;i<sections.length;i++) {
     sections[i].style.setProperty('--departure', i===index && i<sections.length-1 ? String(exit) : '0');
+    sections[i].style.setProperty('--copy-visibility',String(copyAt(progress,i)));
   }
   document.dispatchEvent(new CustomEvent('path:scroll', {detail: progress}));
 }
