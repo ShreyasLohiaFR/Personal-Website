@@ -596,7 +596,7 @@ function mount() {
     const dt=Math.min(wallTime,.1);last=now;elapsed+=dt;
     // Measure only consecutive active frames, never idle periods or hidden tabs.
     if(wallTime>0){frameSamples.push(wallTime*1000);if(frameSamples.length>120)frameSamples.shift();}
-    if(dt>.045)slow++;else slow=Math.max(0,slow-1);
+    if(dt>.045)slow+=wallTime>.15?3:1;else slow=Math.max(0,slow-1);
     if(slow>12){
       if(shadows){shadows=false;qualityReduced=true;renderer.shadowMap.enabled=false;key.castShadow=false;}
       else if(resolution>.78){resolution=Math.max(.75,resolution*.78);renderer.setPixelRatio(resolution);renderer.setSize(backdrop.clientWidth,backdrop.clientHeight,false);}
