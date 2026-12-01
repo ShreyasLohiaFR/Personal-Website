@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three/three.module.min.js';
-import { cameraAt, formAt, lightingAt, advanceProgress } from './timeline.mjs';
+import { cameraAt, formAt, lightingAt, advanceProgress, interludeAt } from './timeline.mjs';
 import { createInspector } from './inspect.mjs';
 import { signalPoints, signalVisibility, signalModes } from './signal.mjs';
 import { createCinema, createAtmosphericDust } from './cinema.mjs';
@@ -751,6 +751,7 @@ async function mount() {
         reveal.onfinish=()=>{reveal=null;if(enabled&&!lost)fallback.hidden=true;};
       }
     }
+    document.body.style.setProperty('--visual-glimpse',String(interludeAt(progress)));
     backdrop.dataset.position=progress.toFixed(3);
     backdrop.dataset.form=[form.spread,form.board,form.screen].map(v=>v.toFixed(3)).join(',');
     backdrop.dataset.drawCalls=String(renderer.info.render.calls);
