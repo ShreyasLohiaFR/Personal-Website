@@ -91,3 +91,25 @@ test('the core is already docked when a project has meaningful visible scale',()
    }
  }
 });
+
+
+// Deterministic, bounded positions and monotone visibility ensure the closing
+// artwork can scrub reversibly without loading external assets.
+import {signalPoints,signalModes,signalVisibility} from '../public/signal.mjs';
+test('closing signal visibility is continuous, bounded and fully revealed',()=>{
+ assert.equal(signalVisibility(4),0);
+ assert.equal(signalVisibility(5),1);
+ let prior=0;
+ for(let i=0;i<=5000;i++){const v=signalVisibility(i/1000);assert.ok(v>=prior&&v<=1);prior=v;}
+});
+test('four original signal distributions have finite deterministic positions',()=>{
+ const {fields,seeds}=signalPoints(1800),other=signalPoints(1800);
+ assert.equal(seeds.length,1800);
+ assert.deepEqual(seeds,other.seeds);
+ for(const mode of signalModes){
+  assert.equal(fields[mode].length,5400);
+  assert.ok(fields[mode].every(x=>Number.isFinite(x)&&Math.abs(x)<2.2));
+  assert.deepEqual(fields[mode],other.fields[mode]);
+ }
+ for(const mode of signalModes.slice(1))assert.notDeepEqual(fields[mode],fields.idle);
+});
