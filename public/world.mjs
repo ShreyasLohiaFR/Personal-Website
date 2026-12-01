@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three/three.module.min.js';
-import { cameraAt, formAt } from './timeline.mjs';
+import { cameraAt, formAt, lightingAt } from './timeline.mjs';
 
 const canvas = document.querySelector('#world-canvas');
 const backdrop = document.querySelector('.world');
@@ -59,7 +59,7 @@ function brushedSurface() {
   return texture;
 }
 materials.nickel.roughnessMap=brushedSurface();
-materials.nickel.roughness=.83;
+materials.nickel.roughness=.96;
 materials.nickel.anisotropy=.58;
 materials.nickel.anisotropyRotation=Math.PI/2;
 
@@ -139,7 +139,7 @@ function surfaceTexture() {
 }
 const micro=surfaceTexture();
 materials.nickel.bumpMap=micro;materials.nickel.bumpScale=.013;
-const ceramic=new THREE.MeshPhysicalMaterial({color:0xd5d8d3,roughness:.29,metalness:.13,clearcoat:.35,clearcoatRoughness:.28,bumpMap:micro,bumpScale:.009});
+const ceramic=new THREE.MeshPhysicalMaterial({color:0xbcc3c5,roughness:.40,metalness:.15,clearcoat:.25,clearcoatRoughness:.32,bumpMap:micro,bumpScale:.009});
 const dark=new THREE.MeshStandardMaterial({color:0x171d26,metalness:.55,roughness:.38,bumpMap:micro,bumpScale:.018});
 const anodized=new THREE.MeshPhysicalMaterial({color:0x3150a0,metalness:.78,roughness:.32,clearcoat:.4});
 const glow=new THREE.MeshStandardMaterial({color:0xa9beff,emissive:0x426df5,emissiveIntensity:1.25,roughness:.45,metalness:.12});
@@ -176,6 +176,8 @@ function buildCore() {
   // Ceramic sectors, recessed seams, fasteners and a continuous optical track.
   profileRing(face,[[1.68,-.09],[2.23,-.09],[2.29,-.03],[2.29,.04],[2.23,.11],[1.68,.11],[1.64,.06],[1.64,-.04],[1.68,-.09]],0,ceramic);
   ring(face,2.19,.024,.125,materials.nickel);
+  ring(face,2.24,.012,.107,dark);
+  ring(face,1.92,.008,.118,materials.nickel);
   ring(face,1.73,.018,.125,glow);
   ring(face,1.81,.025,.12,anodized);
   radial(face,48,2.00,new THREE.BoxGeometry(.34,.013,.015),dark,.115);
@@ -183,7 +185,8 @@ function buildCore() {
   radial(face,12,2.10,new THREE.BoxGeometry(.054,.012,.008),dark,.151);
   // Internal rotor: fins radiate around a solid machined hub.
   profileRing(rotor,[[.58,-.17],[1.54,-.17],[1.60,-.1],[1.60,.08],[1.54,.15],[.58,.15],[.58,-.17]],0,anodized);
-  radial(rotor,64,1.10,new THREE.BoxGeometry(.84,.045,.23),materials.nickel,.19,.13);
+  radial(rotor,64,1.10,blockGeometry(.84,.045,.23),materials.nickel,.19,.13);
+  radial(rotor,32,1.43,new THREE.BoxGeometry(.10,.024,.06),dark,.321);
   ring(rotor,1.56,.032,.20,materials.copper);
   ring(rotor,.65,.027,.25,glow);
   profileRing(rotor,[[0,-.19],[.59,-.19],[.67,-.11],[.67,.18],[.59,.29],[0,.29]],0,dark);
@@ -289,19 +292,36 @@ function mount() {
   const scene=new THREE.Scene();scene.background=new THREE.Color(0x101216);
   scene.fog=new THREE.FogExp2(0x101216,.035);
   const env=studio(renderer);scene.environment=env.texture;scene.environmentIntensity=.85;
-  scene.add(new THREE.HemisphereLight(0xe4e8ef,0x252831,.85));
+  const fill=new THREE.HemisphereLight(0xe4e8ef,0x252831,.43);
+  scene.add(fill);
   const key=new THREE.DirectionalLight(0xffe9d3,2.65);
   key.position.set(-4.5,7.5,6);scene.add(key,key.target);
+  key.target.position.set(0,1.2,0);
+  key.castShadow=true;
+  key.shadow.mapSize.set(1024,1024);
+  Object.assign(key.shadow.camera,{left:-5.8,right:5.8,top:5.8,bottom:-5.8,near:.5,far:22});
+  key.shadow.camera.updateProjectionMatrix();
+  key.shadow.normalBias=.026;
+  key.shadow.bias=-.00012;
+  key.shadow.radius=4;
+  key.shadow.intensity=.48;
+  renderer.shadowMap.type=THREE.PCFShadowMap;
   const rim=new THREE.DirectionalLight(0x94b3ff,2.0);
   rim.position.set(5,3,-4);scene.add(rim,rim.target);
   landscape(scene);
   const core=buildCore();scene.add(core.root);
   const board=new THREE.Group(), display=new THREE.Group();scene.add(board,display);
   const packets=nexus(board);fintrack(display,()=>{dirty=true;requestFrame();});
+  for(const root of [core.root,board,display])root.traverse(o=>{
+    if(o.isMesh && !o.material.isMeshBasicMaterial){o.castShadow=true;o.receiveShadow=true;}
+  });
   const camera=new THREE.PerspectiveCamera(42,1,.1,60);
   let frame=0,last=0,elapsed=0,progress=0,desired=0,dirty=true,lost=false;
   let enabled=!reduced.matches&&!document.body.classList.contains('static');
   let firstDraw=true,resolution=1,slow=0,px=0,py=0,ox=0,oy=0;
+  let reveal=null;
+  let shadows=true,qualityReduced=false;
+  const frameSamples=[];
   const lerp=(a,b,t)=>a+(b-a)*t;
   function draw(){
     const mobile=innerWidth<=760,pose=cameraAt(progress,mobile),form=formAt(progress);
@@ -320,22 +340,45 @@ function mount() {
     display.visible=form.screen>.005;display.scale.setScalar(Math.max(.005,form.screen));
     display.position.set(0,lerp(-.25,.45,form.screen),lerp(-1.2,.45,form.screen));
     display.rotation.y=lerp(.5,-.06,form.screen);
-    key.position.set(lerp(-5,-2,form.screen),7.5,5.5);
-    rim.intensity=lerp(2.0,.75,form.screen);
+    const light=lightingAt(progress);
+    key.position.set(...light.key);
+    key.intensity=light.intensity;rim.intensity=light.rim;fill.intensity=light.fill;
+    scene.environmentIntensity=light.environment;renderer.toneMappingExposure=light.exposure;
     for(const [i,{mesh,route}] of packets.entries()){
       mesh.position.copy(route.getPointAt((elapsed*.18+i*.19)%1));mesh.position.y+=.055;
     }
     renderer.render(scene,camera);
-    if(firstDraw){firstDraw=false;canvas.hidden=false;fallback.hidden=true;}
+    if(firstDraw){
+      firstDraw=false;
+      canvas.hidden=false;
+      if(reduced.matches||!canvas.animate){fallback.hidden=true;}
+      else{
+        // Keep the poster behind the first completed frame until its fade finishes.
+        reveal=canvas.animate([{opacity:0},{opacity:1}],{duration:420,easing:'cubic-bezier(.2,.7,.2,1)'});
+        reveal.onfinish=()=>{reveal=null;if(enabled&&!lost)fallback.hidden=true;};
+      }
+    }
     backdrop.dataset.position=progress.toFixed(3);
     backdrop.dataset.form=[form.spread,form.board,form.screen].map(v=>v.toFixed(3)).join(',');
     backdrop.dataset.drawCalls=String(renderer.info.render.calls);
+    backdrop.dataset.triangles=String(renderer.info.render.triangles);
+    backdrop.dataset.shadows=String(renderer.shadowMap.enabled);
+    backdrop.dataset.pixelRatio=resolution.toFixed(2);
+    if(frameSamples.length>=8){
+      const sorted=[...frameSamples].sort((a,b)=>a-b);
+      backdrop.dataset.frameP50=sorted[Math.floor((sorted.length-1)*.5)].toFixed(1);
+      backdrop.dataset.frameP95=sorted[Math.floor((sorted.length-1)*.95)].toFixed(1);
+      backdrop.dataset.frameSamples=String(sorted.length);
+    }
     dirty=false;
   }
   function resize(){
     if(lost)return;
     const {width,height}=backdrop.getBoundingClientRect(),budget=width<=760?1050000:5200000;
     resolution=Math.min(devicePixelRatio||1,width<=760?1.4:2,Math.sqrt(budget/Math.max(1,width*height)));
+    shadows=width>760&&!qualityReduced;
+    renderer.shadowMap.enabled=shadows;
+    key.castShadow=shadows;
     renderer.setPixelRatio(resolution);renderer.setSize(width,height,false);
     camera.aspect=width/Math.max(height,1);camera.fov=width<=760?43:42;camera.updateProjectionMatrix();
     dirty=true;requestFrame();
@@ -345,8 +388,15 @@ function mount() {
     frame=0;if(!enabled||document.hidden||lost){last=0;return;}
     const wallTime=last?Math.max(0,(now-last)/1000):0;
     const dt=Math.min(wallTime,.1);last=now;elapsed+=dt;
+    // Measure only consecutive active frames, never idle periods or hidden tabs.
+    if(wallTime>0){frameSamples.push(wallTime*1000);if(frameSamples.length>120)frameSamples.shift();}
     if(dt>.045)slow++;else slow=Math.max(0,slow-1);
-    if(slow>24&&resolution>.78){resolution=Math.max(.75,resolution*.78);renderer.setPixelRatio(resolution);renderer.setSize(backdrop.clientWidth,backdrop.clientHeight,false);slow=0;dirty=true;}
+    if(slow>24){
+      if(shadows){shadows=false;qualityReduced=true;renderer.shadowMap.enabled=false;key.castShadow=false;}
+      else if(resolution>.78){resolution=Math.max(.75,resolution*.78);renderer.setPixelRatio(resolution);renderer.setSize(backdrop.clientWidth,backdrop.clientHeight,false);}
+      slow=0;dirty=true;
+    }
+    if(firstDraw)progress=desired;
     const delta=desired-progress,ease=1-Math.exp(-Math.max(wallTime,.016)*11);
     progress+=delta*ease;if(Math.abs(delta)<.001)progress=desired;
     ox+=(px-ox)*ease;oy+=(py-oy)*ease;
@@ -356,7 +406,9 @@ function mount() {
     if(moving||queueActive)requestFrame();else last=0;
   }
   function setMotion(value){
-    enabled=!!value&&!lost;canvas.hidden=!enabled||firstDraw;fallback.hidden=enabled&&!firstDraw;
+    enabled=!!value&&!lost;
+    if(!enabled&&reveal){reveal.cancel();reveal=null;}
+    canvas.hidden=!enabled||firstDraw;fallback.hidden=enabled&&!firstDraw&&!reveal;
     if(!enabled){cancelAnimationFrame(frame);frame=last=0;return;}
     dirty=true;requestFrame();
   }

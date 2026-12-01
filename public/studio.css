@@ -107,3 +107,37 @@
 
 .journey .about .about-stack{border-top:1px solid var(--line);padding-top:18px;line-height:1.65;}
 @media(max-width:760px){.journey.immersive .about .chapter-inner{min-height:max(760px,100svh);padding-bottom:300px;}}
+
+/* A single atmospheric mask spans the viewport. No section-to-section seams. */
+@media screen and (min-width:761px) and (prefers-reduced-motion:no-preference) {
+  .journey.immersive .chapter,.journey.immersive .chapter.reverse { background:transparent; }
+  .journey.immersive .world-vignette::before,.journey.immersive .world-vignette::after {
+    content:"";position:absolute;inset:0;pointer-events:none;
+  }
+  .journey.immersive .world-vignette::before {
+    background:linear-gradient(90deg,#101216fa 0%,#101216e0 24%,#10121699 39%,#10121618 55%,transparent 72%);
+    opacity:calc(1 - var(--right-mask,0));
+  }
+  .journey.immersive .world-vignette::after {
+    background:linear-gradient(270deg,#101216fa 0%,#101216e0 24%,#10121699 39%,#10121618 55%,transparent 72%);
+    opacity:var(--right-mask,0);
+  }
+  /* Retain legibility even while the camera crosses the center. */
+  .journey.immersive .copy { text-shadow:0 2px 16px #101216b3; }
+  .journey.immersive .button.primary { text-shadow:none; }
+  .journey.immersive .copy::after {
+    content:"";position:absolute;inset:-30px -40px;z-index:-1;
+    background:radial-gradient(ellipse at 40% 50%,#10121665,transparent 74%);pointer-events:none;
+  }
+  .journey.immersive .reverse .copy::after { background:radial-gradient(ellipse at 60% 50%,#10121665,transparent 74%); }
+}
+
+/* Contain decorative light masks without introducing a horizontal scroll area.
+   Unlike overflow:hidden, clip does not create a sticky scroll container. */
+.journey main { overflow-x:clip; }
+@media screen and (min-width:761px) {
+ .journey.immersive .chapter .copy::after { inset:-24px 0; }
+ .journey.immersive[data-chapter="0"] .world-fallback {
+   background:url("core-poster.svg") right 3% center/min(60vw,900px) auto no-repeat,#101216;
+ }
+}

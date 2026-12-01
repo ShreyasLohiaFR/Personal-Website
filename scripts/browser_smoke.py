@@ -9,7 +9,7 @@ CHAPTERS = ["arrival", "work", "nexus", "fintrack", "about", "contact"]
 
 def width_ok(page, width, height):
     page.set_viewport_size({"width": width, "height": height})
-    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), width
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), (width, page.evaluate("""() => Array.from(document.querySelectorAll('main *')).filter(e=>e.getBoundingClientRect().right>innerWidth+1).slice(0,10).map(e=>[e.tagName,e.className,e.getBoundingClientRect().right])"""))
 
 def go_chapter(page, index):
     page.evaluate("""id => {
@@ -62,12 +62,13 @@ with sync_playwright() as p:
     page.get_by_role("button", name="Start 3D").click()
     page.wait_for_selector('.world[data-renderer="webgl"]', timeout=20000)
     page.wait_for_selector("#world-canvas", state="visible", timeout=20000)
-    assert page.locator(".world-fallback").is_hidden()
+    page.wait_for_selector(".world-fallback", state="hidden", timeout=10000)
     assert "Shreyas" in page.locator("h1").inner_text()
     assert page.get_by_role("link", name="View resume").get_attribute("href") == "resume.pdf"
     assert page.locator("#world-canvas").count() == 1
     assert page.locator("main > section[data-chapter]").count() == 6
     assert page.locator(".scene-label, .chapter-foot, .chapter-rail").count() == 0
+    assert page.locator("#arrival").evaluate("el => getComputedStyle(el).backgroundImage") == "none"
     assert page.locator("#about .about-stack").count() == 1
     page.evaluate("document.fonts.ready")
     page.locator(".project-index").scroll_into_view_if_needed()
@@ -84,6 +85,9 @@ with sync_playwright() as p:
     # Capture the actual handoff, including reverse scroll, not just endpoints.
     for progress in (0.57, 1.57, 2.40, 2.57, 2.77, 3.57, 4.57):
         form = go_fraction(page, progress)
+        mask = float(page.locator("body").evaluate("el => el.style.getPropertyValue('--right-mask')"))
+        assert 0 <= mask <= 1
+        if progress == 2.57: assert 0 < mask < 1
         assert not (form[1] > .005 and form[2] > .005), (progress, form)
         page.screenshot(path=str(ART / f"transition-{progress:.2f}.png"))
     before = go_fraction(page, 2.57)
@@ -92,6 +96,9 @@ with sync_playwright() as p:
     assert all(abs(a-b)<.13 for a,b in zip(before, after)), (before, after)
     go_chapter(page, 0)
     assert int(page.locator(".world").get_attribute("data-draw-calls")) > 0
+    assert int(page.locator(".world").get_attribute("data-triangles")) > 0
+    assert float(page.locator(".world").get_attribute("data-pixel-ratio")) > 0
+    print("Active rendering diagnostics (software-rendered CI, not physical-device FPS):", page.locator(".world").evaluate("el => Object.fromEntries(Object.entries(el.dataset))"), flush=True)
     audit(page)
     page.get_by_role("button", name="Pause motion").click()
     assert page.locator("#world-canvas").is_hidden()
