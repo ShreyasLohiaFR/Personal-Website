@@ -252,3 +252,30 @@
  .journey .contact h2{font-size:clamp(65px,6.5vw,110px);}
  .journey .project-index a{grid-template-columns:minmax(98px,142px) minmax(0,1fr) 20px;gap:18px;}
 }
+
+
+/* A compact native disclosure keeps every primary destination reachable on
+   narrow screens. The quick recruiter route remains one tap away. */
+.journey .mobile-tools{display:none;}
+.journey .contact-links a:hover{padding-inline:0;}
+.journey .contact-links a:focus-visible{background:#ffffff09;}
+@media(max-width:760px){
+ .journey .nav-inner{flex-wrap:nowrap;gap:10px;padding-block:8px;}
+ .journey .desktop-nav{display:none;}
+ .journey .mobile-tools{display:flex;align-items:center;gap:12px;font-size:12px;}
+ .journey .mobile-tools .quick-mobile{display:inline-flex;align-items:center;min-height:44px;white-space:nowrap;}
+ .journey .mobile-menu{position:relative;}
+ .journey .mobile-menu summary{list-style:none;display:flex;align-items:center;gap:9px;min-height:44px;box-sizing:border-box;padding:0 13px;border:1px solid #ffffff38;border-radius:100px;cursor:pointer;white-space:nowrap;}
+ .journey .mobile-menu summary::-webkit-details-marker{display:none;}
+ .journey .mobile-menu summary span{width:10px;height:10px;position:relative;}
+ .journey .mobile-menu summary span::before,.journey .mobile-menu summary span::after{content:"";position:absolute;background:currentColor;left:0;top:4px;width:10px;height:1px;}
+ .journey .mobile-menu summary span::after{transform:rotate(90deg);transition:transform .18s ease;}
+ .journey .mobile-menu[open] summary span::after{transform:rotate(0deg);}
+ .journey .mobile-menu nav{position:absolute;right:0;top:calc(100% + 12px);display:flex;flex-direction:column;align-items:stretch;gap:0;width:min(250px,calc(100vw - 40px));padding:7px 14px;border:1px solid #ffffff29;border-radius:12px;background:#161a21;box-shadow:0 12px 40px #0006;}
+ .journey .mobile-menu nav a,.journey .mobile-menu nav a[href="#about"],.journey .mobile-menu nav a[href="#contact"]{display:flex;align-items:center;justify-content:space-between;min-height:48px;border-bottom:1px solid #ffffff14;font-size:14px;}
+ .journey .mobile-menu nav a:last-child{border-bottom:0;}
+ .journey .view-tools button,.journey #model-inspector summary{box-sizing:border-box;min-height:44px;display:flex;align-items:center;}
+ .journey .view-tools button[hidden],.journey #model-inspector[hidden]{display:none;}
+ .journey .view-tools{gap:4px;bottom:max(12px,env(safe-area-inset-bottom));}
+}
+@media(max-width:350px){.journey .mobile-tools{gap:8px;}.journey .mobile-menu summary{padding-inline:10px;}}
