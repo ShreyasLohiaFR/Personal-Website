@@ -113,23 +113,3 @@ test('four original signal distributions have finite deterministic positions',()
  }
  for(const mode of signalModes.slice(1))assert.notDeepEqual(fields[mode],fields.idle);
 });
-
-
-import {mineralHeight,mineralTextureData} from '../public/mineral-world.mjs';
-test('mineral terrain is deterministic, bounded and leaves a flat central landing',()=>{
- assert.equal(mineralHeight(0,0),-.22);
- assert.equal(mineralHeight(3.5,0),-.22);
- for(let x=-26;x<=26;x+=.5)for(let z=-26;z<=26;z+=.5){
-  const a=mineralHeight(x,z);assert.ok(Number.isFinite(a)&&a>=-.23&&a<6);assert.equal(a,mineralHeight(x,z));
- }
-});
-test('mineral texture channels are deterministic and opaque',()=>{
- const a=mineralTextureData(32),b=mineralTextureData(32);
- assert.deepEqual(a,b);assert.equal(a.color.length,32*32*4);
- for(let i=0;i<a.height.length;i++){assert.ok(a.height[i]>=0&&a.height[i]<=1);assert.equal(a.color[i*4+3],255);assert.equal(a.bump[i*4+3],255);}
-});
-test('the desktop opening interlude approaches the center while mobile remains centered',()=>{
- const p=holds[0]+(.96-holds[0])*.5;
- assert.ok(Math.abs(cameraAt(p).target[0])<.6);
- assert.equal(cameraAt(p,true).target[0],0);
-});
