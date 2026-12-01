@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {cameraAt,chapterProgress,poses,forms,formAt,lightingAt,copyAt,holds,rightMaskAt} from '../public/timeline.mjs';
+import {cameraAt,chapterProgress,poses,forms,formAt,lightingAt,copyAt,holds,rightMaskAt,cinematicEase,advanceProgress} from '../public/timeline.mjs';
 test('progress respects uneven chapter heights and clamps',()=>{
  const s=[0,700,1700,2400,3300,4200];
  assert.equal(chapterProgress(-100,s),0);assert.equal(chapterProgress(700,s),1);
@@ -45,4 +45,38 @@ test('project reading holds keep both camera and assembly still',()=>{
  }
  assert.ok(holds[2]>holds[0]&&holds[3]>holds[0]);
  assert.equal(rightMaskAt(2.49),0);assert.equal(rightMaskAt(3),1);assert.equal(rightMaskAt(4),0);assert.ok(rightMaskAt(2.80)>0&&rightMaskAt(2.80)<1);
+});
+
+
+test('cinematic motion is monotone with a restrained peak speed and flat endpoints',()=>{
+ assert.equal(cinematicEase(0),0);assert.equal(cinematicEase(1),1);
+ const step=.0001;
+ let peak=0;
+ for(let i=0;i<10000;i++){
+  const speed=(cinematicEase((i+1)*step)-cinematicEase(i*step))/step;
+  assert.ok(speed>=-1e-8);peak=Math.max(peak,speed);
+ }
+ assert.ok(peak<1.29, String(peak));
+ assert.ok(cinematicEase(step)/step<.001);
+ assert.ok((1-cinematicEase(1-step))/step<.001);
+});
+test('fast wheel bursts settle without overshoot or direction reversal',()=>{
+ for(const rate of [30,60,120]){
+   let p=0;
+   for(let i=0;i<rate*5;i++){
+     const next=advanceProgress(p,5,1/rate);
+     assert.ok(next>=p&&next<=5&&next-p<=2.2/rate+1e-9);p=next;
+   }
+   assert.equal(p,5);
+   for(let i=0;i<rate*5;i++){
+     const next=advanceProgress(p,0,1/rate);
+     assert.ok(next<=p&&next>=0&&p-next<=2.2/rate+1e-9);p=next;
+   }
+   assert.equal(p,0);
+ }
+});
+test('project handoff includes a fully separated middle composition',()=>{
+ const mid=2+holds[2]+(.96-holds[2])*.5;
+ const f=formAt(mid);
+ assert.equal(f.board,0);assert.equal(f.screen,0);assert.ok(f.spread>.8);
 });

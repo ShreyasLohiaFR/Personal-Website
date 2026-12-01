@@ -25,30 +25,54 @@ export function chapterProgress(scroll,starts){
 // Important project chapters get longer reading holds than the introduction.
 export const holds=Object.freeze([.38,.40,.49,.49,.40,1]);
 const smooth=x=>{const t=clamp(x,0,1);return t*t*(3-2*t);};
+// Integrated smoothstep velocity: gentle acceleration, a long constant-speed
+// dolly, and gentle braking. Peak speed is 1.28x rather than quintic's 1.875x.
+export function cinematicEase(value){
+ const u=clamp(value,0,1),r=.22,normal=1-r;
+ const ramp=x=>{const z=x/r;return r*(z*z*z-.5*z*z*z*z)/normal;};
+ if(u<r)return ramp(u);
+ if(u>1-r)return 1-ramp(1-u);
+ return (u-r*.5)/normal;
+}
+// Limit the rate of visual motion during fast wheel bursts, independently of
+// native scrolling. A low-pass response settles without oscillating or overshoot.
+export function advanceProgress(current,target,seconds){
+ const dt=clamp(seconds,0,.12),delta=target-current;
+ if(Math.abs(delta)<.001)return target;
+ const move=Math.min(Math.abs(delta)*(1-Math.exp(-5.5*dt)),2.2*dt);
+ return current+Math.sign(delta)*move;
+}
 function shot(progress){
  const p=clamp(progress,0,poses.length-1),a=Math.floor(p),b=Math.min(a+1,poses.length-1);
  const hold=holds[a];
  const u=a===b?0:clamp((p-a-hold)/(.96-hold),0,1);
- // Zero velocity and acceleration at either end: reversible, no cut or jump.
- const t=clamp(u*u*u*(u*(u*6-15)+10),0,1);
- return {a,b,t};
+ // Zero velocity and acceleration at either end, with an even middle pace.
+ const t=cinematicEase(u);
+ return {a,b,t,u};
 }
 export function cameraAt(progress,mobile=false){
  const {a,b,t}=shot(progress);
  const camera=poses[a].camera.map((v,i)=>mix(v,poses[b].camera[i],t));
  const target=poses[a].target.map((v,i)=>mix(v,poses[b].target[i],t));
+ // A restrained pullback and lift reveal the connected object during handoffs,
+ // with zero displacement and velocity at each authored composition.
+ const arc=16*t*t*(1-t)*(1-t);
+ camera[1]+=(a===2?.38:.18)*arc;
+ camera[2]+=(a===2?.75:.32)*arc;
  if(mobile){target[0]=0;camera[0]*=.35;camera[2]+=1.1;}
  return {camera,target};
 }
 export function formAt(progress){
- const {a,b,t}=shot(progress);
+ const {a,b,t,u}=shot(progress);
  const interpolate=(from,to,p)=>Object.fromEntries(Object.keys(from).map(key=>[key,mix(from[key],to[key],p)]));
  // The board retracts fully before the display emerges. Both are never staged on top of each other.
  if(a===2&&b===3){
    const middle={spread:.86,board:0,screen:0,scale:.8,lift:2.65,yaw:.1,pitch:.11,roll:.02,turn:.98};
-   const u=t<.5?t*2:(t-.5)*2;
-   const eased=clamp(u*u*(3-2*u),0,1);
-   return t<.5?interpolate(forms[a],middle,eased):interpolate(middle,forms[b],eased);
+   // Two equal-duration moves with a brief, fully revealed sculpture beat.
+   // Use raw shot time rather than nesting eases (which compressed motion).
+   if(u<=.47)return interpolate(forms[a],middle,cinematicEase(u/.47));
+   if(u>=.53)return interpolate(middle,forms[b],cinematicEase((u-.53)/.47));
+   return {...middle};
  }
  return interpolate(forms[a],forms[b],t);
 }

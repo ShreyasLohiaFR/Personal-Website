@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three/three.module.min.js';
-import { cameraAt, formAt, lightingAt } from './timeline.mjs';
+import { cameraAt, formAt, lightingAt, advanceProgress } from './timeline.mjs';
 import { createInspector } from './inspect.mjs';
 
 const canvas = document.querySelector('#world-canvas');
@@ -384,11 +384,23 @@ function fintrack(group, onTexture, rendererAnisotropy, register) {
   screen.position.z=.100;
   display.add(screen);
   group.add(display);
-  // The mount stays behind the glass, rather than crossing the screenshot.
-  box(group,0,.89,-.62,.20,.88,.19,materials.nickel);
-  box(group,0,1.30,-.59,.48,.36,.12,materials.graphite);
-  box(group,0,.46,-.49,1.68,.09,1.03,materials.nickel);
-  box(group,0,.41,-.49,1.60,.026,.95,materials.carbon);
+  // The independent stand includes a stepped foot, recessed upright and pivot.
+  const stand=new THREE.Group();group.add(stand);
+  box(stand,0,.89,-.62,.24,.88,.22,materials.nickel);
+  box(stand,0,.89,-.493,.115,.70,.026,materials.graphite);
+  box(stand,0,1.30,-.59,.52,.36,.15,materials.graphite);
+  box(stand,0,.46,-.49,1.68,.09,1.03,materials.nickel);
+  box(stand,0,.41,-.49,1.60,.026,.95,materials.carbon);
+  box(stand,0,.517,-.49,1.27,.018,.72,materials.graphite);
+  const hinge=new THREE.Mesh(new THREE.CylinderGeometry(.125,.125,.58,32).rotateZ(Math.PI/2),materials.nickel);
+  hinge.position.set(0,1.37,-.55);stand.add(hinge);
+  for(const x of [-.30,.30]){
+    const cap=new THREE.Mesh(new THREE.CylinderGeometry(.088,.088,.028,24).rotateZ(Math.PI/2),materials.carbon);
+    cap.position.set(x,1.37,-.55);stand.add(cap);
+  }
+  batch(stand,new THREE.CylinderGeometry(.028,.028,.014,12),materials.nickel,[[-.59,.527,-.73],[.59,.527,-.73],[-.59,.527,-.25],[.59,.527,-.25]]);
+  // A small adjustable tilt reveals the hinge without obscuring the real screenshot.
+  register({id:'stand',label:'Display stand',description:'A stepped base and machined pivot support the conceptual display; inspect to reveal its tilt.',chapter:3,root:stand,anchor:[0,.48,-.49],motion:amount=>{display.rotation.x=-.055*amount;}});
   const ventPositions=[];
   for(let i=0;i<28;i++)ventPositions.push([-1.62+i*.12,-1.31,-.149]);
   batch(display,new THREE.BoxGeometry(.06,.014,.009),materials.carbon,ventPositions);
@@ -461,6 +473,8 @@ function mount() {
   let shadows=true,qualityReduced=false,shadowProgress=NaN;
   const frameSamples=[];
   const lerp=(a,b,t)=>a+(b-a)*t;
+  const routeParts=[['input','queue'],['queue','worker-1'],['queue','worker-2'],['worker-1','result'],['worker-2','result']];
+  const baseRoute=new THREE.Color(0x759bff),brightRoute=new THREE.Color(0xb2d5ff);
   const inspect=createInspector(THREE,{parts,scene,camera,backdrop,request:()=>{dirty=true;requestFrame();}});
   function draw(wallTime=0){
     const mobile=innerWidth<=760,pose=cameraAt(progress,mobile),form=formAt(progress);
@@ -485,9 +499,8 @@ function mount() {
     scene.environmentIntensity=light.environment;renderer.toneMappingExposure=light.exposure;
     inspect.update(progress,desired,form,wallTime);
     // Different components emphasize their own conceptual job routes.
-    const routeParts=[['input','queue'],['queue','worker-1'],['queue','worker-2'],['worker-1','result'],['worker-2','result']];
-    const baseRoute=new THREE.Color(0x759bff),brightRoute=new THREE.Color(0xb2d5ff);
-    for(const [i,packet] of packets.entries()){
+    // Skip off-stage packet work and reuse color objects across frames.
+    if(board.visible)for(const [i,packet] of packets.entries()){
       const {mesh,route,routeMaterial}=packet;
       const response=Math.max(...routeParts[i].map(id=>inspect.strength(id)));
       packet.phase=(packet.phase+Math.min(wallTime,.1)*(.18+.24*response))%1;
@@ -552,8 +565,8 @@ function mount() {
       slow=0;dirty=true;
     }
     if(firstDraw)progress=desired;
-    const delta=desired-progress,ease=1-Math.exp(-Math.max(wallTime,.016)*11);
-    progress+=delta*ease;if(Math.abs(delta)<.001)progress=desired;
+    const delta=desired-progress,ease=1-Math.exp(-Math.max(wallTime,.016)*7);
+    progress=advanceProgress(progress,desired,wallTime||1/60);
     ox+=(px-ox)*ease;oy+=(py-oy)*ease;
     const moving=Math.abs(delta)>.001||Math.abs(px-ox)>.01||Math.abs(py-oy)>.01;
     const queueActive=formAt(progress).board>.65;

@@ -2,6 +2,26 @@
 export function createInspector(THREE,{parts,scene,camera,backdrop,request}){
  const panel=document.querySelector('#model-inspector'),buttons=document.querySelector('#inspect-parts'),description=document.querySelector('#inspect-description');
  const ray=new THREE.Raycaster(),ndc=new THREE.Vector2(),accent=new THREE.Color(0x86a8ff);
+ // A small, non-intercepting hover caption makes the physical parts discoverable.
+ // Keyboard and touch continue to use the native accessible inspector.
+ const hint=document.createElement('div');hint.className='model-hint';hint.hidden=true;
+ hint.setAttribute('aria-hidden','true');
+ const hintName=document.createElement('strong'),hintAction=document.createElement('span');
+ hint.append(hintName,hintAction);document.body.append(hint);
+ let hinted=null;
+ function showHint(part){
+   if(!part||!pointer||!enabled){hint.hidden=true;hinted=null;return;}
+   if(hinted!==part.id){
+     hintName.textContent=part.label;
+     hintAction.textContent=part.activate?'Click to change view':'Click to inspect';
+     hinted=part.id;
+   }
+   hint.hidden=false;
+   const w=hint.offsetWidth,h=hint.offsetHeight;
+   const x=Math.min(Math.max(12,pointer[0]+20),innerWidth-w-12);
+   const y=pointer[1]+22+h<innerHeight-12?pointer[1]+22:Math.max(12,pointer[1]-h-18);
+   hint.style.transform='translate3d('+x+'px,'+y+'px,0)';
+ }
  let enabled=false,chapter=null,available=[],hover=null,pinned=null,pointer=null,down=null,dirtyPick=true,active=null,changed=false;
  for(const part of parts){
    const meshes=[],materials=new Map();
@@ -52,7 +72,7 @@ export function createInspector(THREE,{parts,scene,camera,backdrop,request}){
    const result=ray.intersectObjects(meshes,false)[0];
    return result?available.find(p=>p.meshes.includes(result.object))||null:null;
  }
- function clear(){hover=null;pinned=null;pointer=null;down=null;dirtyPick=true;delete document.body.dataset.modelHot;updateButtons();request();}
+ function clear(){hover=null;pinned=null;pointer=null;down=null;dirtyPick=true;showHint(null);delete document.body.dataset.modelHot;updateButtons();request();}
  addEventListener('pointermove',event=>{
    if(!enabled||event.pointerType==='touch')return;
    pointer=blocked(event.target)?null:[event.clientX,event.clientY];dirtyPick=true;request();
@@ -85,6 +105,7 @@ export function createInspector(THREE,{parts,scene,camera,backdrop,request}){
      if(dirtyPick){hover=pointer&&enabled?hit(...pointer)?.id||null:null;dirtyPick=false;}
      active=enabled?(hover||pinned):null;
      if(hover)document.body.dataset.modelHot=hover;else delete document.body.dataset.modelHot;
+     showHint(available.find(p=>p.id===hover));
      backdrop.dataset.activePart=active||'';
      const rect=backdrop.getBoundingClientRect(),points={};
      for(const part of available){
