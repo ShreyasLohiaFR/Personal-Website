@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three/three.module.min.js';
-import { cameraAt, formAt, lightingAt } from './timeline.mjs';
+import { cameraAt, formAt, lightingAt, advanceProgress } from './timeline.mjs';
 import { createInspector } from './inspect.mjs';
 
 const canvas = document.querySelector('#world-canvas');
@@ -565,8 +565,8 @@ function mount() {
       slow=0;dirty=true;
     }
     if(firstDraw)progress=desired;
-    const delta=desired-progress,ease=1-Math.exp(-Math.max(wallTime,.016)*11);
-    progress+=delta*ease;if(Math.abs(delta)<.001)progress=desired;
+    const delta=desired-progress,ease=1-Math.exp(-Math.max(wallTime,.016)*7);
+    progress=advanceProgress(progress,desired,wallTime||1/60);
     ox+=(px-ox)*ease;oy+=(py-oy)*ease;
     const moving=Math.abs(delta)>.001||Math.abs(px-ox)>.01||Math.abs(py-oy)>.01;
     const queueActive=formAt(progress).board>.65;
