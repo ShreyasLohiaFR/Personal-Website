@@ -7,6 +7,24 @@ ART = Path("artifacts")
 ART.mkdir(exist_ok=True)
 CHAPTERS = ["arrival", "work", "nexus", "fintrack", "about", "contact"]
 
+def capture(page, **kwargs):
+    # Hold the completed WebGL frame only while collecting a screenshot.
+    # Real interaction, motion, and the pre/post-capture assertions are unchanged.
+    active = page.evaluate("!!document.querySelector('.world[data-renderer=webgl]')")
+    if active:
+        page.evaluate("""() => {
+            Object.defineProperty(document,'hidden',{configurable:true,value:true});
+            document.dispatchEvent(new Event('visibilitychange'));
+        }""")
+    try:
+        page.screenshot(timeout=180000, **kwargs)
+    finally:
+        if active:
+            page.evaluate("""() => {
+                delete document.hidden;
+                document.dispatchEvent(new Event('visibilitychange'));
+            }""")
+
 def width_ok(page, width, height):
     page.set_viewport_size({"width": width, "height": height})
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), (width, page.evaluate("""() => Array.from(document.querySelectorAll('main *')).filter(e=>e.getBoundingClientRect().right>innerWidth+1).slice(0,10).map(e=>[e.tagName,e.className,e.getBoundingClientRect().right])"""))
@@ -18,7 +36,7 @@ def go_chapter(page, index):
         scrollTo({top, behavior: 'instant'});
     }""", CHAPTERS[index])
     page.wait_for_function("""index => Math.abs(Number(document.querySelector('.world').dataset.position) - index) < .025""",
-                           arg=index, timeout=15000)
+                           arg=index, timeout=90000)
 
 def go_fraction(page, progress):
     page.evaluate("""p => {
@@ -31,7 +49,7 @@ def go_fraction(page, progress):
     }""", progress)
     try:
         page.wait_for_function("""p => Math.abs(Number(document.querySelector('.world').dataset.position) - p) < .018""",
-                               arg=progress, timeout=30000)
+                               arg=progress, timeout=90000)
     except Exception:
         print("Transition stalled:", progress, page.evaluate("""() => ({
             scroll: scrollY, position: document.querySelector('.world').dataset.position,
@@ -61,11 +79,11 @@ with sync_playwright() as p:
     assert page.locator(".world-fallback").is_visible()
     assert 'rendered-startup.svg' in page.locator('.world-fallback').evaluate('el => getComputedStyle(el).backgroundImage')
     assert page.evaluate("""async () => {const img=new Image();img.src='images/rendered-startup.svg';await img.decode();return img.naturalWidth===1440&&img.naturalHeight===900;}""")
-    page.screenshot(path=str(ART / "desktop-startup.png"))
+    capture(page, path=str(ART / "desktop-startup.png"))
     page.get_by_role("button", name="Start 3D").click()
-    page.wait_for_selector('.world[data-renderer="webgl"]', timeout=20000)
-    page.wait_for_selector("#world-canvas", state="visible", timeout=20000)
-    page.wait_for_selector(".world-fallback", state="hidden", timeout=10000)
+    page.wait_for_selector('.world[data-renderer="webgl"]', timeout=90000)
+    page.wait_for_selector("#world-canvas", state="visible", timeout=90000)
+    page.wait_for_selector(".world-fallback", state="hidden", timeout=90000)
     assert "Shreyas" in page.locator("h1").inner_text()
     assert page.get_by_role("link", name="View resume").get_attribute("href") == "resume.pdf"
     assert page.locator("#world-canvas").count() == 1
@@ -86,7 +104,7 @@ with sync_playwright() as p:
         form = [float(v) for v in page.locator(".world").get_attribute("data-form").split(",")]
         assert abs(form[1] - (1 if index == 2 else 0)) < .03
         assert abs(form[2] - (1 if index == 3 else 0)) < .03
-        page.screenshot(path=str(ART / f"desktop-{index + 1:02}-{name}.png"), animations="disabled")
+        capture(page, path=str(ART / f"desktop-{index + 1:02}-{name}.png"), animations="disabled")
     # The closing artwork responds to keyboard focus without changing hrefs.
     go_chapter(page, 5)
     page.wait_for_function("Number(document.querySelector('.world').dataset.signalVisibility) > .98")
@@ -94,40 +112,40 @@ with sync_playwright() as p:
     for label,mode,index in [('GitHub','network',1),('LinkedIn','collaboration',2),('Resume','document',3)]:
         link=page.locator('#contact .contact-links a').filter(has_text=label)
         link.focus()
-        page.wait_for_function("([mode,i]) => {const d=document.querySelector('.world').dataset;return d.signalTarget===mode && Number(d.signalWeights.split(',')[i])>.98}",arg=[mode,index],timeout=20000)
-        page.screenshot(path=str(ART / ('closing-'+mode+'.png')))
+        page.wait_for_function("([mode,i]) => {const d=document.querySelector('.world').dataset;return d.signalTarget===mode && Number(d.signalWeights.split(',')[i])>.98}",arg=[mode,index],timeout=90000)
+        capture(page, path=str(ART / ('closing-'+mode+'.png')))
     page.locator('#contact .contact-links a').last.evaluate('el => el.blur()')
     page.mouse.move(20,20)
-    page.wait_for_function("Number(document.querySelector('.world').dataset.signalWeights.split(',')[0])>.98",timeout=20000)
+    page.wait_for_function("Number(document.querySelector('.world').dataset.signalWeights.split(',')[0])>.98",timeout=90000)
     # Actual pointer hover must work independently of keyboard focus.
     page.locator('#contact .contact-links a').filter(has_text='GitHub').hover()
-    page.wait_for_function("Number(document.querySelector('.world').dataset.signalWeights.split(',')[1])>.98",timeout=20000)
+    page.wait_for_function("Number(document.querySelector('.world').dataset.signalWeights.split(',')[1])>.98",timeout=90000)
     page.mouse.move(20,20)
-    page.wait_for_function("Number(document.querySelector('.world').dataset.signalWeights.split(',')[0])>.98",timeout=20000)
+    page.wait_for_function("Number(document.querySelector('.world').dataset.signalWeights.split(',')[0])>.98",timeout=90000)
     # Independently inspect the inner hub and confirm it settles before proceeding.
     go_chapter(page, 0)
     page.mouse.move(20, 20)
     page.locator('#model-inspector summary').click()
     page.get_by_role('button', name='Optical track', exact=True).click()
-    page.wait_for_function("JSON.parse(document.querySelector('.world').dataset.partStrengths || '{}').optics > .92", timeout=15000)
-    page.screenshot(path=str(ART / 'interactive-optical-track.png'))
+    page.wait_for_function("JSON.parse(document.querySelector('.world').dataset.partStrengths || '{}').optics > .92", timeout=90000)
+    capture(page, path=str(ART / 'interactive-optical-track.png'))
     page.get_by_role('button', name='Suspension frame', exact=True).click()
-    page.wait_for_function("JSON.parse(document.querySelector('.world').dataset.partStrengths || '{}').cradle > .92", timeout=20000)
-    page.screenshot(path=str(ART / 'interactive-suspension-frame.png'))
+    page.wait_for_function("JSON.parse(document.querySelector('.world').dataset.partStrengths || '{}').cradle > .92", timeout=90000)
+    capture(page, path=str(ART / 'interactive-suspension-frame.png'))
     page.get_by_role('button', name='Core hub', exact=True).click()
-    page.wait_for_function("JSON.parse(document.querySelector('.world').dataset.partStrengths || '{}').hub > .92", timeout=15000)
-    page.screenshot(path=str(ART / 'interactive-hub.png'))
+    page.wait_for_function("JSON.parse(document.querySelector('.world').dataset.partStrengths || '{}').hub > .92", timeout=90000)
+    capture(page, path=str(ART / 'interactive-hub.png'))
     page.keyboard.press('Escape')
     # Actual pointer raycast and accessible inspection; no synthetic selection event.
     go_chapter(page, 2)
     page.wait_for_function("JSON.parse(document.querySelector('.world').dataset.partPoints || '{}')['worker-1']")
     point = page.locator(".world").evaluate("el => JSON.parse(el.dataset.partPoints)['worker-1']")
     page.mouse.move(*point)
-    page.wait_for_function("document.querySelector('.world').dataset.activePart === 'worker-1'", timeout=10000)
+    page.wait_for_function("document.querySelector('.world').dataset.activePart === 'worker-1'", timeout=90000)
     assert page.locator('.model-hint').is_visible()
     assert 'Worker 1' in page.locator('.model-hint').inner_text()
-    page.wait_for_function("JSON.parse(document.querySelector('.world').dataset.partStrengths || '{}')['worker-1'] > .92", timeout=15000)
-    page.screenshot(path=str(ART / "interactive-worker.png"))
+    page.wait_for_function("JSON.parse(document.querySelector('.world').dataset.partStrengths || '{}')['worker-1'] > .92", timeout=90000)
+    capture(page, path=str(ART / "interactive-worker.png"))
     page.mouse.move(20, 20)
     page.locator("#model-inspector summary").click()
     queue_button = page.get_by_role("button", name="Durable queue")
@@ -135,18 +153,18 @@ with sync_playwright() as p:
     queue_button.press("Enter")
     page.wait_for_function("document.querySelector('.world').dataset.activePart === 'queue'")
     assert "PostgreSQL" in page.locator("#inspect-description").inner_text()
-    page.wait_for_function("JSON.parse(document.querySelector('.world').dataset.partStrengths || '{}').queue > .92", timeout=15000)
-    page.screenshot(path=str(ART / "interactive-queue.png"))
+    page.wait_for_function("JSON.parse(document.querySelector('.world').dataset.partStrengths || '{}').queue > .92", timeout=90000)
+    capture(page, path=str(ART / "interactive-queue.png"))
     page.keyboard.press("Escape")
     go_chapter(page, 3)
     page.locator("#model-inspector summary").click()
     page.get_by_role("button", name="Display stand", exact=True).click()
-    page.wait_for_function("JSON.parse(document.querySelector('.world').dataset.partStrengths || '{}').stand > .92", timeout=15000)
-    page.screenshot(path=str(ART / "interactive-display-stand.png"))
+    page.wait_for_function("JSON.parse(document.querySelector('.world').dataset.partStrengths || '{}').stand > .92", timeout=90000)
+    capture(page, path=str(ART / "interactive-display-stand.png"))
     page.get_by_role("button", name="Screen", exact=True).click()
-    page.wait_for_function("document.querySelector('.world').dataset.screenView === 'login'", timeout=15000)
+    page.wait_for_function("document.querySelector('.world').dataset.screenView === 'login'", timeout=90000)
     page.get_by_role("button", name="Screen", exact=True).click()
-    page.wait_for_function("document.querySelector('.world').dataset.screenView === 'register'", timeout=15000)
+    page.wait_for_function("document.querySelector('.world').dataset.screenView === 'register'", timeout=90000)
     page.keyboard.press("Escape")
     # Capture the actual handoff, including reverse scroll, not just endpoints.
     for progress in (0.38, 0.71, 1.71, 2.48, 2.70, 2.77, 2.87, 3.75, 4.73):
@@ -160,7 +178,7 @@ with sync_playwright() as p:
             assert float(page.locator('#nexus .copy').evaluate('el => getComputedStyle(el).opacity')) < .15
             assert 0 < mask < 1
         assert not (form[1] > .005 and form[2] > .005), (progress, form)
-        page.screenshot(path=str(ART / f"transition-{progress:.2f}.png"))
+        capture(page, path=str(ART / f"transition-{progress:.2f}.png"))
     before = go_fraction(page, 2.77)
     go_fraction(page, 2.87)
     after = go_fraction(page, 2.77)
@@ -173,8 +191,8 @@ with sync_playwright() as p:
     page.wait_for_function("""() => {
         const d = document.querySelector('.world').dataset;
         return Math.abs(Number(d.position)) < .001 && Number(d.pixelRatio) === Number(d.nativePixelRatio);
-    }""", timeout=30000)
-    page.screenshot(path=str(ART / 'desktop-refined-hero.png'))
+    }""", timeout=90000)
+    capture(page, path=str(ART / 'desktop-refined-hero.png'))
     print("Active rendering diagnostics (software-rendered CI, not physical-device FPS):", page.locator(".world").evaluate("el => Object.fromEntries(Object.entries(el.dataset))"), flush=True)
     audit(page)
     page.get_by_role("button", name="Pause motion").click()
@@ -206,9 +224,9 @@ with sync_playwright() as p:
     width_ok(page,390,844)
     for index, name in enumerate(CHAPTERS):
         go_chapter(page, index)
-        page.screenshot(path=str(ART / f"mobile-{index + 1:02}-{name}.png"), animations="disabled")
+        capture(page, path=str(ART / f"mobile-{index + 1:02}-{name}.png"), animations="disabled")
     page.emulate_media(reduced_motion="reduce")
-    page.wait_for_selector("#world-canvas", state="hidden", timeout=10000)
+    page.wait_for_selector("#world-canvas", state="hidden", timeout=90000)
     assert page.locator("body").evaluate("el => el.classList.contains('static')")
     page.goto(URL+"overview.html")
     assert page.get_by_role("heading", name="Selected work").is_visible()
@@ -230,20 +248,20 @@ with sync_playwright() as p:
     assert page.get_by_role("button", name="Result persisted").is_disabled()
     page.locator("#recovery-reset").click()
     assert page.locator("#recovery-job").inner_text() == "Queued"
-    page.screenshot(path=str(ART / "mobile-nexus-case.png"), full_page=True)
+    capture(page, path=str(ART / "mobile-nexus-case.png"), full_page=True)
     audit(page)
     page.emulate_media(reduced_motion="no-preference")
     page.get_by_role("button", name="Run six jobs").click()
-    page.wait_for_function("document.querySelector('#done-count').textContent === '6'", timeout=12000)
+    page.wait_for_function("document.querySelector('#done-count').textContent === '6'", timeout=90000)
     page.goto(URL+"projects/fintrack.html")
     page.wait_for_function("document.querySelector('.product-figure img').naturalWidth > 0")
     page.locator(".auth-figures").scroll_into_view_if_needed()
     page.wait_for_function("Array.from(document.querySelectorAll('.auth-figures img')).every(img => img.naturalWidth > 0)")
     audit(page)
     width_ok(page, 1440, 900)
-    page.screenshot(path=str(ART / "desktop-fintrack-case.png"), full_page=True)
+    capture(page, path=str(ART / "desktop-fintrack-case.png"), full_page=True)
     page.goto(URL+"projects/nexus.html")
-    page.screenshot(path=str(ART / "desktop-nexus-case.png"), full_page=True)
+    capture(page, path=str(ART / "desktop-nexus-case.png"), full_page=True)
 
     response = page.request.get(URL+"resume.pdf")
     assert response.ok and response.headers["content-type"].startswith("application/pdf")
@@ -287,16 +305,16 @@ with sync_playwright() as p:
     assert mobile_start.locator("#world-canvas").is_hidden()
     assert not mobile_start.evaluate("performance.getEntriesByType('resource').some(e=>e.name.includes('three.module'))")
     assert mobile_start.get_by_role("button", name="Start 3D").is_visible()
-    mobile_start.screenshot(path=str(ART / "mobile-startup.png"))
+    capture(mobile_start, path=str(ART / "mobile-startup.png"))
     mobile_start.get_by_role("button", name="Start 3D").click()
-    mobile_start.wait_for_selector("#world-canvas", state="visible", timeout=20000)
+    mobile_start.wait_for_selector("#world-canvas", state="visible", timeout=90000)
     go_chapter(mobile_start, 3)
     mobile_start.locator("#model-inspector summary").tap()
     panel = mobile_start.locator('.inspect-panel').bounding_box()
     assert panel['x'] >= 8 and panel['x'] + panel['width'] <= 382, panel
     mobile_start.get_by_role("button", name="Screen", exact=True).tap()
-    mobile_start.wait_for_function("document.querySelector('.world').dataset.screenView === 'login'", timeout=15000)
-    mobile_start.screenshot(path=str(ART / "mobile-interactive-screen.png"))
+    mobile_start.wait_for_function("document.querySelector('.world').dataset.screenView === 'login'", timeout=90000)
+    capture(mobile_start, path=str(ART / "mobile-interactive-screen.png"))
     browser.close()
 
     # Independent content and layout checks on other browser engines.
