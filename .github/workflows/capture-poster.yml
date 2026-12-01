@@ -3,8 +3,6 @@ on:
   pull_request:
     paths:
       - scripts/capture_poster.py
-      - public/compute-core.mjs
-      - public/mineral-world.mjs
       - .github/workflows/capture-poster.yml
 permissions:
   contents: read
