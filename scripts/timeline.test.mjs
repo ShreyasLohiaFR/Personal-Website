@@ -102,7 +102,7 @@ test('closing signal visibility is continuous, bounded and fully revealed',()=>{
  let prior=0;
  for(let i=0;i<=5000;i++){const v=signalVisibility(i/1000);assert.ok(v>=prior&&v<=1);prior=v;}
 });
-test('four original signal distributions have finite deterministic positions',()=>{
+test('signal sphere and logo distributions have finite deterministic positions',()=>{
  const {fields,seeds}=signalPoints(1800),other=signalPoints(1800);
  assert.equal(seeds.length,1800);
  assert.deepEqual(seeds,other.seeds);
@@ -119,4 +119,28 @@ test('cinematic interludes preserve every original reading shot and stay bounded
  for(let i=0;i<6;i++){assert.equal(interludeAt(i),0);assert.deepEqual(cameraAt(i),poses[i]);}
  for(let p=0;p<=5;p+=.005){const g=interludeAt(p);assert.ok(g>=0&&g<=1);if(p-Math.floor(p)<=holds[Math.floor(p)])assert.equal(g,0);}
  assert.ok(interludeAt(.69)>.95);assert.ok(Math.abs(cameraAt(.69).target[0])<1);
+});
+
+import {decodeMark,contactMarkSize} from '../public/contact-marks.mjs';
+test('contact point distributions preserve exact logo masks and empty spaces',()=>{
+ const count=6400,{fields}=signalPoints(count);
+ assert.deepEqual(signalModes,['idle','github','linkedin','resume']);
+ for(const mode of signalModes.slice(1)){
+  const cells=decodeMark(mode),size=contactMarkSize,filled=new Set(cells.map(([x,y])=>y*size+x));
+  assert.ok(cells.length>600&&cells.length<size*size);
+  const sampled=new Set(),scale=mode==='linkedin'?3.45:3.72;
+  for(let i=0;i<count;i++){
+    const x=Math.floor((fields[mode][i*3]/scale+.5)*size),y=Math.floor((.5-fields[mode][i*3+1]/scale)*size);
+    const idx=y*size+x;
+    assert.ok(filled.has(idx),mode+' stray point');
+    assert.ok(Math.abs(fields[mode][i*3+2])<=.02101);
+    sampled.add(idx);
+  }
+  assert.equal(sampled.size,filled.size,mode+' unsampled cell');
+ }
+ // Both social marks retain distinctive negative-space silhouettes.
+ const git=new Set(decodeMark('github').map(([x,y])=>y*64+x)),li=new Set(decodeMark('linkedin').map(([x,y])=>y*64+x));
+ assert.ok(!git.has(32*64+32));
+ assert.ok(li.has(3*64+32));
+ assert.ok(!li.has(30*64+14));
 });
