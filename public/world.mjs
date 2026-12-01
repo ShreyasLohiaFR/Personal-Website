@@ -457,7 +457,7 @@ function mount() {
     board.rotation.y=lerp(-.45,.14,form.board);
     display.visible=form.screen>.005;display.scale.setScalar(Math.max(.005,form.screen));
     display.position.set(0,lerp(-.25,.45,form.screen),lerp(-1.2,.45,form.screen));
-    display.rotation.y=lerp(.5,-.06,form.screen);
+    display.rotation.y=lerp(.5,-.06,form.screen)+.055*inspect.strength('screen');
     const light=lightingAt(progress);
     key.position.set(...light.key);
     key.intensity=light.intensity;rim.intensity=light.rim;fill.intensity=light.fill;

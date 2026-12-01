@@ -20,7 +20,7 @@ export function createInspector(THREE,{parts,scene,camera,backdrop,request}){
  }
  const blocked=target=>target?.closest?.('.copy,.topbar,.view-tools,.site-footer,a,button,input,summary');
  function select(part){
-   if(!part)return;
+   if(!part||!available.includes(part))return;
    pinned=pinned===part.id&&!part.activate?null:part.id;
    part.activate?.();
    description.textContent=pinned?part.description:'Choose a component to inspect.';
@@ -56,12 +56,13 @@ export function createInspector(THREE,{parts,scene,camera,backdrop,request}){
    pointer=blocked(event.target)?null:[event.clientX,event.clientY];dirtyPick=true;request();
  },{passive:true});
  addEventListener('pointerdown',event=>{
+   down=null;
    if(!enabled||event.button!==0||blocked(event.target))return;
-   down=[event.clientX,event.clientY];
+   down=[event.clientX,event.clientY,scrollY];
  },{passive:true});
  addEventListener('pointerup',event=>{
    const start=down;down=null;
-   if(!enabled||!start||blocked(event.target)||Math.hypot(event.clientX-start[0],event.clientY-start[1])>9)return;
+   if(!enabled||!start||blocked(event.target)||(Math.hypot(event.clientX-start[0],event.clientY-start[1])>9||Math.abs(scrollY-start[2])>9))return;
    select(hit(event.clientX,event.clientY));
  },{passive:true});
  addEventListener('pointercancel',()=>{down=null;});

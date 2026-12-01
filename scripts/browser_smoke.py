@@ -92,7 +92,9 @@ with sync_playwright() as p:
     page.screenshot(path=str(ART / "interactive-worker.png"))
     page.mouse.move(20, 20)
     page.locator("#model-inspector summary").click()
-    page.get_by_role("button", name="Durable queue").click()
+    queue_button = page.get_by_role("button", name="Durable queue")
+    queue_button.focus()
+    queue_button.press("Enter")
     page.wait_for_function("document.querySelector('.world').dataset.activePart === 'queue'")
     assert "PostgreSQL" in page.locator("#inspect-description").inner_text()
     page.keyboard.press("Escape")
@@ -223,6 +225,11 @@ with sync_playwright() as p:
     mobile_start.screenshot(path=str(ART / "mobile-startup.png"))
     mobile_start.get_by_role("button", name="Start 3D").click()
     mobile_start.wait_for_selector("#world-canvas", state="visible", timeout=20000)
+    go_chapter(mobile_start, 3)
+    mobile_start.locator("#model-inspector summary").tap()
+    mobile_start.get_by_role("button", name="Screen", exact=True).tap()
+    mobile_start.wait_for_function("document.querySelector('.world').dataset.screenView === 'login'", timeout=15000)
+    mobile_start.screenshot(path=str(ART / "mobile-interactive-screen.png"))
     browser.close()
 
     # Independent content and layout checks on other browser engines.
