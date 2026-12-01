@@ -425,12 +425,12 @@ html:has(body.journey){scroll-behavior:auto;}
 .journey .fintrack{--local-accent:#b4e0c7;--local-ink:#131d1b;--local-surface:#1a2926;--local-subtle:#86b29f;}
 .journey .about{--local-accent:#ead3ac;--local-ink:#1a1b18;--local-surface:#282722;--local-subtle:#b3a389;}
 .journey .contact{--local-accent:var(--contact-accent,#bce5ed);--local-ink:#111b24;--local-surface:#142630;--local-subtle:#8baebf;}
-.journey .topbar{background:#10191fef;background:color-mix(in oklch,var(--journey-ink) 95%,transparent);}
-.journey .chapter .copy{--line:#9fb9c438;--line:color-mix(in oklch,var(--local-subtle) 32%,transparent);}
+.journey .topbar{background:var(--journey-ink);}
+.journey .chapter .copy{--line:#9fb9c438;--line:color-mix(in srgb,var(--local-subtle) 32%,transparent);}
 .journey .chapter .metrics,.journey .chapter .project-index,.journey .chapter .contact-links{border-color:var(--line);}
 .journey .chapter .button.primary{background:var(--local-accent);border-color:var(--local-accent);color:var(--local-ink);}
 .journey .chapter .button.primary:hover{background:var(--paper);border-color:var(--paper);color:var(--local-ink);}
-.journey .chapter .button.outline:hover{border-color:var(--local-accent);background:color-mix(in oklch,var(--local-accent) 12%,transparent);}
+.journey .chapter .button.outline:hover{border-color:var(--local-accent);background:color-mix(in srgb,var(--local-accent) 12%,transparent);}
 .journey .chapter .project-index a> :last-child,.journey .contact-links a span{color:var(--local-accent);}
 .journey .contact-links a[data-signal=github]{--destination-accent:#ecd8ba;}
 .journey .contact-links a[data-signal=linkedin]{--destination-accent:#a7dafa;}
@@ -439,9 +439,9 @@ html:has(body.journey){scroll-behavior:auto;}
 .journey .contact-links a:hover span,.journey .contact-links a:focus-visible span{color:var(--destination-accent);}
 .journey .inspect-panel,.journey .mobile-menu nav{background:var(--journey-surface);}
 .journey .inspect-parts button[aria-pressed=true]{background:#29434e;background:color-mix(in oklch,var(--journey-accent) 24%,var(--journey-surface));border-color:var(--accent);}
-.journey .world-vignette{background:radial-gradient(ellipse at 53% 47%,transparent 46%,color-mix(in oklch,var(--journey-ink) 55%,transparent) 100%);}
+.journey .world-vignette{background:radial-gradient(ellipse at 53% 47%,transparent 46%,color-mix(in srgb,var(--journey-ink) 55%,transparent) 100%);}
 @media screen{
- .journey.static .chapter{background:var(--local-ink);}
+ .journey.static .chapter,.journey.static .chapter.reverse{background:var(--local-ink);}
  .journey.static .chapter .copy{background:transparent;}
 }
 @media(prefers-reduced-motion:no-preference){
