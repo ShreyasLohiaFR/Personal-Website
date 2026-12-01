@@ -210,3 +210,17 @@
  .journey.immersive .chapter:not(.contact){min-height:max(940px,170svh);}
  .journey.immersive .nexus,.journey.immersive .fintrack{min-height:max(1080px,205svh);}
 }
+
+
+/* A compact floating caption reads like an exhibit label, never a HUD. */
+.journey .model-hint{
+ position:fixed;left:0;top:0;z-index:9;pointer-events:none;
+ display:grid;gap:4px;padding:10px 14px;
+ border:1px solid #c8d6ff33;border-radius:8px;
+ background:#151922ed;box-shadow:0 6px 24px #0004;
+ color:var(--paper);font:12px/1.4 var(--body);
+}
+.journey .model-hint[hidden]{display:none;}
+.journey .model-hint strong{font:500 13px/1.35 var(--display);}
+.journey .model-hint span{color:#b3b9c5;font-size:11px;}
+@media (hover:none),(prefers-reduced-motion:reduce){.journey .model-hint{display:none!important;}}
