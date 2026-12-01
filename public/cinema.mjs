@@ -9,9 +9,9 @@ export function createCinema(THREE,renderer){
   depthBuffer,stencilBuffer:false,colorSpace:THREE.LinearSRGBColorSpace
  });
  const image=target(1,1,true),highlights=target(1,1),horizontal=target(1,1),vertical=target(1,1);
- // Keep the HDR target single-sampled: some software WebGL backends expose
- // incomplete or quantized multisample resolves for floating point color.
- image.samples=0;
+ // Smooth the physical silhouette and thin metal edges at native resolution.
+ // The bloom prefilter is now bounded and spatially contiguous.
+ image.samples=Math.min(4,renderer.capabilities.maxSamples||0);
  const stage=new THREE.Scene(),camera=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
  const plane=new THREE.Mesh(new THREE.PlaneGeometry(2,2));plane.frustumCulled=false;stage.add(plane);
  const vertexShader='varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}';
