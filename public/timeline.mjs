@@ -52,6 +52,16 @@ function shot(progress){
  const t=cinematicEase(u);
  return {a,b,t,u};
 }
+// Unbroken cinematic close-ups during the empty reading intervals.
+ // Each lobe returns to zero before the next authored pose. Scroll reversal
+ // retraces the same path, and all six original reading shots stay untouched.
+export function interludeAt(progress){
+ const index=Math.floor(clamp(progress,0,5)),r=progress-index;
+ if(index===5)return 0;
+ const begin=holds[index]+.09,end=.91;
+ if(r<=begin||r>=end)return 0;
+ return Math.pow(Math.sin(Math.PI*(r-begin)/(end-begin)),4);
+}
 export function cameraAt(progress,mobile=false){
  const {a,b,t}=shot(progress);
  const camera=poses[a].camera.map((v,i)=>mix(v,poses[b].camera[i],t));
@@ -61,6 +71,15 @@ export function cameraAt(progress,mobile=false){
  const arc=16*t*t*(1-t)*(1-t);
  camera[1]+=(a===2?.38:.18)*arc;
  camera[2]+=(a===2?.75:.32)*arc;
+ if(!mobile){
+   const glimpse=interludeAt(progress);
+   // Arrival and the final handoff briefly make the artwork the entire shot.
+   // Less pronounced pull-ins at the project handoffs keep the physical scale.
+   const strength=a===0?1:a===4?.8:a===2?.32:.55;
+   target[0]*=1-.83*glimpse*strength;
+   camera[2]-=1.65*glimpse*strength;
+   camera[1]+=.20*glimpse*strength;
+ }
  if(mobile){target[0]=0;camera[0]*=.35;camera[2]+=1.1;}
  return {camera,target};
 }
