@@ -1,5 +1,6 @@
 import {decodeMark,contactMarkSize} from './contact-marks.mjs';
 import {sculptCat,sculptResume} from './sculpture.mjs';
+import {bakedCat} from './sculpture-samples.mjs';
 export const signalModes=Object.freeze(['idle','github','linkedin','resume']);
 export const markDepth=Object.freeze({github:1.68,linkedin:.90,resume:.40});
 export const markScale=Object.freeze({github:3.72,linkedin:3.45,resume:3.72});
@@ -61,7 +62,7 @@ export function signalPoints(count=14400){
   const u=(i+.5)/count,a=i*2.399963229728653,j=rnd(i+9),y=2*u-1,h=Math.sqrt(1-y*y),radius=1.77+.10*Math.cos(a*3+u*tau*4)+.12*(j-.5);
   seeds[i]=j;idle.set([radius*h*Math.cos(a),radius*y,radius*h*Math.sin(a)],i*3);
  }
- const cat=sculptCat(count),block=linkedin(count),resume=sculptResume(count);
+ const cat=count===14400?bakedCat():sculptCat(count),block=linkedin(count),resume=sculptResume(count);
  // Recenter the asymmetric cat to balance its body and curled tail in frame.
  for(let i=0;i<count;i++)cat.positions[i*3]-=.20;
  return {fields:{idle,github:cat.positions,linkedin:block.positions,resume:resume.positions},seeds,
