@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   visual:
-    if: github.head_ref == 'studio/luminaire-final' && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.head_ref == 'studio/signal-flow' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -29,7 +29,6 @@ jobs:
       - name: Render clean photographic preview
         run: |
           python -m http.server 8000 --directory public &
-          python scripts/capture_poster.py --emit-base64
           python scripts/cinematic-review.py
       - uses: actions/upload-artifact@v4
         if: always()
