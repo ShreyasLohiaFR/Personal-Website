@@ -361,7 +361,7 @@ h1 span, h2 span, h3 span { color: var(--accent); }
  .reading{--page-ink:#111b24;--page-surface:#192a34;--accent:#c5e0eb;--line:#8099a344;--paper:#f1eee5;--muted:#bdc9d0;background:var(--page-ink);}
  .reading[data-palette=nexus]{--page-ink:#0e1c22;--page-surface:#12282e;--accent:#a9dfed;--line:#7cabb748;}
  .reading[data-palette=fintrack]{--page-ink:#131d1b;--page-surface:#1a2926;--accent:#b4e0c7;--line:#86b29f48;}
- .reading .topbar{background:var(--page-ink);background:color-mix(in oklch,var(--page-ink) 96%,transparent);border-bottom-color:var(--line);}
+ .reading .topbar{background:var(--page-ink);border-bottom-color:var(--line);}
  .reading .case-intro .overline,.reading .back,.reading .next-project:hover{color:var(--accent);}
  .reading .architecture>div,.reading .product-figure,.reading .lab,.reading .recovery{background:var(--page-surface);border-color:var(--line);}
  .reading .button.primary,.reading .lab-controls .solid{background:var(--accent);border-color:var(--accent);color:var(--page-ink);}
