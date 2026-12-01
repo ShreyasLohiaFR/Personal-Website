@@ -580,7 +580,7 @@ function mount() {
   const camera=new THREE.PerspectiveCamera(42,1,.1,60);
   let frame=0,last=0,elapsed=0,progress=0,desired=0,dirty=true,lost=false;
   let enabled=!reduced.matches&&!document.body.classList.contains('static');
-  let firstDraw=true,resolution=1,slow=0,px=0,py=0,ox=0,oy=0;
+  let firstDraw=true,resolution=1,nativeResolution=1,motionResolution=1,slow=0,px=0,py=0,ox=0,oy=0;
   let reveal=null;
   let shadows=true,qualityReduced=false,shadowProgress=NaN;
   const frameSamples=[];
@@ -644,6 +644,7 @@ function mount() {
     backdrop.dataset.triangles=String(renderer.info.render.triangles);
     backdrop.dataset.shadows=String(renderer.shadowMap.enabled);
     backdrop.dataset.pixelRatio=resolution.toFixed(2);
+    backdrop.dataset.nativePixelRatio=nativeResolution.toFixed(2);
     if(frameSamples.length>=8){
       const sorted=[...frameSamples].sort((a,b)=>a-b);
       backdrop.dataset.frameP50=sorted[Math.floor((sorted.length-1)*.5)].toFixed(1);
@@ -652,10 +653,17 @@ function mount() {
     }
     dirty=false;
   }
+  function renderScale(next){
+    if(Math.abs(next-resolution)<.001)return;
+    resolution=next;
+    renderer.setPixelRatio(resolution);renderer.setSize(backdrop.clientWidth,backdrop.clientHeight,false);
+    dirty=true;
+  }
   function resize(){
     if(lost)return;
     const {width,height}=backdrop.getBoundingClientRect(),budget=width<=760?1050000:5200000;
-    resolution=Math.min(devicePixelRatio||1,width<=760?1.4:2,Math.sqrt(budget/Math.max(1,width*height)));
+    nativeResolution=Math.min(devicePixelRatio||1,width<=760?1.4:2,Math.sqrt(budget/Math.max(1,width*height)));
+    resolution=motionResolution=nativeResolution;
     shadows=width>760&&!qualityReduced;
     renderer.shadowMap.enabled=shadows;
     key.castShadow=shadows;
@@ -671,20 +679,28 @@ function mount() {
     const dt=Math.min(wallTime,.1);last=now;elapsed+=dt;
     // Measure only consecutive active frames, never idle periods or hidden tabs.
     if(wallTime>0){frameSamples.push(wallTime*1000);if(frameSamples.length>120)frameSamples.shift();}
-    if(dt>.045)slow+=wallTime>.15?3:1;else slow=Math.max(0,slow-1);
-    if(slow>12){
-      if(shadows){shadows=false;qualityReduced=true;renderer.shadowMap.enabled=false;key.castShadow=false;}
-      else if(resolution>.78){resolution=Math.max(.75,resolution*.78);renderer.setPixelRatio(resolution);renderer.setSize(backdrop.clientWidth,backdrop.clientHeight,false);}
-      slow=0;dirty=true;
-    }
     if(firstDraw)progress=desired;
     const delta=desired-progress,ease=1-Math.exp(-Math.max(wallTime,.016)*7);
     progress=advanceProgress(progress,desired,wallTime||1/60);
     ox+=(px-ox)*ease;oy+=(py-oy)*ease;
     const moving=Math.abs(delta)>.001||Math.abs(px-ox)>.01||Math.abs(py-oy)>.01;
-    const queueActive=formAt(progress).board>.65;
-    if(dirty||moving||queueActive||inspect.animating||progress===desired&&backdrop.dataset.position!==progress.toFixed(3))draw(wallTime);
-    if(moving||queueActive||inspect.animating)requestFrame();else last=0;
+    const queueActive=formAt(progress).board>.65,active=moving||queueActive||inspect.animating;
+    // Lower resolution only during sustained motion on constrained devices.
+    // Restore the full display-resolution still frame once a shot settles;
+    // the visitor gets crisp materials instead of permanent dynamic blur.
+    if(active){
+      if(dt>.045)slow+=wallTime>.15?3:1;else slow=Math.max(0,slow-1);
+      if(slow>12){
+        if(shadows){shadows=false;qualityReduced=true;renderer.shadowMap.enabled=false;key.castShadow=false;}
+        else if(motionResolution>.68)motionResolution=Math.max(.66,motionResolution*.82);
+        slow=0;dirty=true;
+      }
+      renderScale(motionResolution);
+    }else{
+      slow=0;renderScale(nativeResolution);
+    }
+    if(dirty||active||progress===desired&&backdrop.dataset.position!==progress.toFixed(3))draw(wallTime);
+    if(active)requestFrame();else last=0;
   }
   function setMotion(value){
     enabled=!!value&&!lost;
