@@ -80,3 +80,14 @@ test('project handoff includes a fully separated middle composition',()=>{
  const f=formAt(mid);
  assert.equal(f.board,0);assert.equal(f.screen,0);assert.ok(f.spread>.8);
 });
+
+
+test('the core is already docked when a project has meaningful visible scale',()=>{
+ for(let i=0;i<=5000;i++){
+   const f=formAt(i/1000);
+   if(Math.max(f.board,f.screen)>.12){
+      assert.ok(f.pitch < -1.10, 'pitch '+f.pitch+' at '+i/1000);
+      assert.ok(f.lift < .95, 'lift '+f.lift+' at '+i/1000);
+   }
+ }
+});
