@@ -94,18 +94,18 @@ function strip(parent, points, width = .034, material = materials.route) {
 }
 
 function studio(renderer) {
-  const width=256,height=128;
+  const width=384,height=192;
   const pixels=new Float32Array(width*height*4);
   for(let y=0;y<height;y++)for(let x=0;x<width;x++){
     const u=x/width,v=y/height;
-    const key=Math.exp(-Math.pow((u-.22)/.12,8)-Math.pow((v-.30)/.22,8));
-    const fill=Math.exp(-Math.pow((u-.75)/.09,8)-Math.pow((v-.35)/.27,8));
-    const top=Math.exp(-Math.pow((v-.12)/.075,4));
+    const key=Math.exp(-Math.pow((u-.22)/.16,4)-Math.pow((v-.30)/.25,4));
+    const fill=Math.exp(-Math.pow((u-.75)/.13,4)-Math.pow((v-.35)/.29,4));
+    const top=Math.exp(-Math.pow((v-.12)/.10,2));
     const i=(y*width+x)*4;
     // HDR panels provide physically meaningful highlights above display white.
-    pixels[i]=.09+key*4.4+fill*.65+top*1.65;
-    pixels[i+1]=.11+key*4.2+fill*.9+top*1.7;
-    pixels[i+2]=.15+key*3.95+fill*1.4+top*1.82;
+    pixels[i]=.07+key*3.55+fill*.70+top*1.40;
+    pixels[i+1]=.09+key*3.43+fill*.93+top*1.48;
+    pixels[i+2]=.13+key*3.20+fill*1.32+top*1.62;
     pixels[i+3]=1;
   }
   const texture=new THREE.DataTexture(pixels,width,height,THREE.RGBAFormat,THREE.FloatType);
@@ -141,7 +141,8 @@ function surfaceTexture() {
 const micro=surfaceTexture();
 materials.nickel.bumpMap=micro;materials.nickel.bumpScale=.013;
 const ceramic=new THREE.MeshPhysicalMaterial({color:0xb1b8bb,roughness:.46,metalness:.08,clearcoat:.29,clearcoatRoughness:.34,bumpMap:micro,bumpScale:.009});
-const vaneMetal=new THREE.MeshPhysicalMaterial({color:0x9da9b7,metalness:.92,roughness:.34,anisotropy:.48,clearcoat:.16,bumpMap:micro,bumpScale:.006});
+const vaneMetal=new THREE.MeshPhysicalMaterial({color:0x85919f,metalness:.88,roughness:.43,anisotropy:.35,clearcoat:.12,clearcoatRoughness:.42,bumpMap:micro,bumpScale:.004});
+const frameMetal=new THREE.MeshPhysicalMaterial({color:0x4b5561,metalness:.82,roughness:.42,clearcoat:.14});
 const inscribedMetal=new THREE.MeshStandardMaterial({color:0x535b67,metalness:.75,roughness:.44});
 const dark=new THREE.MeshStandardMaterial({color:0x171d26,metalness:.55,roughness:.38,bumpMap:micro,bumpScale:.018});
 const anodized=new THREE.MeshPhysicalMaterial({color:0x3150a0,metalness:.78,roughness:.32,clearcoat:.4});
@@ -169,7 +170,7 @@ function radial(parent, count, radius, geometry, material, z, tilt=0) {
   mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();parent.add(mesh);
 }
 function sweptVane() {
-  const positions=[],uv=[],indices=[],spans=12,sides=10;
+  const positions=[],uv=[],indices=[],spans=16,sides=14;
   for(let i=0;i<=spans;i++){
     const u=i/spans, radius=.65+.91*u, sweep=.24*u*u;
     const width=.033+.046*u, depth=.042+.025*Math.sin(Math.PI*u);
@@ -202,8 +203,22 @@ function ceramicSector(){
   return new THREE.ExtrudeGeometry(shape,{depth:.027,bevelEnabled:true,bevelThickness:.009,bevelSize:.008,bevelSegments:2,curveSegments:20});
 }
 function buildCore() {
-  const root=new THREE.Group(), rear=new THREE.Group(), rotor=new THREE.Group(), face=new THREE.Group(), hub=new THREE.Group(), optics=new THREE.Group();
-  root.add(rear,rotor,face);rotor.add(hub);face.add(optics);
+  const root=new THREE.Group(), rear=new THREE.Group(), rotor=new THREE.Group(), face=new THREE.Group(), hub=new THREE.Group(), optics=new THREE.Group(), cradle=new THREE.Group();
+  root.add(rear,rotor,face,cradle);rotor.add(hub);face.add(optics);
+  // A segmented suspension frame changes the silhouette and provides a real
+  // structural connection between the housing and the surrounding stage.
+  const arcLength=1.02;
+  for(let i=0;i<3;i++){
+    const angle=i*Math.PI*2/3+.33;
+    const rail=new THREE.Mesh(new THREE.TorusGeometry(2.40,.073,12,64,arcLength),frameMetal);
+    rail.rotation.z=angle;rail.position.z=-.14;cradle.add(rail);
+    const edge=new THREE.Mesh(new THREE.TorusGeometry(2.42,.014,8,64,arcLength),materials.nickel);
+    edge.rotation.z=angle;edge.position.z=-.078;cradle.add(edge);
+    for(const theta of [angle+.065,angle+arcLength-.065]){
+      const link=new THREE.Mesh(blockGeometry(.24,.115,.16),frameMetal);
+      link.position.set(2.31*Math.cos(theta),2.31*Math.sin(theta),-.14);link.rotation.z=theta;cradle.add(link);
+    }
+  }
   // The chamfered housing has an actual hollow section and stepped machining.
   profileRing(rear,[[1.63,-.36],[2.18,-.36],[2.30,-.24],[2.30,.20],[2.17,.33],[1.63,.33],[1.58,.27],[1.58,-.28],[1.63,-.36]],0,dark);
   profileRing(rear,[[2.09,-.21],[2.26,-.20],[2.31,-.12],[2.31,.03],[2.27,.10],[2.09,.10],[2.09,-.21]],0,materials.nickel);
@@ -252,7 +267,7 @@ function buildCore() {
   const lens=new THREE.Mesh(new THREE.SphereGeometry(.15,40,18),anodized);
   lens.scale.z=.20;lens.position.z=.417;cover.add(lens);
   radial(cover,6,.238,new THREE.CylinderGeometry(.018,.018,.012,12).rotateX(Math.PI/2),dark,.429);
-  return {root,rear,rotor,face,hub,cover,optics};
+  return {root,rear,rotor,face,hub,cover,optics,cradle};
 }
 // A procedural horizon adds spatial depth without downloading any HDR image.
 function atmosphere(scene){
@@ -557,6 +572,7 @@ function mount() {
   register({id:'rotor',label:'Rotor',description:'Swept individual metal vanes rotate independently of the housing.',chapter:'core',root:core.rotor,exclude:[core.hub],anchor:[.95,0,.32]});
   register({id:'hub',label:'Core hub',description:'A removable face reveals the optical ring and machined contact assembly.',chapter:'core',root:core.hub,anchor:[0,0,.45],motion:amount=>{core.cover.position.z=.18*amount;core.cover.rotation.z=.14*amount;}});
   register({id:'housing-core',label:'Machined housing',description:'A layered metal enclosure with recessed seams and fasteners.',chapter:'core',root:core.rear,anchor:[2.29,0,.12],motion:amount=>{core.rear.position.z-=.12*amount;}});
+  register({id:'cradle',label:'Suspension frame',description:'Three machined structural rails cradle the housing and rotate independently during inspection.',chapter:'core',root:core.cradle,anchor:[2.4*Math.cos(.84),2.4*Math.sin(.84),-.14],motion:amount=>{core.cradle.rotation.z=.18*amount;}});
   const packets=nexus(board,register);fintrack(display,()=>{dirty=true;requestFrame();},()=>renderer.capabilities.getMaxAnisotropy(),register);
   for(const root of [core.root,board,display])root.traverse(o=>{
     if(o.isMesh && !o.material.isMeshBasicMaterial){o.castShadow=true;o.receiveShadow=true;}
@@ -580,6 +596,7 @@ function mount() {
     core.root.scale.setScalar(form.scale);
     core.root.rotation.set(form.pitch,form.yaw,form.roll);
     core.rear.position.z=-.4-form.spread*.7;
+    core.cradle.position.z=-.32-form.spread*.79;
     core.rotor.position.z=-.04+form.spread*.10;
     core.face.position.z=.43+form.spread*.8;
     core.rotor.rotation.z=form.turn;
