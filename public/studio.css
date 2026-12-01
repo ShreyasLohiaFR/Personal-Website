@@ -289,18 +289,3 @@
 @media(max-width:760px){
  .journey.immersive[data-chapter] .world-fallback,.journey.immersive.standby .world-fallback{background-position:right center;}
 }
-
-
-/* Computational World: differentiated reading compositions without hiding
-   content or sacrificing the existing native-scroll and reduced-motion routes. */
-@media(min-width:1051px) and (min-height:741px){
- .journey.immersive .arrival .copy{align-self:center;}
- .journey.immersive .work .copy{max-width:490px;}
- .journey.immersive .work h2{font-size:clamp(61px,5.55vw,94px);max-width:8ch;}
- .journey.immersive .about .copy{max-width:485px;}
- .journey.immersive .about h2{max-width:9ch;line-height:.99;}
- .journey.immersive .contact h2{max-width:7ch;line-height:.97;}
- .journey .world-vignette{background:radial-gradient(ellipse at 58% 43%,transparent 36%,#10121690 100%);}
-}
-.journey .project-index a:hover img{filter:brightness(1.08);}
-@media(prefers-reduced-motion:no-preference){.journey .project-index a img{transition:filter .25s ease;}}
