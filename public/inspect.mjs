@@ -6,7 +6,9 @@ export function createInspector(THREE,{parts,scene,camera,backdrop,request}){
  for(const part of parts){
    const meshes=[],materials=new Map();
    part.root.traverse(node=>{
-     if(!node.isMesh||part.exclude?.includes(node))return;
+     if(!node.isMesh)return;
+     // Exclusions apply to entire independently registered subassemblies.
+     for(let parent=node;parent;parent=parent.parent){if(part.exclude?.includes(parent))return;if(parent===part.root)break;}
      meshes.push(node);
      if(part.preserveColor)return;
      const original=node.material;

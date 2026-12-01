@@ -145,7 +145,8 @@ const dark=new THREE.MeshStandardMaterial({color:0x171d26,metalness:.55,roughnes
 const anodized=new THREE.MeshPhysicalMaterial({color:0x3150a0,metalness:.78,roughness:.32,clearcoat:.4});
 const glow=new THREE.MeshStandardMaterial({color:0xa9beff,emissive:0x426df5,emissiveIntensity:1.25,roughness:.45,metalness:.12});
 function ring(parent, radius, tube, z, material) {
-  const mesh=new THREE.Mesh(new THREE.TorusGeometry(radius,tube,16,192),material);
+  // Fine trim needs fewer cross-section segments than the load-bearing rings.
+  const mesh=new THREE.Mesh(new THREE.TorusGeometry(radius,tube,tube<.025?8:12,radius<.8?96:160),material);
   mesh.position.z=z;parent.add(mesh);return mesh;
 }
 function profileRing(parent, points, z, material) {
@@ -199,14 +200,17 @@ function ceramicSector(){
   return new THREE.ExtrudeGeometry(shape,{depth:.027,bevelEnabled:true,bevelThickness:.009,bevelSize:.008,bevelSegments:2,curveSegments:20});
 }
 function buildCore() {
-  const root=new THREE.Group(), rear=new THREE.Group(), rotor=new THREE.Group(), face=new THREE.Group();
-  root.add(rear,rotor,face);
+  const root=new THREE.Group(), rear=new THREE.Group(), rotor=new THREE.Group(), face=new THREE.Group(), hub=new THREE.Group();
+  root.add(rear,rotor,face);rotor.add(hub);
   // The chamfered housing has an actual hollow section and stepped machining.
   profileRing(rear,[[1.63,-.36],[2.18,-.36],[2.30,-.24],[2.30,.20],[2.17,.33],[1.63,.33],[1.58,.27],[1.58,-.28],[1.63,-.36]],0,dark);
   profileRing(rear,[[2.09,-.21],[2.26,-.20],[2.31,-.12],[2.31,.03],[2.27,.10],[2.09,.10],[2.09,-.21]],0,materials.nickel);
   for(const z of [-.22,-.08,.08,.23])ring(rear,2.28,.014,z,materials.nickel);
   radial(rear,96,2.16,new THREE.BoxGeometry(.20,.038,.29),dark,.13,.14);
-  radial(rear,48,2.34,new THREE.BoxGeometry(.09,.038,.12),materials.nickel,-.11);
+  // Recessed ventilation slots and mounting sockets break up the machined sidewall.
+  radial(rear,48,2.315,new THREE.BoxGeometry(.06,.026,.10),materials.carbon,-.11);
+  radial(rear,24,2.285,new THREE.CylinderGeometry(.034,.034,.032,12).rotateX(Math.PI/2),materials.nickel,-.235);
+  ring(rear,2.303,.011,-.025,materials.copper);
   // Ceramic sectors, recessed seams, fasteners and a continuous optical track.
   profileRing(face,[[1.68,-.09],[2.23,-.09],[2.29,-.03],[2.29,.04],[2.23,.11],[1.68,.11],[1.64,.06],[1.64,-.04],[1.68,-.09]],0,dark);
   radial(face,12,0,ceramicSector(),ceramic,.116);
@@ -225,12 +229,20 @@ function buildCore() {
   radial(rotor,32,1.43,new THREE.BoxGeometry(.10,.024,.06),dark,.321);
   ring(rotor,1.56,.032,.20,materials.copper);
   ring(rotor,.65,.027,.25,glow);
-  profileRing(rotor,[[0,-.19],[.59,-.19],[.67,-.11],[.67,.18],[.59,.29],[0,.29]],0,dark);
-  const center=new THREE.Mesh(new THREE.CylinderGeometry(.51,.56,.08,96).rotateX(Math.PI/2),ceramic);
-  center.position.z=.32;rotor.add(center);
-  radial(rotor,16,.43,new THREE.BoxGeometry(.09,.018,.012),materials.copper,.368);
-  ring(rotor,.31,.013,.369,anodized);
-  return {root,rear,rotor,face};
+  // A separate, hollow, removable hub reveals the layered contact assembly.
+  profileRing(hub,[[.32,-.19],[.59,-.19],[.67,-.11],[.67,.18],[.59,.29],[.32,.29],[.32,-.19]],0,dark);
+  profileRing(hub,[[.34,.275],[.57,.275],[.60,.31],[.57,.35],[.34,.35],[.34,.275]],0,materials.nickel);
+  radial(hub,18,.45,new THREE.BoxGeometry(.092,.023,.018),materials.copper,.359);
+  ring(hub,.34,.018,.35,anodized);
+  const cover=new THREE.Group();hub.add(cover);
+  const center=new THREE.Mesh(new THREE.CylinderGeometry(.30,.32,.06,72).rotateX(Math.PI/2),ceramic);
+  center.position.z=.365;cover.add(center);
+  profileRing(cover,[[.17,.39],[.275,.39],[.294,.408],[.275,.428],[.17,.428],[.17,.39]],0,materials.nickel);
+  ring(cover,.16,.013,.423,glow);
+  const lens=new THREE.Mesh(new THREE.SphereGeometry(.15,40,18),anodized);
+  lens.scale.z=.20;lens.position.z=.417;cover.add(lens);
+  radial(cover,6,.238,new THREE.CylinderGeometry(.018,.018,.012,12).rotateX(Math.PI/2),dark,.429);
+  return {root,rear,rotor,face,hub,cover};
 }
 function landscape(scene) {
   const g=new THREE.PlaneGeometry(46,46,104,104);g.rotateX(-Math.PI/2);
@@ -238,11 +250,11 @@ function landscape(scene) {
   for(let i=0;i<a.count;i++){
     const x=a.getX(i),z=a.getZ(i),r=Math.hypot(x,z);
     const edge=Math.max(0,r-4.4);
-    const ridge=Math.sin(x*.8+z*.27)*.35+Math.sin(x*1.83-z*.73)*.14+Math.sin(x*3.1+z*2.2)*.085+Math.sin(x*6.2-z*4.1)*.026;
+    const ridge=Math.sin(x*.53+z*.23)*.34+Math.sin(x*1.1-z*.48)*.11+Math.sin(x*1.9+z*1.2)*.055;
     a.setY(i,-.22+Math.min(2.5,edge*.13)*(1+ridge));
   }
   g.computeVertexNormals();
-  const floor=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0x333943,roughness:.94,metalness:.06,bumpMap:micro,bumpScale:.09}));
+  const floor=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0x292f37,roughness:.92,metalness:.08,bumpMap:micro,bumpScale:.055}));
   floor.receiveShadow=true;scene.add(floor);
   // Soft grounding shadow remains available even when dynamic shadow maps are off.
   const mat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,
@@ -434,7 +446,8 @@ function mount() {
   const board=new THREE.Group(), display=new THREE.Group();scene.add(board,display);
   const parts=[];const register=part=>parts.push(part);
   register({id:'ceramic',label:'Ceramic face',description:'The beveled ceramic sectors protect the conceptual assembly.',chapter:'core',root:core.face,anchor:[2.02,0,.17]});
-  register({id:'rotor',label:'Rotor',description:'Swept individual metal vanes and a recessed hub.',chapter:'core',root:core.rotor,anchor:[.95,0,.32]});
+  register({id:'rotor',label:'Rotor',description:'Swept individual metal vanes rotate independently of the housing.',chapter:'core',root:core.rotor,exclude:[core.hub],anchor:[.95,0,.32]});
+  register({id:'hub',label:'Core hub',description:'A removable face reveals the optical ring and machined contact assembly.',chapter:'core',root:core.hub,anchor:[0,0,.45],motion:amount=>{core.cover.position.z=.18*amount;core.cover.rotation.z=.14*amount;}});
   register({id:'housing-core',label:'Machined housing',description:'A layered metal enclosure with recessed seams and fasteners.',chapter:'core',root:core.rear,anchor:[2.29,0,.12]});
   const packets=nexus(board,register);fintrack(display,()=>{dirty=true;requestFrame();},()=>renderer.capabilities.getMaxAnisotropy(),register);
   for(const root of [core.root,board,display])root.traverse(o=>{
