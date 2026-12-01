@@ -6,6 +6,14 @@ const bar = document.querySelector('.progress');
 const header = document.querySelector('.topbar');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const toggle = document.querySelector('#motion-toggle');
+const mobileMenu = document.querySelector('.mobile-menu');
+if (mobileMenu) {
+  const summary=mobileMenu.querySelector('summary');
+  mobileMenu.querySelectorAll('a').forEach(link=>link.addEventListener('click',()=>{mobileMenu.open=false;}));
+  document.addEventListener('pointerdown',event=>{if(mobileMenu.open&&!mobileMenu.contains(event.target))mobileMenu.open=false;},{passive:true});
+  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&mobileMenu.open){mobileMenu.open=false;summary.focus();}});
+  matchMedia('(min-width:761px)').addEventListener('change',event=>{if(event.matches)mobileMenu.open=false;});
+}
 let starts = [], frame = 0, current = -1;
 let enabled = !reduced.matches && !navigator.connection?.saveData && !matchMedia('(max-width: 760px)').matches;
 let requested = false;
