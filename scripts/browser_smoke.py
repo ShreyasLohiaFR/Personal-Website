@@ -1,5 +1,6 @@
 """Exercise the immersive route and independent recruiter pages."""
 from pathlib import Path
+import base64
 from playwright.sync_api import sync_playwright
 
 URL = "http://127.0.0.1:8000/"
@@ -55,6 +56,7 @@ with sync_playwright() as p:
     page = browser.new_page(viewport={"width": 1440, "height": 900}, device_scale_factor=1)
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
+    page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" and ("Shader Error" in msg.text or "VALIDATE_STATUS" in msg.text or "THREE.WebGLProgram" in msg.text) else None)
     page.goto(URL, wait_until="networkidle")
     assert page.locator("#world-canvas").is_hidden()
     assert page.locator(".world-fallback").is_visible()
@@ -172,6 +174,19 @@ with sync_playwright() as p:
         return Math.abs(Number(d.position)) < .001 && Number(d.pixelRatio) === Number(d.nativePixelRatio);
     }""", timeout=30000)
     page.screenshot(path=str(ART / 'desktop-refined-hero.png'))
+    # Capture the genuine WebGL view without the HTML overlays. Use a compact
+    # JPEG for the optional static startup poster. This temporary export is
+    # consumed by the release author and removed after the asset is committed.
+    art_only=page.add_style_tag(content="main,.topbar,.view-tools,.site-footer,.world-vignette { visibility:hidden !important; }")
+    page.mouse.move(720,450)
+    page.wait_for_timeout(1000)
+    raw=page.screenshot(type="jpeg",quality=72,animations="disabled")
+    (ART / "strata-startup-art.jpg").write_bytes(raw)
+    data=base64.b64encode(raw).decode("ascii")
+    print("POSTER_SIZE "+str(len(raw)),flush=True)
+    for i in range(0,len(data),1500):
+        print("POSTER_CHUNK "+str(i//1500)+" "+data[i:i+1500],flush=True)
+    art_only.evaluate("el => el.remove()")
     print("Active rendering diagnostics (software-rendered CI, not physical-device FPS):", page.locator(".world").evaluate("el => Object.fromEntries(Object.entries(el.dataset))"), flush=True)
     audit(page)
     page.get_by_role("button", name="Pause motion").click()
