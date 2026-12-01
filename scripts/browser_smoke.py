@@ -83,6 +83,28 @@ with sync_playwright() as p:
         assert abs(form[1] - (1 if index == 2 else 0)) < .03
         assert abs(form[2] - (1 if index == 3 else 0)) < .03
         page.screenshot(path=str(ART / f"desktop-{index + 1:02}-{name}.png"), animations="disabled")
+    # Actual pointer raycast and accessible inspection; no synthetic selection event.
+    go_chapter(page, 2)
+    page.wait_for_function("JSON.parse(document.querySelector('.world').dataset.partPoints || '{}')['worker-1']")
+    point = page.locator(".world").evaluate("el => JSON.parse(el.dataset.partPoints)['worker-1']")
+    page.mouse.move(*point)
+    page.wait_for_function("document.querySelector('.world').dataset.activePart === 'worker-1'", timeout=10000)
+    page.screenshot(path=str(ART / "interactive-worker.png"))
+    page.mouse.move(20, 20)
+    page.locator("#model-inspector summary").click()
+    queue_button = page.get_by_role("button", name="Durable queue")
+    queue_button.focus()
+    queue_button.press("Enter")
+    page.wait_for_function("document.querySelector('.world').dataset.activePart === 'queue'")
+    assert "PostgreSQL" in page.locator("#inspect-description").inner_text()
+    page.keyboard.press("Escape")
+    go_chapter(page, 3)
+    page.locator("#model-inspector summary").click()
+    page.get_by_role("button", name="Screen", exact=True).click()
+    page.wait_for_function("document.querySelector('.world').dataset.screenView === 'login'", timeout=15000)
+    page.get_by_role("button", name="Screen", exact=True).click()
+    page.wait_for_function("document.querySelector('.world').dataset.screenView === 'register'", timeout=15000)
+    page.keyboard.press("Escape")
     # Capture the actual handoff, including reverse scroll, not just endpoints.
     for progress in (0.38, 0.71, 1.71, 2.48, 2.70, 2.77, 2.87, 3.75, 4.73):
         form = go_fraction(page, progress)
@@ -203,6 +225,11 @@ with sync_playwright() as p:
     mobile_start.screenshot(path=str(ART / "mobile-startup.png"))
     mobile_start.get_by_role("button", name="Start 3D").click()
     mobile_start.wait_for_selector("#world-canvas", state="visible", timeout=20000)
+    go_chapter(mobile_start, 3)
+    mobile_start.locator("#model-inspector summary").tap()
+    mobile_start.get_by_role("button", name="Screen", exact=True).tap()
+    mobile_start.wait_for_function("document.querySelector('.world').dataset.screenView === 'login'", timeout=15000)
+    mobile_start.screenshot(path=str(ART / "mobile-interactive-screen.png"))
     browser.close()
 
     # Independent content and layout checks on other browser engines.

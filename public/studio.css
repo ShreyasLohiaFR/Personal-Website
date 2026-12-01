@@ -177,3 +177,17 @@
 .journey .project-index a{border-bottom-color:#ffffff1c;}
 .journey .metrics span{line-height:1.5;}
 @media(min-width:1051px){.journey .nexus .metrics{gap:clamp(14px,2vw,30px)}.journey .nexus .metrics strong{font-size:clamp(36px,3.6vw,57px)}.journey .about .copy{max-width:540px}.journey .contact .contact-links{max-width:440px}}
+
+/* An optional inspector, never a floating label on the artwork. */
+.journey #model-inspector{position:relative;}
+.journey #model-inspector[hidden]{display:none;}
+.journey #model-inspector summary{list-style:none;cursor:pointer;border:1px solid #ffffff38;border-radius:100px;background:#101216e8;padding:9px 16px;}
+.journey #model-inspector summary::-webkit-details-marker{display:none;}
+.journey .inspect-panel{position:absolute;right:0;bottom:calc(100% + 12px);width:min(310px,calc(100vw - 40px));padding:16px;border:1px solid #ffffff35;border-radius:12px;background:#151922f5;color:var(--paper);box-shadow:0 12px 32px #0005;}
+.journey .inspect-parts{display:flex;flex-wrap:wrap;gap:7px;}
+.journey .inspect-parts button{border-radius:7px;padding:7px 10px;font:inherit;}
+.journey .inspect-parts button[aria-pressed=true]{background:#34496e;color:white;border-color:#a9beff;}
+.journey #inspect-description{font-size:13px;line-height:1.5;margin:12px 0 0;letter-spacing:0;}
+.journey[data-model-hot] main{cursor:pointer;}
+.journey[data-model-hot] .copy{cursor:auto;}
+@media(max-width:760px){.journey .inspect-panel{right:0;width:min(280px,calc(100vw - 40px));}.journey #model-inspector summary{padding:9px 12px;}}

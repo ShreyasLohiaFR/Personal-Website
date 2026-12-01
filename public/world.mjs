@@ -1,5 +1,6 @@
 import * as THREE from './vendor/three/three.module.min.js';
 import { cameraAt, formAt, lightingAt } from './timeline.mjs';
+import { createInspector } from './inspect.mjs';
 
 const canvas = document.querySelector('#world-canvas');
 const backdrop = document.querySelector('.world');
@@ -284,7 +285,11 @@ function boardDetails(group) {
   ];
   for(const points of copperPaths)strip(group,points,.018,traceMetal);
 }
-function nexus(group) {
+function nexus(group, register) {
+  const capture=(id,label,description,anchor,build)=>{
+    const component=new THREE.Group();group.add(component);build(component);
+    register({id,label,description,chapter:2,root:component,anchor});
+  };
   box(group,0,.22,0,5.15,.30,3.75,materials.graphite);
   box(group,0,.39,0,4.97,.055,3.57,materials.nickel);
   box(group,0,.50,0,4.8,.09,3.42,materials.pcb);
@@ -309,35 +314,43 @@ function nexus(group) {
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(.075,10,8), materials.white);
     group.add(mesh); packets.push({mesh,route});
   }
-  box(group,input[0],.73,input[1],.77,.45,.75,materials.nickel);
-  box(group,input[0],1.01,input[1],.64,.13,.64,materials.cobalt);
+  capture('input','Input','Submits a task to the durable queue.',[input[0],1.08,input[1]],part=>{
+    box(part,input[0],.73,input[1],.77,.45,.75,materials.nickel);
+    box(part,input[0],1.01,input[1],.64,.13,.64,materials.cobalt);
+    batch(part,new THREE.BoxGeometry(.045,.04,.08),materials.copper,Array.from({length:8},(_,i)=>[input[0]-.28+i*.08,.75,input[1]+.39]));
+  });
+  capture('queue','Durable queue','PostgreSQL retains pending jobs and their execution state.',[queue[0],1.42,queue[1]],part=>{
   for(let i=0;i<4;i++){
-    box(group,queue[0],.68+i*.22,queue[1],1.33,.145,1.24,i===3?materials.cobalt:materials.nickel);
-    box(group,queue[0],.59+i*.22,queue[1],1.28,.035,1.19,materials.carbon);
-  }
-  for (const [x,z] of workers) {
-    box(group,x,.66,z,1.32,.32,1.14,materials.nickel);
-    box(group,x,.97,z,1.18,.24,1.03,materials.graphite);
+    box(part,queue[0],.68+i*.22,queue[1],1.33,.145,1.24,i===3?materials.cobalt:materials.nickel);
+    box(part,queue[0],.59+i*.22,queue[1],1.28,.035,1.19,materials.carbon);
+  }});
+  for (const [i,[x,z]] of workers.entries()) {
+    capture('worker-'+(i+1),'Worker '+(i+1),'A concurrent worker claims a job with a lease; an expired lease allows recovery.',[x,1.49,z],part=>{
+    box(part,x,.66,z,1.32,.32,1.14,materials.nickel);
+    box(part,x,.97,z,1.18,.24,1.03,materials.graphite);
     const fins=Array.from({length:13},(_,i)=>[x-.48+i*.08,1.265,z]);
-    batch(group,blockGeometry(.042,.37,.93),materials.nickel,fins);
-    box(group,x,1.455,z,.98,.028,.96,materials.graphite);
+    batch(part,blockGeometry(.042,.37,.93),materials.nickel,fins);
+    box(part,x,1.455,z,.98,.028,.96,materials.graphite);
     // Brushed retaining rails and an inset plate above each heat sink.
-    for(const dx of [-.47,.47])box(group,x+dx,1.475,z,.045,.028,.89,materials.nickel);
-    box(group,x,1.48,z,.46,.016,.34,materials.carbon);
-    batch(group,new THREE.CylinderGeometry(.033,.033,.018,12),materials.nickel,
+    for(const dx of [-.47,.47])box(part,x+dx,1.475,z,.045,.028,.89,materials.nickel);
+    box(part,x,1.48,z,.46,.016,.34,materials.carbon);
+    batch(part,new THREE.CylinderGeometry(.033,.033,.018,12),materials.nickel,
       [[x-.35,1.485,z-.34],[x+.35,1.485,z-.34],[x-.35,1.485,z+.34],[x+.35,1.485,z+.34]]);
     const ports=Array.from({length:7},(_,i)=>[x-.39+i*.13,.75,z+.58]);
-    batch(group,new THREE.BoxGeometry(.065,.07,.03),materials.copper,ports);
-    box(group,x,1.01,z+.59,.62,.075,.05,materials.route);
+    batch(part,new THREE.BoxGeometry(.065,.07,.03),materials.copper,ports);
+    box(part,x,1.01,z+.59,.62,.075,.05,materials.route);
+    batch(part,new THREE.BoxGeometry(.024,.035,.11),materials.copper,Array.from({length:11},(_,j)=>[x-.45+j*.09,.69,z-.59]));
+    });
   }
-  for(let i=0;i<3;i++) box(group,result[0],.63+i*.15,result[1],1.25,.11,.66,materials.nickel);
-  box(group,result[0],.98,result[1],1.10,.04,.53,materials.carbon);
-  batch(group,new THREE.BoxGeometry(.045,.025,.045),materials.copper,
-    Array.from({length:8},(_,i)=>[result[0]-.42+i*.12,1.013,result[1]+.16]));
+  capture('result','Results','Successful execution persists its result; stale lease holders cannot commit.',[result[0],1.01,result[1]],part=>{
+  for(let i=0;i<3;i++) box(part,result[0],.63+i*.15,result[1],1.25,.11,.66,materials.nickel);
+  box(part,result[0],.98,result[1],1.10,.04,.53,materials.carbon);
+  batch(part,new THREE.BoxGeometry(.045,.025,.045),materials.copper,
+    Array.from({length:8},(_,i)=>[result[0]-.42+i*.12,1.013,result[1]+.16]));});
   return packets;
 }
 
-function fintrack(group, onTexture, rendererAnisotropy) {
+function fintrack(group, onTexture, rendererAnisotropy, register) {
   box(group,0,.18,0,4.9,.22,3,materials.graphite);
   box(group,0,.31,0,4.74,.045,2.84,materials.nickel);
   box(group,0,.36,0,4.64,.055,2.74,materials.carbon);
@@ -360,16 +373,27 @@ function fintrack(group, onTexture, rendererAnisotropy) {
   for(let i=0;i<28;i++)ventPositions.push([-1.62+i*.12,-1.31,-.149]);
   batch(display,new THREE.BoxGeometry(.06,.014,.009),materials.carbon,ventPositions);
   box(display,1.98,-1.445,.099,.085,.012,.010,materials.route,false);
-  // The actual repository screenshot is used as the display's texture.
-  new THREE.TextureLoader().load('images/fintrack-landing.png', texture=>{
-    texture.colorSpace=THREE.SRGBColorSpace;
-    texture.anisotropy=Math.min(8,rendererAnisotropy());
-    screen.material.map=texture;
-    screen.material.color.set(0xffffff);
-    screen.material.toneMapped=false;
-    screen.material.needsUpdate=true;
-    onTexture();
-  },undefined,()=>{ /* A failed image leaves a simple monitor; case-study text remains available. */ });
+  // Real screenshots, loaded only as the visitor requests them.
+  const views=['landing','login','register'],textures=new Map();
+  let view=0,request=0;
+  function show(index){
+    view=index;const name=views[index],token=++request;
+    const apply=texture=>{
+      if(token!==request)return;
+      screen.material.map=texture;screen.material.color.set(0xffffff);
+      screen.material.toneMapped=false;screen.material.needsUpdate=true;
+      backdrop.dataset.screenView=name;onTexture();
+    };
+    if(textures.has(name)){apply(textures.get(name));return;}
+    new THREE.TextureLoader().load('images/fintrack-'+name+'.png',texture=>{
+      texture.colorSpace=THREE.SRGBColorSpace;
+      texture.anisotropy=Math.min(8,rendererAnisotropy());
+      textures.set(name,texture);apply(texture);
+    },undefined,()=>{ /* Retain the last successfully loaded screenshot. */ });
+  }
+  register({id:'screen',label:'Screen',description:'Select again to cycle the actual landing, sign-in and registration screens.',chapter:3,root:screen,anchor:[0,0,0],preserveColor:true,activate:()=>show((view+1)%views.length)});
+  register({id:'housing',label:'Display housing',description:'The monitor is a conceptual presentation of the web application.',chapter:3,root:display,exclude:[screen],anchor:[2.30,0,.10]});
+  show(0);
 }
 
 
@@ -400,7 +424,11 @@ function mount() {
   landscape(scene);
   const core=buildCore();scene.add(core.root);
   const board=new THREE.Group(), display=new THREE.Group();scene.add(board,display);
-  const packets=nexus(board);fintrack(display,()=>{dirty=true;requestFrame();},()=>renderer.capabilities.getMaxAnisotropy());
+  const parts=[];const register=part=>parts.push(part);
+  register({id:'ceramic',label:'Ceramic face',description:'The beveled ceramic sectors protect the conceptual assembly.',chapter:'core',root:core.face,anchor:[2.02,0,.17]});
+  register({id:'rotor',label:'Rotor',description:'Swept individual metal vanes and a recessed hub.',chapter:'core',root:core.rotor,anchor:[.95,0,.32]});
+  register({id:'housing-core',label:'Machined housing',description:'A layered metal enclosure with recessed seams and fasteners.',chapter:'core',root:core.rear,anchor:[2.29,0,.12]});
+  const packets=nexus(board,register);fintrack(display,()=>{dirty=true;requestFrame();},()=>renderer.capabilities.getMaxAnisotropy(),register);
   for(const root of [core.root,board,display])root.traverse(o=>{
     if(o.isMesh && !o.material.isMeshBasicMaterial){o.castShadow=true;o.receiveShadow=true;}
   });
@@ -412,6 +440,7 @@ function mount() {
   let shadows=true,qualityReduced=false,shadowProgress=NaN;
   const frameSamples=[];
   const lerp=(a,b,t)=>a+(b-a)*t;
+  const inspect=createInspector(THREE,{parts,scene,camera,backdrop,request:()=>{dirty=true;requestFrame();}});
   function draw(){
     const mobile=innerWidth<=760,pose=cameraAt(progress,mobile),form=formAt(progress);
     camera.position.set(pose.camera[0]+ox*.22,pose.camera[1]+oy*.12,pose.camera[2]);
@@ -428,16 +457,22 @@ function mount() {
     board.rotation.y=lerp(-.45,.14,form.board);
     display.visible=form.screen>.005;display.scale.setScalar(Math.max(.005,form.screen));
     display.position.set(0,lerp(-.25,.45,form.screen),lerp(-1.2,.45,form.screen));
-    display.rotation.y=lerp(.5,-.06,form.screen);
+    display.rotation.y=lerp(.5,-.06,form.screen)+.055*inspect.strength('screen');
     const light=lightingAt(progress);
     key.position.set(...light.key);
     key.intensity=light.intensity;rim.intensity=light.rim;fill.intensity=light.fill;
     scene.environmentIntensity=light.environment;renderer.toneMappingExposure=light.exposure;
+    const active=inspect.active;
+    const affected={input:[0],queue:[0,1,2],'worker-1':[1,3],'worker-2':[2,4],result:[3,4]}[active]||[];
     for(const [i,{mesh,route}] of packets.entries()){
       mesh.position.copy(route.getPointAt((elapsed*.18+i*.19)%1));mesh.position.y+=.055;
+      mesh.scale.setScalar(affected.includes(i)?1.65:1);
     }
+    core.face.position.z+=.12*inspect.strength('ceramic');
+    core.rotor.rotation.z+=.16*inspect.strength('rotor');
+    inspect.update(progress,desired,form);
     // Emissive queue packets and pointer parallax do not affect the key-light shadow.
-    if(shadows&&(!Number.isFinite(shadowProgress)||Math.abs(shadowProgress-progress)>.0005)){
+    if(shadows&&(!Number.isFinite(shadowProgress)||Math.abs(shadowProgress-progress)>.0005||inspect.animating)){
       renderer.shadowMap.needsUpdate=true;shadowProgress=progress;
     }
     renderer.render(scene,camera);
@@ -496,11 +531,12 @@ function mount() {
     ox+=(px-ox)*ease;oy+=(py-oy)*ease;
     const moving=Math.abs(delta)>.001||Math.abs(px-ox)>.01||Math.abs(py-oy)>.01;
     const queueActive=formAt(progress).board>.65;
-    if(dirty||moving||queueActive||progress===desired&&backdrop.dataset.position!==progress.toFixed(3))draw();
-    if(moving||queueActive)requestFrame();else last=0;
+    if(dirty||moving||queueActive||inspect.animating||progress===desired&&backdrop.dataset.position!==progress.toFixed(3))draw();
+    if(moving||queueActive||inspect.animating)requestFrame();else last=0;
   }
   function setMotion(value){
     enabled=!!value&&!lost;
+    inspect.enable(enabled);
     if(!enabled&&reveal){reveal.cancel();reveal=null;}
     canvas.hidden=!enabled||firstDraw;fallback.hidden=enabled&&!firstDraw&&!reveal;
     if(!enabled){cancelAnimationFrame(frame);frame=last=0;return;}

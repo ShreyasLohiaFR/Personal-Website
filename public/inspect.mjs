@@ -1,0 +1,102 @@
+// Pointer events stay on the document: the background canvas never captures scrolling or links.
+export function createInspector(THREE,{parts,scene,camera,backdrop,request}){
+ const panel=document.querySelector('#model-inspector'),buttons=document.querySelector('#inspect-parts'),description=document.querySelector('#inspect-description');
+ const ray=new THREE.Raycaster(),ndc=new THREE.Vector2(),accent=new THREE.Color(0x86a8ff);
+ let enabled=false,chapter=null,available=[],hover=null,pinned=null,pointer=null,down=null,dirtyPick=true,active=null;
+ for(const part of parts){
+   const meshes=[],materials=new Map();
+   part.root.traverse(node=>{
+     if(!node.isMesh||part.exclude?.includes(node))return;
+     meshes.push(node);
+     if(part.preserveColor)return;
+     const original=node.material;
+     if(!original?.color)return;
+     if(!materials.has(original)){
+       const clone=original.clone();materials.set(original,{clone,color:clone.color.clone(),emissive:clone.emissive?.clone(),intensity:clone.emissiveIntensity});
+     }
+     node.material=materials.get(original).clone;
+   });
+   part.meshes=meshes;part.materials=[...materials.values()];part.amount=0;
+ }
+ const blocked=target=>target?.closest?.('.copy,.topbar,.view-tools,.site-footer,a,button,input,summary');
+ function select(part){
+   if(!part||!available.includes(part))return;
+   pinned=pinned===part.id&&!part.activate?null:part.id;
+   part.activate?.();
+   description.textContent=pinned?part.description:'Choose a component to inspect.';
+   updateButtons();request();
+ }
+ function updateButtons(){
+   for(const b of buttons.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.part===pinned));
+ }
+ function setChapter(next){
+   if(next===chapter)return;
+   chapter=next;pinned=hover=null;dirtyPick=true;
+   available=parts.filter(p=>p.chapter===chapter);
+   buttons.replaceChildren(...available.map(p=>{
+     const b=document.createElement('button');b.type='button';b.textContent=p.label;b.dataset.part=p.id;b.setAttribute('aria-pressed','false');
+     b.addEventListener('click',()=>select(p));return b;
+   }));
+   description.textContent='Choose a component to inspect.';
+   panel.hidden=!enabled||!available.length;
+   if(panel.hidden)panel.open=false;
+ }
+ function hit(x,y){
+   const rect=backdrop.getBoundingClientRect();
+   if(x<rect.left||x>rect.right||y<rect.top||y>rect.bottom||!available.length)return null;
+   ndc.set(2*(x-rect.left)/rect.width-1,1-2*(y-rect.top)/rect.height);
+   ray.setFromCamera(ndc,camera);
+   const meshes=available.flatMap(p=>p.meshes);
+   const result=ray.intersectObjects(meshes,false)[0];
+   return result?available.find(p=>p.meshes.includes(result.object))||null:null;
+ }
+ function clear(){hover=null;pinned=null;pointer=null;down=null;dirtyPick=true;delete document.body.dataset.modelHot;updateButtons();request();}
+ addEventListener('pointermove',event=>{
+   if(!enabled||event.pointerType==='touch')return;
+   pointer=blocked(event.target)?null:[event.clientX,event.clientY];dirtyPick=true;request();
+ },{passive:true});
+ addEventListener('pointerdown',event=>{
+   down=null;
+   if(!enabled||event.button!==0||blocked(event.target))return;
+   down=[event.clientX,event.clientY,scrollY];
+ },{passive:true});
+ addEventListener('pointerup',event=>{
+   const start=down;down=null;
+   if(!enabled||!start||blocked(event.target)||(Math.hypot(event.clientX-start[0],event.clientY-start[1])>9||Math.abs(scrollY-start[2])>9))return;
+   select(hit(event.clientX,event.clientY));
+ },{passive:true});
+ addEventListener('pointercancel',()=>{down=null;});
+ document.addEventListener('pointerleave',()=>{pointer=null;dirtyPick=true;request();});
+ addEventListener('keydown',event=>{if(event.key==='Escape'){panel.open=false;clear();}});
+ return {
+   enable(value){enabled=value;if(!enabled){clear();panel.hidden=true;panel.open=false;}else{panel.hidden=!available.length;dirtyPick=true;}},
+   get active(){return active;},
+   get animating(){return enabled&&parts.some(p=>Math.abs(p.amount-(p.id===active?1:0))>.008);},
+   strength(id){return parts.find(p=>p.id===id)?.amount||0;},
+   update(progress,desired,form){
+     const stable=Math.abs(progress-desired)<.08;
+     const next=!enabled||!stable?null:form.board>.97?2:form.screen>.97?3:form.board<.02&&form.screen<.02?'core':null;
+     setChapter(next);
+     scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);
+     if(dirtyPick){hover=pointer&&enabled?hit(...pointer)?.id||null:null;dirtyPick=false;}
+     active=enabled?(hover||pinned):null;
+     if(hover)document.body.dataset.modelHot=hover;else delete document.body.dataset.modelHot;
+     backdrop.dataset.activePart=active||'';
+     const rect=backdrop.getBoundingClientRect(),points={};
+     for(const part of available){
+       const point=part.root.localToWorld(new THREE.Vector3(...part.anchor)).project(camera);
+       points[part.id]=[Math.round(rect.left+(point.x+1)*rect.width/2),Math.round(rect.top+(1-point.y)*rect.height/2)];
+     }
+     backdrop.dataset.partPoints=JSON.stringify(points);
+     for(const part of parts){
+       const target=part.id===active?1:0;
+       part.amount+=(target-part.amount)*.28;
+       if(Math.abs(target-part.amount)<.008)part.amount=target;
+       for(const m of part.materials){
+         m.clone.color.copy(m.color).lerp(accent,part.amount*.16);
+         if(m.emissive){m.clone.emissive.copy(m.emissive).lerp(accent,part.amount*.24);m.clone.emissiveIntensity=(m.intensity||1)+part.amount*.22;}
+       }
+     }
+   }
+ };
+}
