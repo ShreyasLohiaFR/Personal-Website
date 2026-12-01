@@ -654,10 +654,10 @@ function buildSignal(scene){
         direction.copy(raycaster.ray.direction).transformDirection(inverse);
         const t=-origin.dot(direction);
         centerHit.copy(origin).addScaledVector(direction,t);
-        rayHit=t>0&&centerHit.length()<2.13;
+        rayHit=t>0&&centerHit.length()<2.32;
         if(rayHit){
           drag.set(0,0,0);
-          if(lastHit)drag.copy(centerHit).sub(priorHit).multiplyScalar(1/Math.max(.016,Math.min(.10,dt||1/60))).clampLength(0,8);
+          if(lastHit)drag.copy(centerHit).sub(priorHit).multiplyScalar(1/Math.max(.016,Math.min(.10,dt||1/60))).clampLength(0,9);
           priorHit.copy(centerHit);
           ray={origin:origin.toArray(),direction:direction.toArray(),velocity:drag.toArray()};
         }
