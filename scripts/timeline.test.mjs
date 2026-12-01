@@ -95,7 +95,7 @@ test('the core is already docked when a project has meaningful visible scale',()
 
 // Deterministic, bounded positions and monotone visibility ensure the closing
 // artwork can scrub reversibly without loading external assets.
-import {signalPoints,signalModes,signalVisibility} from '../public/signal.mjs';
+import {signalPoints,signalModes,signalVisibility,markDepth,markScale,markSurface} from '../public/signal.mjs';
 test('closing signal visibility is continuous, bounded and fully revealed',()=>{
  assert.equal(signalVisibility(4),0);
  assert.equal(signalVisibility(5),1);
@@ -122,23 +122,32 @@ test('cinematic interludes preserve every original reading shot and stay bounded
 });
 
 import {decodeMark,contactMarkSize} from '../public/contact-marks.mjs';
-test('contact point distributions preserve exact logo masks and empty spaces',()=>{
- const count=6400,{fields}=signalPoints(count);
+test('contact particle solids preserve the original masks, depth and cutout walls',()=>{
+ const count=14400,{fields,normals}=signalPoints(count);
  assert.deepEqual(signalModes,['idle','github','linkedin','resume']);
  for(const mode of signalModes.slice(1)){
-  const cells=decodeMark(mode),size=contactMarkSize,filled=new Set(cells.map(([x,y])=>y*size+x));
+  const {cells,walls}=markSurface(mode),size=contactMarkSize,filled=new Set(cells.map(([x,y])=>y*size+x));
   assert.ok(cells.length>600&&cells.length<size*size);
-  const sampled=new Set(),scale=mode==='linkedin'?3.45:3.72;
+  assert.ok(walls.length>150);
+  const frontCells=new Set(),rearCells=new Set(),surfaceCells=new Set(),depth=markDepth[mode],scale=markScale[mode];
+  let front=0,rear=0,side=0,minZ=Infinity,maxZ=-Infinity;
   for(let i=0;i<count;i++){
-    const x=Math.floor((fields[mode][i*3]/scale+.5)*size),y=Math.floor((.5-fields[mode][i*3+1]/scale)*size);
-    const idx=y*size+x;
-    assert.ok(filled.has(idx),mode+' stray point');
-    assert.ok(Math.abs(fields[mode][i*3+2])<=.02101);
-    sampled.add(idx);
+    const [px,py,z]=fields[mode].subarray(i*3,i*3+3),[nx,ny,nz]=normals[mode].subarray(i*3,i*3+3);
+    const x=Math.floor((px/scale+.5)*size),y=Math.floor((.5-py/scale)*size),idx=y*size+x;
+    assert.ok(filled.has(idx),mode+' stray particle');
+    assert.ok(Math.abs(z)<=depth*.5+.0061);
+    assert.ok(Math.abs(nx)+Math.abs(ny)+Math.abs(nz)===1);
+    minZ=Math.min(minZ,z);maxZ=Math.max(maxZ,z);
+    if(nz===1){front++;frontCells.add(idx);assert.ok(z>depth*.5-.0061);}
+    else if(nz===-1){rear++;rearCells.add(idx);assert.ok(z< -depth*.5+.0061);}
+    else{side++;surfaceCells.add(idx);const adjacentX=x+nx,adjacentY=y-ny;assert.ok(adjacentX<0||adjacentX>=size||adjacentY<0||adjacentY>=size||!filled.has(adjacentY*size+adjacentX));}
   }
-  assert.equal(sampled.size,filled.size,mode+' unsampled cell');
+  assert.equal(frontCells.size,filled.size);
+  assert.equal(rearCells.size,filled.size);
+  assert.ok(side>=count*.24&&front>=count*.5&&rear>=count*.22);
+  assert.ok(maxZ-minZ>=depth);
+  assert.equal(surfaceCells.size,new Set(walls.map(w=>w.y*size+w.x)).size);
  }
- // Both social marks retain distinctive negative-space silhouettes.
  const git=new Set(decodeMark('github').map(([x,y])=>y*64+x)),li=new Set(decodeMark('linkedin').map(([x,y])=>y*64+x));
  assert.ok(!git.has(32*64+32));
  assert.ok(li.has(3*64+32));
