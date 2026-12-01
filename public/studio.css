@@ -224,3 +224,31 @@
 .journey .model-hint strong{font:500 13px/1.35 var(--display);}
 .journey .model-hint span{color:#b3b9c5;font-size:11px;}
 @media (hover:none),(prefers-reduced-motion:reduce){.journey .model-hint{display:none!important;}}
+
+
+/* Strata: quiet editorial typography, tactile buttons and a continuous
+   full-bleed foundry behind the content. Avoid overlays on the artwork. */
+.journey .topbar{
+ background:linear-gradient(180deg,#101216f2,#101216c7);
+ box-shadow:0 1px 0 #ffffff0d;
+}
+.journey .button,.journey .contact-links a,.journey nav a{
+ transition:background-color .2s ease,color .2s ease,border-color .2s ease;
+}
+.journey .button{font-weight:500;}
+.journey .button.primary{background:#f4f1e9;border-color:#f4f1e9;color:#151a22;}
+.journey .button.primary:hover{background:#d6e0ff;border-color:#d6e0ff;}
+.journey .button.outline:hover{background:#ffffff0a;border-color:#b9c9ff;color:#f4f1e9;}
+.journey .actions a span,.journey .contact-links a span{display:inline-block;transition:transform .25s cubic-bezier(.2,.8,.2,1);}
+.journey .actions a:hover span,.journey .contact-links a:hover span{transform:translate(2px,-2px);}
+.journey .project-index a img{border-radius:3px;box-shadow:0 2px 14px #0004;}
+.journey .contact-links a:hover{background:#ffffff09;padding-inline:10px;}
+.journey .availability{letter-spacing:.015em;}
+@media(min-width:1051px) and (min-height:741px){
+ .journey .arrival h1{font-size:clamp(62px,6.1vw,112px);line-height:.98;letter-spacing:-.068em;}
+ .journey .work h2{font-size:clamp(58px,6vw,98px);}
+ .journey .nexus h2,.journey .fintrack h2{font-size:clamp(70px,7.3vw,120px);line-height:.95;}
+ .journey .about h2{font-size:clamp(58px,6vw,98px);}
+ .journey .contact h2{font-size:clamp(65px,6.5vw,110px);}
+ .journey .project-index a{grid-template-columns:minmax(98px,142px) minmax(0,1fr) 20px;gap:18px;}
+}
