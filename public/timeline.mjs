@@ -37,7 +37,9 @@ export function cinematicEase(value){
 // Limit the rate of visual motion during fast wheel bursts, independently of
 // native scrolling. A low-pass response settles without oscillating or overshoot.
 export function advanceProgress(current,target,seconds){
- const dt=clamp(seconds,0,.12),delta=target-current;
+ // Preserve real-time pacing even on a very slow renderer. Visibility changes
+ // reset the frame clock; this upper bound only protects against long stalls.
+ const dt=clamp(seconds,0,.5),delta=target-current;
  if(Math.abs(delta)<.001)return target;
  const move=Math.min(Math.abs(delta)*(1-Math.exp(-5.5*dt)),2.2*dt);
  return current+Math.sign(delta)*move;
