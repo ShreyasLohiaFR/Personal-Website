@@ -28,7 +28,6 @@ with sync_playwright() as p:
     page.on("pageerror",lambda e:errors.append(str(e)))
     page.on("console",lambda m:errors.append(m.text) if m.type=="error" and ("Shader Error" in m.text or "VALIDATE_STATUS" in m.text or "FRAMEBUFFER" in m.text) else None)
     page.goto("http://127.0.0.1:8000/",wait_until="networkidle")
-    page.get_by_role("button",name="Start 3D").click()
     page.wait_for_selector('.world[data-renderer="webgl"][data-rock-material="scanned"][data-cinematic="hdr"]',timeout=180000)
     page.wait_for_selector(".world-fallback",state="hidden",timeout=180000)
     page.mouse.move(20,20)

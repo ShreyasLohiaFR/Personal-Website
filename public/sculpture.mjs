@@ -89,7 +89,8 @@ export function sculptResume(count){
  for(let i=0;i<count;i++){
   if(i<a||i<b){
    const [x,y]=sample(),isFront=i<a;
-   point(i,x,y,front(x,y)-(isFront?0:.18),-.16*x,-.042*Math.cos(y*1.2),isFront?1:-1);
+   const sign=isFront?1:-1;
+   point(i,x,y,front(x,y)-(isFront?0:.18),-sign*.16*x,-sign*.042*Math.cos(y*1.2),sign);
   }else if(i<c){
    const e=edges[i%edges.length],t=rand(),x=mix(e[0],e[2],t),y=mix(e[1],e[3],t);
    point(i,x,y,front(x,y)-.18*rand(),e[3]-e[1],-(e[2]-e[0]),0,.25);
@@ -97,7 +98,8 @@ export function sculptResume(count){
    // Turned-back triangular flap has a raised tip and real angular surface.
    let u=rand(),v=rand();if(u+v>1){u=1-u;v=1-v;}
    const x=halfW-fold+fold*u,y=halfH-fold+fold*v;
-   point(i,x,y,front(x,y)+.20*(1-u-v)+.025,-.23,-.23,1,.30);
+   // Normal of the actual bowed page plus raised triangular fold.
+   point(i,x,y,front(x,y)+.20*(1-u-v)+.025,.20/fold-.16*x,.20/fold-.042*Math.cos(y*1.2),1,.30);
   }else if(i<Math.floor(count*.88)){
    const angle=rand()*Math.PI*2,r=.21*Math.sqrt(rand()),x=-.62+r*Math.cos(angle),y=1.04+r*Math.sin(angle);
    point(i,x,y,front(x,y)+.035,0,0,1,1);

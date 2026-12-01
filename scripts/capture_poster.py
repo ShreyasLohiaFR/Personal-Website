@@ -11,7 +11,6 @@ with sync_playwright() as p:
     browser=p.chromium.launch(args=["--use-angle=swiftshader","--enable-unsafe-swiftshader"])
     page=browser.new_page(viewport={"width":1440,"height":900},device_scale_factor=1)
     page.goto("http://127.0.0.1:8000/",wait_until="networkidle")
-    page.get_by_role("button",name="Start 3D").click()
     page.wait_for_selector('.world[data-renderer="webgl"]',timeout=30000)
     page.wait_for_selector(".world-fallback",state="hidden",timeout=30000)
     page.mouse.move(20,20)

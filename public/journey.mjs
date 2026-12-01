@@ -16,20 +16,18 @@ if (mobileMenu) {
   matchMedia('(min-width:761px)').addEventListener('change',event=>{if(event.matches)mobileMenu.open=false;});
 }
 let starts = [], frame = 0, current = -1;
-let enabled = !reduced.matches && !navigator.connection?.saveData && !matchMedia('(max-width: 760px)').matches;
-let requested = false;
-try { if (sessionStorage.getItem('path-motion') === 'off') enabled = false; } catch {}
+let paused = false;
+try { paused = sessionStorage.getItem('path-motion') === 'off'; } catch {}
+// Start automatically on desktop and mobile; respect explicit motion preferences.
+let enabled = !reduced.matches && !navigator.connection?.saveData && !paused;
+let requested = enabled;
 let rendererState = "idle";
 let pending = null;
 
 function loadWorld() {
   if (rendererState !== "idle" || pending) return;
-  // Let the main content paint before downloading and initializing the renderer.
-  pending = new Promise(resolve => {
-    const start = () => resolve(enabled ? import("./world.mjs") : null);
-    if ("requestIdleCallback" in window) requestIdleCallback(start, {timeout: 1000});
-    else requestAnimationFrame(() => setTimeout(start, 0));
-  }).then(result => { if (!result) { pending = null; if (enabled) loadWorld(); } })
+  // Begin the download immediately. The poster stays visible until WebGL paints.
+  pending = import("./world.mjs")
     .catch(() => document.dispatchEvent(new Event("path:fallback")));
 }
 
@@ -107,15 +105,16 @@ toggle.addEventListener('click', () => {
   if (rendererState === "failed") return;
   enabled = !requested || !enabled;
   requested = true;
+  paused = !enabled;
   try { sessionStorage.setItem('path-motion', enabled ? 'on' : 'off'); } catch {}
   applyMotion();
 });
-reduced.addEventListener('change', event => { enabled = !event.matches && rendererState !== "failed" && (requested || !matchMedia('(max-width: 760px)').matches); applyMotion(); });
+reduced.addEventListener('change', event => {
+  enabled = !event.matches && !paused && rendererState !== "failed" && (requested || !navigator.connection?.saveData);
+  if (enabled) requested = true;
+  applyMotion();
+});
 addEventListener('scroll', () => {
-  if (enabled && !requested && scrollY > 40) {
-    requested = true;
-    applyMotion();
-  }
   if (!frame) frame = requestAnimationFrame(refresh);
 }, {passive: true});
 addEventListener('resize', measure);

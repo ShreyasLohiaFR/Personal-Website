@@ -10,7 +10,6 @@ with sync_playwright() as p:
     errors=[]
     page.on("pageerror",lambda e:errors.append(str(e)))
     page.goto("http://127.0.0.1:8000/",wait_until="networkidle")
-    page.get_by_role("button",name="Start 3D").click()
     page.wait_for_selector('.world[data-renderer="webgl"][data-scroll-lag]',timeout=180000)
     samples=[]
     for target in [.18,.40,.58,.72,.86,1.02,1.20,1.46,2.72,3.0,2.8,2.62,2.4,0.0,5.0,0.0]:
