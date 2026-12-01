@@ -623,6 +623,7 @@ async function mount() {
   applyHeightHaze(terrain.floor.material);applyHeightHaze(terrain.walls.material);
   try{
     await placeStoneScans(THREE,scene,foundryHeight);
+    terrain.showScannedBackdrop();
     backdrop.dataset.stoneGeometry='photogrammetry';
   }catch(error){
     console.warn('Scanned terrain unavailable; retaining complete Foundry environment.',error);
