@@ -200,3 +200,13 @@ test('particle integration remains bounded even after slow frames and rapid poin
   assert.ok(flow.offsets.every(Number.isFinite));
  }
 });
+
+import {bakedCat} from '../public/sculpture-samples.mjs';
+test('precomputed cat samples preserve the sculpted surface and normalized lighting vectors',()=>{
+ const {positions,normals}=bakedCat();
+ assert.equal(positions.length,43200);assert.equal(normals.length,43200);
+ for(let i=0;i<positions.length;i+=3){
+  assert.ok(Math.abs(catField(...positions.subarray(i,i+3)))<.065);
+  assert.ok(Math.abs(Math.hypot(...normals.subarray(i,i+3))-1)<.001);
+ }
+});
