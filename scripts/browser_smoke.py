@@ -97,6 +97,8 @@ with sync_playwright() as p:
     page.wait_for_selector('.world[data-renderer="webgl"]', timeout=90000)
     page.wait_for_selector("#world-canvas", state="visible", timeout=90000)
     page.wait_for_selector(".world-fallback", state="hidden", timeout=90000)
+    assert page.locator(".world").get_attribute("data-environment-build") == "worker"
+    print("Environment startup:",page.locator(".world").get_attribute("data-environment-ready-ms"),"ms; total scene:",page.locator(".world").get_attribute("data-scene-build-ms"),"ms",flush=True)
     initial_angle=page.evaluate("Number(document.querySelector('.world').dataset.turbineAngle)")
     page.wait_for_function("a=>Math.abs(Number(document.querySelector('.world').dataset.turbineAngle)-a)>.025",arg=initial_angle,timeout=90000)
     assert float(page.locator(".world").get_attribute("data-turbine-speed"))>0
