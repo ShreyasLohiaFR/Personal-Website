@@ -4,7 +4,7 @@ import { sampleScrollProgress } from './journey.mjs';
 import { createInspector } from './inspect.mjs';
 import { signalPoints, signalVisibility, signalModes, markDepth } from './signal.mjs';
 import { createCinema, createAtmosphericDust } from './cinema.mjs';
-import { createFoundry } from './foundry.mjs';
+import { createFoundry, buildFoundryGeometry } from './foundry.mjs';
 import { chromaAt, applyChroma, contactColors, perceptualMix } from './chroma.mjs';
 import { createParticleFlow } from './particle-flow.mjs';
 import { batchRigidMeshes } from './mesh-batch.mjs';
@@ -126,6 +126,19 @@ function buildEnvironment(){
       worker.postMessage('build');
     }catch{fallback();}
   });
+}
+function prepareFoundry(scanned){
+ return new Promise(resolve=>{
+   let worker,timer,done=false;
+   const finish=value=>{if(done)return;done=true;clearTimeout(timer);worker?.terminate();resolve(value);};
+   const fallback=()=>{if(!done)finish({geometry:buildFoundryGeometry(THREE,scanned),mode:'main'});};
+   try{
+     worker=new Worker(new URL('./foundry.worker.mjs',import.meta.url),{type:'module'});
+     worker.onmessage=({data})=>{if(data.error)fallback();else finish({geometry:data.geometry,mode:'worker'});};
+     worker.onerror=fallback;timer=setTimeout(fallback,20000);
+     worker.postMessage({scanned});
+   }catch{fallback();}
+ });
 }
 function studio(renderer,{pixels,width,height}) {
   const texture=new THREE.DataTexture(pixels,width,height,THREE.RGBAFormat,THREE.FloatType);
@@ -735,6 +748,7 @@ async function mount() {
   renderer.shadowMap.autoUpdate=false;
   const rim=new THREE.DirectionalLight(0x94b3ff,2.0);
   rim.position.set(5,3,-4);scene.add(rim,rim.target);
+  const foundryPromise=rockPromise.then(rock=>prepareFoundry(!!rock));
   const [rock,environment]=await Promise.all([rockPromise,environmentPromise]);
   backdrop.dataset.rockMaterial=rock?'scanned':'procedural';
   backdrop.dataset.environmentBuild=environment.mode;
@@ -742,7 +756,10 @@ async function mount() {
   atmosphere(scene,environment.sky);
   const env=studio(renderer,environment.studio);scene.environment=env.texture;
   const fixedStageStart=scene.children.length;
-  createFoundry(THREE,scene,rock,micro);strata(scene);
+  const foundry=await foundryPromise;
+  backdrop.dataset.foundryBuild=foundry.mode;
+  backdrop.dataset.foundryReadyMs=String(Math.round(performance.now()-startup));
+  createFoundry(THREE,scene,rock,micro,foundry.geometry);strata(scene);
   // Static world matrices never change, including the full authored terrain.
   // Cache the exact transforms instead of recomposing them each animation frame.
   for(const root of scene.children.slice(fixedStageStart)){
