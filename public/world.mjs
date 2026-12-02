@@ -10,6 +10,7 @@ import { createParticleFlow } from './particle-flow.mjs';
 import { batchRigidMeshes } from './mesh-batch.mjs';
 import { studioPixels, atmospherePixels } from './environment-pixels.mjs';
 import { createKineticInstrumentation } from './kinetic.mjs';
+import { buildTransmission, buildCoolingFan } from './mechanisms.mjs';
 
 const canvas = document.querySelector('#world-canvas');
 const backdrop = document.querySelector('.world');
@@ -866,6 +867,11 @@ async function mount() {
   const baseRoute=new THREE.Color(0x85bdcd),brightRoute=new THREE.Color(0xc4e6eb);
   const inspect=createInspector(THREE,{parts,scene,camera,backdrop,request:()=>{dirty=true;requestFrame();}});
   const kinetic=createKineticInstrumentation(THREE,{core,board,packets});
+  // Build after the rigid batching and inspector material traversal: these
+  // assemblies have real independently animated axes and must stay separate.
+  const transmission=buildTransmission(THREE,core.cover,{frame:frameMetal,copper:materials.copper,nickel:materials.nickel});
+  const fanMaterial={frame:frameMetal,nickel:materials.nickel};
+  const fans=[['worker-1',1.2,-1.05],['worker-2',1.2,.65]].map(([id,x,z])=>({id,rotor:buildCoolingFan(THREE,parts.find(p=>p.id===id).root,x,z,fanMaterial),phase:0}));
   signal.wake(()=>{dirty=true;requestFrame();});
   function draw(wallTime=0,form=formAt(progress),scrolling=false){
     const sceneRatio=resolution;
@@ -934,6 +940,16 @@ async function mount() {
       mesh.position.copy(route.getPointAt(packet.phase));mesh.position.y+=.055;
       mesh.scale.setScalar(1+.55*response);
       routeMaterial.color.copy(baseRoute).lerp(brightRoute,response);
+    }
+    const carrierAngle=transmission.update(rotorAngle);
+    backdrop.dataset.carrierAngle=carrierAngle.toFixed(4);
+    if(board.visible){
+      for(const fan of fans){
+        const load=inspect.strength(fan.id);
+        fan.phase=(fan.phase+dt*(1.6+1.7*load))%(Math.PI*2);
+        fan.rotor.rotation.y=fan.phase;
+      }
+      backdrop.dataset.fanAngles=fans.map(f=>f.phase.toFixed(4)).join(',');
     }
     kinetic.update(rotorAngle,opticalAngle,presence,chroma.accent,board.visible);
     backdrop.dataset.encoderAngle=rotorAngle.toFixed(4);
