@@ -327,6 +327,8 @@ with sync_playwright() as p:
     pre_js.evaluate("document.fonts.ready")
     assert pre_js.locator(".world-fallback").is_visible()
     assert 'rendered-startup.svg' in pre_js.locator('.world-fallback').evaluate('el => getComputedStyle(el).backgroundImage')
+    assert pre_js.locator('body').evaluate("el=>el.classList.contains('immersive') && el.classList.contains('standby')")
+    mobile_start_positions=pre_js.evaluate("()=>[...document.querySelectorAll('main > section[data-chapter]')].map(el=>({y:el.offsetTop,h:el.offsetHeight}))")
     capture(pre_js, path=str(ART / "mobile-startup.png"))
     pre_js.close()
     mobile_start.goto(URL, wait_until="domcontentloaded")
@@ -335,6 +337,11 @@ with sync_playwright() as p:
     assert mobile_start.get_by_role("button", name="Pause motion").is_visible()
     assert mobile_start.get_by_role("heading", level=1).is_visible()
     assert mobile_start.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    mobile_start.evaluate("document.fonts.ready")
+    actual_positions=mobile_start.evaluate("()=>[...document.querySelectorAll('main > section[data-chapter]')].map(el=>({y:el.offsetTop,h:el.offsetHeight}))")
+    assert len(actual_positions)==len(mobile_start_positions)==6
+    for before,after in zip(mobile_start_positions,actual_positions):
+        assert abs(before["y"]-after["y"])<=2 and abs(before["h"]-after["h"])<=2,(before,after)
     # A stored manual pause and the reduced-motion preference must still be respected.
     paused = browser.new_page()
     paused.add_init_script("sessionStorage.setItem('path-motion','off')")
