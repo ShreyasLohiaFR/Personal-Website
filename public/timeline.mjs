@@ -160,3 +160,10 @@ export function rightMaskAt(progress){
 export function sameShadowState(previous,next){
  return Array.isArray(previous)&&previous.length===next.length&&next.every((v,i)=>v===previous[i]);
 }
+
+// Spin only while the mechanical core is a meaningful part of the shot.
+// Fade the motor as the board, display or contact sculpture takes over.
+export function turbinePresence(form,closing){
+ return clamp((1-Math.max(form.board,form.screen)-.12)/.45,0,1)*
+  clamp((form.scale-.5)/.25,0,1)*clamp((1-closing-.1)/.5,0,1);
+}
