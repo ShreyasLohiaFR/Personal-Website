@@ -45,6 +45,26 @@ with sync_playwright() as p:
             rendered:Number(document.querySelector('.world').dataset.position),
             lag:Number(document.querySelector('.world').dataset.scrollLag),
             mask:Number(document.body.style.getPropertyValue('--right-mask'))})"""))
+    # Rapid, continuous wheel input and reversals should never leave the
+    # painted camera chasing an old scroll event after the document settles.
+    page.evaluate("scrollTo({top:0,behavior:'instant'})")
+    page.wait_for_function("Number(document.querySelector('.world').dataset.position)<.003",timeout=90000)
+    continuous=[]
+    for direction in (1,-1):
+        for _ in range(12):
+            page.mouse.wheel(0,direction*100)
+        page.wait_for_function("""()=>{
+            const d=document.querySelector('.world').dataset;
+            return Math.abs(Number(d.position)-Number(document.body.dataset.scrollProgress))<.038
+                && Number(d.scrollLag)<=.0351;
+        }""",timeout=90000)
+        continuous.append(page.evaluate("""()=>({
+            scroll:scrollY,desired:Number(document.querySelector('.world').dataset.desired),
+            position:Number(document.querySelector('.world').dataset.position),
+            frameP50:Number(document.querySelector('.world').dataset.frameP50||0),
+            frameP95:Number(document.querySelector('.world').dataset.frameP95||0)
+        })"""))
+    assert continuous[0]["scroll"]>continuous[1]["scroll"],continuous
     # Switching to the compact layout should keep the same fractional chapter.
     page.evaluate("""()=>{const s=[...document.querySelectorAll('main>section[data-chapter]')],h=document.querySelector('.topbar').offsetHeight;
         scrollTo({top:s[2].offsetTop-h+(s[3].offsetTop-s[2].offsetTop)*.42,behavior:'instant'});
@@ -58,6 +78,6 @@ with sync_playwright() as p:
     assert not errors,errors
     assert page.evaluate("getComputedStyle(document.documentElement).scrollBehavior")== "auto"
     assert page.evaluate("document.querySelectorAll('canvas#world-canvas').length") == 1
-    (ART/"flow-review.json").write_text(json.dumps({"samples":samples,"maximumReportedLag":max(s["lag"] for s in samples)},indent=2))
+    (ART/"flow-review.json").write_text(json.dumps({"samples":samples,"maximumReportedLag":max(s["lag"] for s in samples),"continuousWheel":continuous},indent=2))
     print("Native scroll: forward, reverse, fast jumps and scene/mask synchronization verified",flush=True)
     browser.close()
