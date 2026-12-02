@@ -36,7 +36,8 @@ jobs:
           path: artifacts/flow-review.json
       - name: Render cinematic gallery
         run: |
-          python -m http.server 8000 --directory public &
+          # Reuse the server started by the native scrolling review.
+          curl --fail --silent --show-error http://127.0.0.1:8000/ >/dev/null
           python scripts/capture_poster.py --emit-base64
           python scripts/cinematic-review.py
       - uses: actions/upload-artifact@v4
