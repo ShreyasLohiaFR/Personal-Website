@@ -107,7 +107,7 @@ with sync_playwright() as p:
     # A readout tracks the real motor while the structural housing stays seated.
     initial_optical=page.evaluate("Number(document.querySelector('.world').dataset.opticalAngle)")
     page.wait_for_function("a=>Math.abs(Number(document.querySelector('.world').dataset.opticalAngle)-a)>.012",arg=initial_optical,timeout=90000)
-    assert page.evaluate("()=>{const d=document.querySelector('.world').dataset;return d.encoderAngle===d.turbineAngle && Number(d.actuatorStroke)===0;}")
+    assert page.evaluate("()=>{const d=document.querySelector('.world').dataset;return d.encoderAngle===d.turbineAngle && Number(d.actuatorStroke)===0 && Math.abs(Number(d.carrierAngle)-Number(d.turbineAngle)/3)<.0002;}")
     assert "Shreyas" in page.locator("h1").inner_text()
     assert page.get_by_role("link", name="View resume").get_attribute("href") == "resume.pdf"
     assert page.locator("#world-canvas").count() == 1
@@ -128,6 +128,10 @@ with sync_playwright() as p:
         form = [float(v) for v in page.locator(".world").get_attribute("data-form").split(",")]
         assert abs(form[1] - (1 if index == 2 else 0)) < .03
         assert abs(form[2] - (1 if index == 3 else 0)) < .03
+        if index == 2:
+            fan_angles=page.locator(".world").get_attribute("data-fan-angles")
+            assert fan_angles and len(fan_angles.split(","))==2
+            page.wait_for_function("old=>document.querySelector('.world').dataset.fanAngles!==old",arg=fan_angles,timeout=90000)
         capture(page, path=str(ART / f"desktop-{index + 1:02}-{name}.png"), animations="disabled")
     # The closing artwork responds to keyboard focus without changing hrefs.
     go_chapter(page, 5)
