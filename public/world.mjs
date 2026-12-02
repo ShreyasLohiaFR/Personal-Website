@@ -760,6 +760,11 @@ async function mount() {
   register({id:'housing-core',label:'Machined housing',description:'A layered metal enclosure with recessed seams and fasteners.',chapter:'core',root:core.rear,anchor:[2.29,0,.12],motion:amount=>{core.rear.position.z-=.12*amount;}});
   register({id:'cradle',label:'Suspension frame',description:'Three machined structural rails cradle the housing and rotate independently during inspection.',chapter:'core',root:core.cradle,anchor:[2.4*Math.cos(.84),2.4*Math.sin(.84),-.14],motion:amount=>{core.cradle.rotation.z=.18*amount;}});
   const packets=nexus(board,register);fintrack(display,()=>{dirty=true;requestFrame();},()=>renderer.capabilities.getMaxAnisotropy(),register);
+  // Each rigid assembly can be consolidated independently; never merge the
+  // queue's individually animated layers or the screen's replaceable image.
+  for(const part of parts)if([2,3].includes(part.chapter)&&!['queue','screen'].includes(part.id))savedDraws+=batchRigidMeshes(THREE,part.root);
+  savedDraws+=batchRigidMeshes(THREE,display);
+  backdrop.dataset.rigidBatchesSaved=String(savedDraws);
   for(const root of [core.root,board,display])root.traverse(o=>{
     if(o.isMesh && !o.material.isMeshBasicMaterial){o.castShadow=true;o.receiveShadow=true;}
   });
@@ -953,12 +958,6 @@ async function mount() {
       backdrop.dataset.frameSamples=String(sorted.length);
     }
     dirty=false;
-  }
-  function renderScale(next){
-    if(Math.abs(next-resolution)<.001)return;
-    resolution=next;
-    renderer.setPixelRatio(resolution);
-    dirty=true;
   }
   function resize(){
     if(lost)return;
