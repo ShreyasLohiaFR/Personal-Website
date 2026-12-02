@@ -34,6 +34,7 @@ def go_chapter(page, index):
         const section = document.getElementById(id);
         const top = section.getBoundingClientRect().top + scrollY - document.querySelector('.topbar').offsetHeight;
         scrollTo({top, behavior: 'instant'});
+        document.dispatchEvent(new CustomEvent('path:navigate',{detail:Number(section.dataset.chapter)}));
     }""", CHAPTERS[index])
     # Wait for the actual rendered scene and native document copy together.
     page.wait_for_function("""index => {
