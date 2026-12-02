@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three/three.module.min.js';
-import { cameraAt, formAt, lightingAt, advanceProgress, scrollPresentation, sameShadowState } from './timeline.mjs';
+import { cameraAt, formAt, lightingAt, advanceProgress, scrollPresentation, sameShadowState, turbinePresence } from './timeline.mjs';
 import { sampleScrollProgress } from './journey.mjs';
 import { createInspector } from './inspect.mjs';
 import { signalPoints, signalVisibility, signalModes, markDepth } from './signal.mjs';
@@ -288,6 +288,10 @@ function buildCore() {
   radial(rotor,48,1.36,new THREE.BoxGeometry(.045,.011,.015),materials.nickel,.297,.035);
   ring(rotor,.77,.008,.256,materials.nickel);
   ring(rotor,.65,.027,.25,glow);
+  // The motor drives the internal bladed wheel, not the stationary hub or housing.
+  const spindle=new THREE.Group();
+  for(const mesh of [...rotor.children])if(mesh!==hub)spindle.add(mesh);
+  rotor.add(spindle);
   // A separate, hollow, removable hub reveals the layered contact assembly.
   profileRing(hub,[[.32,-.19],[.59,-.19],[.67,-.11],[.67,.18],[.59,.29],[.32,.29],[.32,-.19]],0,dark);
   profileRing(hub,[[.34,.275],[.57,.275],[.60,.31],[.57,.35],[.34,.35],[.34,.275]],0,materials.nickel);
@@ -303,7 +307,7 @@ function buildCore() {
   lens.scale.z=.20;lens.position.z=.417;cover.add(lens);
   radial(cover,6,.238,socketHead(.017,.006),materials.nickel,.430);
   radial(cover,6,.238,new THREE.CylinderGeometry(.009,.009,.004,16).rotateX(Math.PI/2),materials.carbon,.431);
-  return {root,rear,rotor,face,hub,cover,optics,cradle};
+  return {root,rear,rotor,spindle,face,hub,cover,optics,cradle};
 }
 // A procedural horizon adds spatial depth without downloading any HDR image.
 function atmosphere(scene){
@@ -742,7 +746,7 @@ async function mount() {
   backdrop.dataset.cinematic=cinema?'hdr':'direct';
   const core=buildCore();
   let savedDraws=0;
-  for(const part of [core.rear,core.rotor,core.face,core.hub,core.cover,core.optics,core.cradle])savedDraws+=batchRigidMeshes(THREE,part);
+  for(const part of [core.rear,core.spindle,core.face,core.hub,core.cover,core.optics,core.cradle])savedDraws+=batchRigidMeshes(THREE,part);
   backdrop.dataset.rigidBatchesSaved=String(savedDraws);
   scene.add(core.root);
   const signal=buildSignal(scene);
@@ -762,7 +766,7 @@ async function mount() {
   let frame=0,last=0,elapsed=0,progress=0,desired=0,dirty=true,lost=false;
   let enabled=!reduced.matches&&!document.body.classList.contains('static');
   let firstDraw=true,resolution=1,nativeResolution=1,motionResolution=1,slow=0,px=0,py=0,ox=0,oy=0;
-  let reveal=null;
+  let reveal=null,rotorAngle=0,rotorSpeed=0;
   let cachedProgress=NaN,cachedLight=null,cachedChroma=null;
   let shadows=true,qualityReduced=false,shadowState=null;
   const frameSamples=[],cpuSamples=[],gpuSamples=[];
@@ -840,6 +844,14 @@ async function mount() {
     core.rotor.position.z=-.04+form.spread*.10;
     core.face.position.z=.43+form.spread*.8;
     core.rotor.rotation.z=form.turn;
+    const presence=turbinePresence(form,closing);
+    const speedTarget=presence*(.48+.42*inspect.strength('rotor'));
+    const dt=Math.min(Math.max(wallTime,0),.1);
+    rotorSpeed+=(speedTarget-rotorSpeed)*(1-Math.exp(-4*dt));
+    rotorAngle=(rotorAngle+rotorSpeed*dt)%(Math.PI*2);
+    core.spindle.rotation.z=rotorAngle;
+    backdrop.dataset.turbineAngle=rotorAngle.toFixed(4);
+    backdrop.dataset.turbineSpeed=rotorSpeed.toFixed(3);
     board.visible=form.board>.005;board.scale.setScalar(Math.max(.005,form.board));
     board.position.set(0,lerp(-.3,.36,form.board),lerp(-1.5,.45,form.board));
     board.rotation.y=lerp(-.45,.14,form.board);
@@ -875,7 +887,7 @@ async function mount() {
     // Emissive queue packets and pointer parallax do not affect the key-light shadow.
     // Reuse the exact shadow map throughout reading holds and camera-only
     // movement. Invalidate on actual caster/light changes, not scroll pixels.
-    const nextShadow=[...Object.values(form),closing,...light.key,display.rotation.y];
+    const nextShadow=[...Object.values(form),closing,...light.key,display.rotation.y,core.root.visible?rotorAngle:0];
     if(shadows&&(!sameShadowState(shadowState,nextShadow)||inspect.changed)){
       renderer.shadowMap.needsUpdate=true;shadowState=nextShadow;
     }
@@ -948,9 +960,7 @@ async function mount() {
       deferredFrames++;dirty=true;requestFrame();return;
     }
     const wallTime=last?Math.max(0,(now-last)/1000):0;
-    const dt=Math.min(wallTime,.1);last=now;elapsed+=dt;
-    // Measure only consecutive active frames, never idle periods or hidden tabs.
-    if(wallTime>0){frameSamples.push(wallTime*1000);if(frameSamples.length>120)frameSamples.shift();}
+    const dt=Math.min(wallTime,.1);
     const input=sampleScrollProgress();
     if(input!==desired){desired=input;dirty=true;backdrop.dataset.desired=desired.toFixed(3);}
     if(firstDraw)progress=desired;
@@ -959,6 +969,13 @@ async function mount() {
     ox+=(px-ox)*ease;oy+=(py-oy)*ease;
     const moving=Math.abs(desired-progress)>.001||Math.abs(px-ox)>.01||Math.abs(py-oy)>.01;
     const form=formAt(progress),queueActive=form.board>.65,active=moving||queueActive||inspect.animating||signal.animating;
+    const spinning=turbinePresence(form,signalVisibility(progress))>.001;
+    // Ambient rotation alone needs no extra high-rate frames during scroll.
+    // Cap idle-only redraws at 30 Hz; actual scroll and pointer input retain
+    // the normal animation cadence and existing GPU back-pressure guard.
+    if(spinning&&!active&&!dirty&&last&&wallTime<1/30){requestFrame();return;}
+    last=now;elapsed+=dt;
+    if(wallTime>0){frameSamples.push(wallTime*1000);if(frameSamples.length>120)frameSamples.shift();}
     // Lower resolution only during sustained motion on constrained devices.
     // Restore the full display-resolution still frame once a shot settles;
     // the visitor gets crisp materials instead of permanent dynamic blur.
@@ -973,12 +990,12 @@ async function mount() {
     }else{
       slow=0;renderScale(nativeResolution);
     }
-    if(dirty||active||progress===desired&&backdrop.dataset.position!==progress.toFixed(3)){
+    if(dirty||active||spinning||progress===desired&&backdrop.dataset.position!==progress.toFixed(3)){
       const begin=performance.now();draw(wallTime,form);
       cpuSamples.push(performance.now()-begin);if(cpuSamples.length>120)cpuSamples.shift();
       reportTiming(now);
     }
-    if(active)requestFrame();else last=0;
+    if(active||spinning)requestFrame();else last=0;
   }
   function setMotion(value){
     enabled=!!value&&!lost;

@@ -248,3 +248,10 @@ test('shadow cache preserves stationary reading holds and invalidates changing t
  assert.equal(sameShadowState(null,state(1)),false);
  assert.equal(sameShadowState([1,2],[1,2+1e-10]),false);
 });
+
+import {turbinePresence} from '../public/timeline.mjs';
+test('turbine spins in core shots but stops in the board, display and contact chapters',()=>{
+ for(const p of [0,1,4])assert.equal(turbinePresence(formAt(p),signalVisibility(p)),1);
+ for(const p of [2,3,5])assert.equal(turbinePresence(formAt(p),signalVisibility(p)),0);
+ for(let p=0;p<=5;p+=.01){const v=turbinePresence(formAt(p),signalVisibility(p));assert.ok(Number.isFinite(v)&&v>=0&&v<=1);}
+});
