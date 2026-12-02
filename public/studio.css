@@ -467,3 +467,12 @@ html:has(body.journey){scroll-behavior:auto;}
 @media screen and (max-width:760px) and (prefers-reduced-motion:no-preference){
  .journey.immersive .chapter.nexus{min-height:max(1200px,215svh);}
 }
+
+/* One measured header offset for native anchors and desktop sticky copy.
+   Prevent automatic scroll anchoring from moving the cinematic timeline
+   when asynchronously loaded art or inspector controls change size. */
+html:has(body.journey){scroll-padding-top:var(--journey-header,72px);}
+.journey.immersive main{overflow-anchor:none;}
+@media screen and (min-width:761px) and (min-height:741px) and (prefers-reduced-motion:no-preference){
+ .journey.immersive .chapter-inner{top:var(--journey-header,72px);min-height:calc(100svh - var(--journey-header,72px));}
+}
