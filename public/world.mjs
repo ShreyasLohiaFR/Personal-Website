@@ -1013,8 +1013,13 @@ async function mount() {
     const dt=Math.min(wallTime,.1);
     const input=sampleScrollProgress();
     if(input!==desired){desired=input;dirty=true;backdrop.dataset.desired=desired.toFixed(3);}
+    const previousProgress=progress;
     if(firstDraw||navigateTo!==null){progress=desired;navigateTo=null;}
     else progress=smoothScrollProgress(progress,desired,wallTime||1/60);
+    // A final subpixel change can be smaller than the rounded diagnostic
+    // dataset. Still paint the exact destination once; never let the
+    // rounding of an instrumentation value decide whether to render.
+    if(progress!==previousProgress)dirty=true;
     const ease=1-Math.exp(-Math.max(wallTime,.016)*7);
     ox+=(px-ox)*ease;oy+=(py-oy)*ease;
     const scrollSettling=Math.abs(desired-progress)>.0006;
