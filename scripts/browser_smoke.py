@@ -104,10 +104,10 @@ with sync_playwright() as p:
     initial_angle=page.evaluate("Number(document.querySelector('.world').dataset.turbineAngle)")
     page.wait_for_function("a=>Math.abs(Number(document.querySelector('.world').dataset.turbineAngle)-a)>.025",arg=initial_angle,timeout=90000)
     assert float(page.locator(".world").get_attribute("data-turbine-speed"))>0
-    # Check actual frame-by-frame shutter articulation, not a static ornament.
-    initial_stroke=page.evaluate("Number(document.querySelector('.world').dataset.shutterStroke)")
-    page.wait_for_function("a=>Math.abs(Number(document.querySelector('.world').dataset.shutterStroke)-a)>.025",arg=initial_stroke,timeout=90000)
-    assert float(page.locator(".world").get_attribute("data-instrument-clock"))>0
+    # A readout tracks the real motor while the structural housing stays seated.
+    initial_optical=page.evaluate("Number(document.querySelector('.world').dataset.opticalAngle)")
+    page.wait_for_function("a=>Math.abs(Number(document.querySelector('.world').dataset.opticalAngle)-a)>.012",arg=initial_optical,timeout=90000)
+    assert page.evaluate("()=>{const d=document.querySelector('.world').dataset;return d.encoderAngle===d.turbineAngle && Number(d.actuatorStroke)===0;}")
     assert "Shreyas" in page.locator("h1").inner_text()
     assert page.get_by_role("link", name="View resume").get_attribute("href") == "resume.pdf"
     assert page.locator("#world-canvas").count() == 1
