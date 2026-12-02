@@ -28,6 +28,7 @@ export function buildTransmission(THREE,parent,materials){
  const {sun,planet,ring,module,planets}=transmission;
  const pitch=n=>n*module/2,orbit=pitch(sun+planet);
  const group=new THREE.Group();group.position.z=.448;parent.add(group);
+ const backing=new THREE.Mesh(new THREE.RingGeometry(.17,pitch(ring)+.041,96),materials.frame);backing.position.z=-.023;group.add(backing);
  const annulus=new THREE.Mesh(gearGeometry(THREE,ring,pitch(ring),0,true),materials.frame);
  group.add(annulus);
  const motor=new THREE.Mesh(gearGeometry(THREE,sun,pitch(sun),.175),materials.copper);
@@ -49,7 +50,7 @@ export function buildTransmission(THREE,parent,materials){
  for(const mesh of [pins,arms]){mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();carrier.add(mesh);}
  // These are small internal surfaces; the housing retains its full existing
  // shadows. No independent moving shadow pass is introduced for the gears.
- for(const mesh of [annulus,motor,wheels,disk,pins,arms]){mesh.castShadow=false;mesh.receiveShadow=true;}
+ for(const mesh of [backing,annulus,motor,wheels,disk,pins,arms]){mesh.castShadow=false;mesh.receiveShadow=true;}
  return {update(input){
   const pose=gearPose(input);motor.rotation.z=pose.sun;carrier.rotation.z=pose.carrier;
   for(let i=0;i<planets;i++){
@@ -69,7 +70,7 @@ export function buildCoolingFan(THREE,parent,x,z,material){
  // Swept blade profiles, mirrored only by rotation about the fixed axle.
  const blade=new THREE.Shape();
  blade.moveTo(.075,-.023);blade.quadraticCurveTo(.185,-.075,.282,-.040);
- blade.lineTo(.29,.025);blade.quadraticCurveTo(.175,.065,.075,.037);blade.closePath();
+ blade.lineTo(.275,.025);blade.quadraticCurveTo(.175,.065,.075,.037);blade.closePath();
  const geo=new THREE.ExtrudeGeometry(blade,{depth:.013,bevelEnabled:true,bevelSize:.003,bevelThickness:.002,bevelSegments:1,curveSegments:6});
  geo.rotateX(-Math.PI/2);
  const rotor=new THREE.Group();group.add(rotor);
