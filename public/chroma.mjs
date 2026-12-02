@@ -55,9 +55,11 @@ export function fromOKLCH([L,C,H]){
  }
  return '#'+v.map(x=>Math.round(255*srgb(Math.max(0,Math.min(1,x)))).toString(16).padStart(2,'0')).join('');
 }
+const labCache=new Map();
+function cachedOKLCH(hex){let value=labCache.get(hex);if(!value){value=toOKLCH(hex);if(labCache.size>=256)labCache.clear();labCache.set(hex,value);}return value;}
 export function perceptualMix(a,b,t){
- if(t<=0)return a;if(t>=1)return b;
- const [l,c,h]=toOKLCH(a),[L,C,H]=toOKLCH(b);
+ if(t<=0)return a;if(t>=1)return b;if(a===b)return a;
+ const [l,c,h]=cachedOKLCH(a),[L,C,H]=cachedOKLCH(b);
  const h1=c<.0001?H:h,h2=C<.0001?h1:H;
  const delta=((h2-h1+Math.PI*3)%(Math.PI*2))-Math.PI;
  return fromOKLCH([l+(L-l)*t,c+(C-c)*t,h1+delta*t]);
@@ -76,7 +78,9 @@ export function chromaAt(progress){
  const p=Math.max(0,Math.min(5,progress)),a=Math.floor(p),b=Math.min(5,a+1);
  // Center color transitions on the interstitial visual movement.
  const h=[.38,.40,.49,.49,.40,1][a],u=Math.max(0,Math.min(1,(p-a-h)/Math.max(.01,.96-h))),t=u*u*(3-2*u);
- const from=colorCues[a],to=colorCues[b],out={};
+ const from=colorCues[a],to=colorCues[b];
+ if(t<=0)return from;if(t>=1)return to;
+ const out={};
  for(const k of ['accent','key','rim','sky','ground','fog','surface','ink','subtle','signal','metal'])out[k]=perceptualMix(from[k],to[k],t);
  for(const k of ['shadow','high'])out[k]=from[k].map((v,i)=>v+(to[k][i]-v)*t);
  out.sat=from.sat+(to.sat-from.sat)*t;
