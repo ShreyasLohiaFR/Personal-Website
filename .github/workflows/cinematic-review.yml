@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   visual:
-    if: (github.head_ref == 'studio/signal-sculpture' || github.head_ref == 'studio/sculptural-lighting-detail' || github.head_ref == 'studio/detail-and-smoothness' || github.head_ref == 'studio/scroll-frame-coherence' || github.head_ref == 'studio/scroll-gpu-work' || github.head_ref == 'studio/scroll-frame-pacing' || github.head_ref == 'studio/independent-turbine' || github.head_ref == 'studio/scroll-showcase-mode' || github.head_ref == 'studio/crisp-adaptive-scroll' || github.head_ref == 'studio/continuous-native-motion' || github.head_ref == 'studio/nexus-fintrack-bridge') && github.event.pull_request.head.repo.full_name == github.repository
+    if: (github.head_ref == 'studio/signal-sculpture' || github.head_ref == 'studio/sculptural-lighting-detail' || github.head_ref == 'studio/detail-and-smoothness' || github.head_ref == 'studio/scroll-frame-coherence' || github.head_ref == 'studio/scroll-gpu-work' || github.head_ref == 'studio/scroll-frame-pacing' || github.head_ref == 'studio/independent-turbine' || github.head_ref == 'studio/scroll-showcase-mode' || github.head_ref == 'studio/crisp-adaptive-scroll' || github.head_ref == 'studio/continuous-native-motion' || github.head_ref == 'studio/nexus-fintrack-bridge' || github.head_ref == 'studio/refined-scroll-navigation') && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
