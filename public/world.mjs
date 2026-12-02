@@ -601,7 +601,7 @@ function buildSignal(scene){
   const points=new THREE.Points(g,m);points.frustumCulled=false;points.visible=false;points.position.set(0,2.35,.2);scene.add(points);
   let target=0,clock=0,graceUntil=0,lastMode=0,rayHit=false,pointerActive=false;
   const pointer=new THREE.Vector2(),raycaster=new THREE.Raycaster(),inverse=new THREE.Matrix4(),origin=new THREE.Vector3(),direction=new THREE.Vector3(),centerHit=new THREE.Vector3(),priorHit=new THREE.Vector3(),drag=new THREE.Vector3();
-  let lastHit=false,wake=()=>{},hovered=null,focused=null;
+  let lastHit=false,wasVisible=true,wake=()=>{},hovered=null,focused=null;
   const links=[...document.querySelectorAll('#contact .contact-links a')];
   function select(){
     const link=hovered||focused;
@@ -645,12 +645,17 @@ function buildSignal(scene){
       points.visible=v>.002;m.uniforms.visibility.value=v;m.uniforms.pixelScale.value=ratio;
       m.depthWrite=v>.98;
       if(!points.visible){
-        weights.set(1,0,0,0);flow.reset();displacement.needsUpdate=true;
-        rayHit=false;lastHit=false;lastMode=0;graceUntil=0;target=0;
-        backdrop.dataset.signalVisibility='0.000';backdrop.dataset.particleFlow='0.0000';
-        document.body.style.removeProperty('--contact-accent');
-        return;
+        // The finale was never visible, or has already been reset. Do not
+        // rewrite/upload 43,200 displacement floats on every scroll frame.
+        if(wasVisible){
+          weights.set(1,0,0,0);flow.reset();displacement.needsUpdate=true;
+          rayHit=false;lastHit=false;lastMode=0;graceUntil=0;target=0;
+          backdrop.dataset.signalVisibility='0.000';backdrop.dataset.particleFlow='0.0000';
+          document.body.style.removeProperty('--contact-accent');
+        }
+        wasVisible=false;return;
       }
+      wasVisible=true;
       clock+=Math.min(dt||1/60,.10);m.uniforms.clock.value=clock;
       // The angle follows the visitor gently, preserving readability and
       // revealing the actual curvature, tail, folded paper and bevels.
@@ -707,6 +712,7 @@ async function loadRock(renderer){
 }
 async function mount() {
   const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
+  renderer.info.autoReset=false;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure=1.09;renderer.outputColorSpace=THREE.SRGBColorSpace;
   const scene=new THREE.Scene();atmosphere(scene);
@@ -815,6 +821,7 @@ async function mount() {
       renderer.shadowMap.needsUpdate=true;shadowState=nextShadow;
     }
     dust.update(progress,elapsed,resolution,ox,oy);
+    renderer.info.reset();
     if(cinema)cinema.render(scene,camera,progress,chroma);else renderer.render(scene,camera);
     if(firstDraw){
       firstDraw=false;
