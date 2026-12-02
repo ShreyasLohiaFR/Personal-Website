@@ -27,8 +27,36 @@ export function createFoundry(THREE,scene,rock,micro){
  }
  g.setAttribute('color',new THREE.BufferAttribute(colors,3));g.computeVertexNormals();
  const maps=rock?{map:rock.albedo,normalMap:rock.normal,normalScale:new THREE.Vector2(.85,.85),roughnessMap:rock.roughness}:{bumpMap:micro,bumpScale:.055};
- const floor=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.98,metalness:.03,...maps}));
- floor.receiveShadow=true;scene.add(floor);
+ // Partition the indexed ground AFTER computing its shared normals.
+ // Each tile copies the original attributes and triangle winding verbatim:
+ // no geometry reduction, seams, texture changes, or approximate lighting.
+ const floor=new THREE.Group();
+ const floorMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.98,metalness:.03,...maps});
+ const segments=224,side=segments+1,tile=32,sourceIndex=g.index.array;
+ for(let z=0;z<segments;z+=tile)for(let x=0;x<segments;x+=tile){
+  const width=Math.min(tile,segments-x),height=Math.min(tile,segments-z),stride=width+1;
+  const patch=new THREE.BufferGeometry();
+  for(const [name,attribute] of Object.entries(g.attributes)){
+   const n=attribute.itemSize,values=new Float32Array((width+1)*(height+1)*n);
+   for(let row=0;row<=height;row++){
+    const start=((z+row)*side+x)*n;
+    values.set(attribute.array.subarray(start,start+stride*n),row*stride*n);
+   }
+   patch.setAttribute(name,new THREE.BufferAttribute(values,n,attribute.normalized));
+  }
+  const indices=new Uint16Array(width*height*6);
+  for(let row=0;row<height;row++)for(let col=0;col<width;col++){
+   const offset=((z+row)*segments+x+col)*6;
+   for(let k=0;k<6;k++){
+    const original=sourceIndex[offset+k];
+    indices[(row*width+col)*6+k]=(Math.floor(original/side)-z)*stride+original%side-x;
+   }
+  }
+  patch.setIndex(new THREE.BufferAttribute(indices,1));patch.computeBoundingSphere();
+  const mesh=new THREE.Mesh(patch,floorMaterial);mesh.receiveShadow=true;
+  mesh.updateMatrix();mesh.matrixAutoUpdate=false;floor.add(mesh);
+ }
+ g.dispose();floor.updateMatrix();floor.matrixAutoUpdate=false;scene.add(floor);
  // Nonuniform, overlapping eroded rock masses. Each is generated from a
  // dense triangulated profile with broad faults and finer fracture relief.
  // No repeated cuboids or perfectly cylindrical columns.
