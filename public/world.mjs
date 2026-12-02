@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three/three.module.min.js';
-import { cameraAt, formAt, lightingAt, advanceProgress, scrollPresentation, sameShadowState, turbinePresence, smoothScrollProgress } from './timeline.mjs';
+import { cameraAt, formAt, lightingAt, scrollPresentation, sameShadowState, turbinePresence, smoothScrollProgress } from './timeline.mjs';
 import { sampleScrollProgress } from './journey.mjs';
 import { createInspector } from './inspect.mjs';
 import { signalPoints, signalVisibility, signalModes, markDepth } from './signal.mjs';
@@ -764,6 +764,9 @@ async function mount() {
   // queue's individually animated layers or the screen's replaceable image.
   for(const part of parts)if([2,3].includes(part.chapter)&&!['queue','screen'].includes(part.id))savedDraws+=batchRigidMeshes(THREE,part.root);
   savedDraws+=batchRigidMeshes(THREE,display);
+  // The board's loose static traces and mounting hardware share materials;
+  // packet meshes each own distinct materials and remain separate.
+  savedDraws+=batchRigidMeshes(THREE,board);
   backdrop.dataset.rigidBatchesSaved=String(savedDraws);
   for(const root of [core.root,board,display])root.traverse(o=>{
     if(o.isMesh && !o.material.isMeshBasicMaterial){o.castShadow=true;o.receiveShadow=true;}
