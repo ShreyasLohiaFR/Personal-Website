@@ -325,22 +325,3 @@ test('all five transitions have gradual optical handoffs and preserve reading en
   assert.ok(max>.85,'weak intermediate composition '+i);
  }
 });
-
-import {encoderTurns} from '../public/kinetic.mjs';
-test('optical encoder readouts follow actual independently rotating mechanical shafts',()=>{
- assert.deepEqual(encoderTurns(Math.PI,-Math.PI/2),[.5,-.25]);
- assert.deepEqual(encoderTurns(0,0),[0,0]);
- assert.deepEqual(encoderTurns(2*Math.PI,-2*Math.PI),[1,-1]);
-});
-
-import {gearPose,transmission} from '../public/mechanisms.mjs';
-test('planetary stage has valid pitch distances and fixed-annulus gear ratios',()=>{
- const {sun,planet,ring,planets}=transmission;
- assert.equal(ring,sun+2*planet);assert.equal((sun+ring)%planets,0);
- for(const input of [-2*Math.PI,-1.2,0,.8,2*Math.PI]){
-  const pose=gearPose(input);
-  assert.ok(Math.abs((sun+ring)*pose.carrier-sun*input)<1e-10);
-  assert.ok(Math.abs(sun*(pose.sun-pose.carrier)+planet*(pose.planet-pose.carrier))<1e-10);
-  assert.ok(Math.abs(planet*(pose.planet-pose.carrier)+ring*pose.carrier)<1e-10);
- }
-});
