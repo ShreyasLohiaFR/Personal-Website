@@ -1,14 +1,10 @@
-// Kinetic instrumentation: small physical joints plus GPU-driven optical/data
-// signals. These are conceptual engineering illustrations, not live metrics.
+// Functional instrumentation: optical encoders and visible task traffic.
+// No independently oscillating trim or invented telemetry.
 const TAU=Math.PI*2;
-export function shutterPose(index,clock,amount=1){
- const a=index*TAU/12;
- const wave=.5+.5*Math.sin(clock*1.65-a*2);
- return {angle:a,radius:1.92+.10*wave*amount,rotation:a+.50*wave*amount,stroke:wave*amount};
-}
-export function createKineticInstrumentation(THREE,{core,board,monitor,packets,metal}){
+export function encoderTurns(rotorAngle,opticalAngle){return [rotorAngle/TAU,opticalAngle/TAU];}
+export function createKineticInstrumentation(THREE,{core,board,packets}){
  const tint=new THREE.Color(0xa6d9e6);
- const clock={value:0},strength={value:1};
+ const encoder={value:new THREE.Vector2()},strength={value:1};
  // A single indexed surface carries the two independently sweeping
  // segmented optical tracks. The bands are thin, physical inlays.
  const positions=[],tracks=[],indices=[];
@@ -26,11 +22,11 @@ export function createKineticInstrumentation(THREE,{core,board,monitor,packets,m
  rings.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
  rings.setAttribute('track',new THREE.Float32BufferAttribute(tracks,1));rings.setIndex(indices);
  const scanner=new THREE.Mesh(rings,new THREE.ShaderMaterial({
-  uniforms:{clock,strength,tint:{value:tint}},transparent:true,depthWrite:false,side:THREE.DoubleSide,
+  uniforms:{encoder,strength,tint:{value:tint}},transparent:true,depthWrite:false,side:THREE.DoubleSide,
   vertexShader:`attribute float track;varying vec2 xy;varying float band;void main(){xy=position.xy;band=track;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader:`uniform float clock;uniform float strength;uniform vec3 tint;varying vec2 xy;varying float band;
+  fragmentShader:`uniform vec2 encoder;uniform float strength;uniform vec3 tint;varying vec2 xy;varying float band;
    void main(){float a=atan(xy.y,xy.x)/6.2831853;
-    float sweep=fract(a*(1.-2.*band)-clock*(.16+.075*band));
+    float sweep=fract(a-mix(encoder.x,encoder.y,band));
     float head=exp(-pow(min(sweep,1.-sweep)*13.,2.));
     float tail=exp(-sweep*7.)*(1.-smoothstep(.35,.48,sweep));
     float dash=smoothstep(.10,.19,fract(a*(72.-24.*band)))*(1.-smoothstep(.78,.90,fract(a*(72.-24.*band))));
@@ -39,11 +35,6 @@ export function createKineticInstrumentation(THREE,{core,board,monitor,packets,m
    }`
  }));
  core.face.add(scanner);
- // Twelve individual solid sensor shutters form a synchronized traveling wave.
- // They are instanced, with rigid metal material and one matrix upload.
- const shutters=new THREE.InstancedMesh(new THREE.BoxGeometry(.185,.052,.034),metal,12);
- shutters.instanceMatrix.setUsage(THREE.DynamicDrawUsage);shutters.frustumCulled=false;core.face.add(shutters);
- const joint=new THREE.Object3D();
  // Encode complete normalized route distances once. Shader pulses are synced
  // to the existing five moving task packets, rather than invented telemetry.
  const p=[],u=[],routeIds=[],ix=[];
@@ -75,34 +66,11 @@ export function createKineticInstrumentation(THREE,{core,board,monitor,packets,m
    }`
  }));
  board.add(dataFlow);
- // An inset segmented signal bar below the real FinTrack screenshot.
- // No fake dashboard data and no changes to the screenshot itself.
- const bezel=new THREE.Mesh(new THREE.PlaneGeometry(2.1,.026),new THREE.ShaderMaterial({
-  uniforms:{clock,tint:{value:tint}},transparent:true,depthWrite:false,
-  vertexShader:`varying vec2 vUV;void main(){vUV=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader:`uniform float clock;uniform vec3 tint;varying vec2 vUV;void main(){
-   float cell=floor(vUV.x*42.);float x=fract(vUV.x*42.);
-   float gap=smoothstep(.09,.18,x)*(1.-smoothstep(.82,.91,x));
-   float pulse=pow(.5+.5*cos(cell*.36-clock*3.),5.);
-   float alpha=gap*(.2+.8*pulse);if(alpha<.04)discard;
-   gl_FragColor=vec4(tint*(.6+1.8*pulse),alpha);
-  }`
- }));
- bezel.position.set(0,-1.444,.109);monitor.add(bezel);
- // Small decorative joints and self-lit inlays never invalidate shadow maps.
- for(const mesh of [scanner,shutters,dataFlow,bezel]){mesh.castShadow=false;mesh.receiveShadow=mesh===shutters;}
- return {update(time,presence,color,boardVisible){
-  clock.value=time;strength.value=presence;tint.set(color);
-  scanner.visible=shutters.visible=presence>.005;
-  if(shutters.visible){
-   for(let i=0;i<12;i++){
-    const {angle,radius,rotation}=shutterPose(i,time,presence);
-    joint.position.set(radius*Math.cos(angle),radius*Math.sin(angle),.225);
-    joint.rotation.set(0,0,rotation);joint.updateMatrix();shutters.setMatrixAt(i,joint.matrix);
-   }
-   shutters.instanceMatrix.needsUpdate=true;
-  }
+ // Optical readout and data trails are self-lit and never cast shadows.
+ scanner.castShadow=false;dataFlow.castShadow=false;
+ return {update(rotorAngle,opticalAngle,presence,color,boardVisible){
+  encoder.value.set(...encoderTurns(rotorAngle,opticalAngle));strength.value=presence;tint.set(color);
+  scanner.visible=presence>.005;
   if(boardVisible)packets.forEach((packet,i)=>{phases[i]=packet.phase;});
-  return shutterPose(0,time,presence).stroke;
  }};
 }
