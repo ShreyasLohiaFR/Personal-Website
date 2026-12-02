@@ -372,3 +372,28 @@ h1 span, h2 span, h3 span { color: var(--accent); }
  .reading .overview-project h3 a:hover,.reading .overview-project .index-proof{color:var(--accent);}
  .reading ::selection,.journey ::selection{color:#111b24;background:#c5e0eb;}
 }
+
+/* Exhibition editorial system: a project brief gives readers the key
+   evidence before the deeper architecture, with native in-page navigation. */
+.reading .case-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 22px;padding:0;border-block:1px solid var(--line);gap:0;}
+.reading .case-facts>div{padding:22px clamp(12px,2.3vw,28px);min-width:0;}
+.reading .case-facts>div:first-child{padding-left:0;}
+.reading .case-facts>div+div{border-left:1px solid var(--line);}
+.reading .case-facts dt{color:var(--muted);font-size:.78rem;line-height:1.5;margin-bottom:8px;}
+.reading .case-facts dd{margin:0;font:500 clamp(1.5rem,3.2vw,2.6rem)/1.12 var(--display);letter-spacing:-.055em;color:var(--accent);font-variant-numeric:tabular-nums;}
+.reading .case-facts dd span{display:block;font:400 .84rem/1.5 var(--body);letter-spacing:0;color:var(--muted);margin-top:8px;}
+.reading .case-contents{display:flex;flex-wrap:wrap;gap:8px 12px;margin:0 0 clamp(32px,5vw,56px);}
+.reading .case-contents a{min-height:44px;display:inline-flex;align-items:center;gap:9px;padding:8px 14px;border:1px solid var(--line);border-radius:100px;font-size:.84rem;line-height:1.35;transition:background-color .2s,color .2s,border-color .2s;}
+.reading .case-contents a span{font-size:.72rem;color:var(--muted);font-variant-numeric:tabular-nums;}
+.reading .case-contents a:hover,.reading .case-contents a:focus-visible{background:var(--page-surface);border-color:var(--accent);color:var(--accent);}
+.reading .case-contents a:focus-visible{outline:2px solid var(--accent);outline-offset:3px;}
+.reading .case-block[id]{scroll-margin-top:12px;}
+@media(max-width:620px){
+ .reading .case-facts{grid-template-columns:1fr;}
+ .reading .case-facts>div{padding:16px 0;}
+ .reading .case-facts>div+div{border-left:0;border-top:1px solid var(--line);}
+ .reading .case-facts dt{margin-bottom:4px;}
+ .reading .case-facts dd span{margin-top:4px;}
+}
+@media(prefers-reduced-motion:reduce){.reading .case-contents a{transition:none;}}
+@media print{.reading .case-contents{display:none;}.reading .case-facts dd{color:#111;}}
