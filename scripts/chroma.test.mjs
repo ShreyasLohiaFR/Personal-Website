@@ -33,3 +33,11 @@ test('perceptual colors round-trip, remain in gamut and retain strong contrast a
  assert.equal(perceptualMix('#ff0000','#0000ff',1),'#0000ff');
  assert.notEqual(perceptualMix('#ff0000','#0000ff',.5),blendColor('#ff0000','#0000ff',.5));
 });
+
+test('palette holds reuse the exact authored endpoint and cached interpolation is stable',()=>{
+ for(let i=0;i<6;i++){assert.equal(chromaAt(i),colorCues[i]);assert.equal(chromaAt(i+.2),colorCues[i]);}
+ const pairs=[['#ff0000','#0000ff'],['#b1dbea','#e0b693'],['#000000','#ffffff']];
+ for(const [a,b] of pairs)for(const t of [.1,.5,.9]){
+  const first=perceptualMix(a,b,t);for(let j=0;j<5;j++)assert.equal(perceptualMix(a,b,t),first);
+ }
+});
