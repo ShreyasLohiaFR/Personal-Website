@@ -279,3 +279,20 @@ test('cinematic response traverses wheel jumps continuously and reverses without
  for(let i=0;i<240;i++){const next=smoothScrollProgress(p,0,1/60);assert.ok(next<=p&&next>=0&&p-next<=.061);p=next;}
  assert.equal(p,0);assert.ok(smoothScrollProgress(0,5,.4)<.2);
 });
+
+import {projectBridge} from '../public/timeline.mjs';
+test('Nexus bridge maintains a centered unobstructed core for a substantial scroll interval',()=>{
+ const start=2+holds[2]+(.96-holds[2])*projectBridge.start;
+ const end=2+holds[2]+(.96-holds[2])*projectBridge.end;
+ assert.ok(end-start>.15);
+ for(let p=start+.001;p<end-.001;p+=.005){
+  const f=formAt(p),view=cameraAt(p);
+  assert.equal(f.board,0);assert.equal(f.screen,0);assert.ok(f.spread>.8);
+  assert.ok(Math.abs(view.target[0])<.001);assert.ok(interludeAt(p)>.99);
+  assert.ok(copyAt(p,2)<.01);assert.ok(copyAt(p,3)<.01);
+ }
+ for(const p of [start,end]){
+  const a=cameraAt(p-1e-5),b=cameraAt(p+1e-5);
+  for(const key of ['camera','target'])assert.ok(a[key].every((v,i)=>Math.abs(v-b[key][i])<.001));
+ }
+});
