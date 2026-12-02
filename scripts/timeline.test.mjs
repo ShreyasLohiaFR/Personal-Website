@@ -270,3 +270,12 @@ test('scroll resolution stays native under healthy frame times and never drops b
  for(let i=0;i<30;i++)state=scrollResolutionStep(state.level,state.pressure,.05);
  assert.equal(scrollResolutionLevels[state.level],.85);
 });
+
+import {smoothScrollProgress} from '../public/timeline.mjs';
+test('cinematic response traverses wheel jumps continuously and reverses without overshooting',()=>{
+ const start=smoothScrollProgress(0,5,1/60);assert.ok(start>0&&start<.1);
+ let p=0;for(let i=0;i<240;i++){const next=smoothScrollProgress(p,5,1/60);assert.ok(next>=p&&next<=5&&next-p<=.061);p=next;}
+ assert.equal(p,5);
+ for(let i=0;i<240;i++){const next=smoothScrollProgress(p,0,1/60);assert.ok(next<=p&&next>=0&&p-next<=.061);p=next;}
+ assert.equal(p,0);assert.ok(smoothScrollProgress(0,5,.4)<.2);
+});

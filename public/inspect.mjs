@@ -22,7 +22,9 @@ export function createInspector(THREE,{parts,scene,camera,backdrop,request}){
    const y=pointer[1]+22+h<innerHeight-12?pointer[1]+22:Math.max(12,pointer[1]-h-18);
    hint.style.transform='translate3d('+x+'px,'+y+'px,0)';
  }
- let enabled=false,chapter=null,available=[],hover=null,pinned=null,pointer=null,down=null,dirtyPick=true,active=null,changed=false;
+ let enabled=false,chapter=null,available=[],pickMeshes=[],hover=null,pinned=null,pointer=null,down=null,dirtyPick=true,active=null,changed=false;
+ const meshOwners=new Map(),projected=new THREE.Vector3();
+ let pointsReport='',strengthReport='',activeReport='',hoverReport='';
  for(const part of parts){
    const meshes=[],materials=new Map();
    part.root.traverse(node=>{
@@ -55,6 +57,7 @@ export function createInspector(THREE,{parts,scene,camera,backdrop,request}){
    if(next===chapter)return;
    chapter=next;pinned=hover=null;dirtyPick=true;
    available=parts.filter(p=>p.chapter===chapter);
+   pickMeshes=available.flatMap(p=>p.meshes);meshOwners.clear();for(const part of available)for(const mesh of part.meshes)meshOwners.set(mesh,part);
    buttons.replaceChildren(...available.map(p=>{
      const b=document.createElement('button');b.type='button';b.textContent=p.label;b.dataset.part=p.id;b.setAttribute('aria-pressed','false');
      b.addEventListener('click',()=>select(p));return b;
@@ -68,9 +71,8 @@ export function createInspector(THREE,{parts,scene,camera,backdrop,request}){
    if(x<rect.left||x>rect.right||y<rect.top||y>rect.bottom||!available.length)return null;
    ndc.set(2*(x-rect.left)/rect.width-1,1-2*(y-rect.top)/rect.height);
    ray.setFromCamera(ndc,camera);
-   const meshes=available.flatMap(p=>p.meshes);
-   const result=ray.intersectObjects(meshes,false)[0];
-   return result?available.find(p=>p.meshes.includes(result.object))||null:null;
+   const result=ray.intersectObjects(pickMeshes,false)[0];
+   return result?meshOwners.get(result.object)||null:null;
  }
  function clear(){hover=null;pinned=null;pointer=null;down=null;dirtyPick=true;showHint(null);delete document.body.dataset.modelHot;updateButtons();request();}
  addEventListener('pointermove',event=>{
@@ -96,24 +98,27 @@ export function createInspector(THREE,{parts,scene,camera,backdrop,request}){
    get changed(){return changed;},
    get animating(){return enabled&&parts.some(p=>Math.abs(p.amount-(p.id===active?1:0))>.008);},
    strength(id){return parts.find(p=>p.id===id)?.amount||0;},
-   update(progress,desired,form,wallTime=0,closing=false){
+   update(progress,desired,form,wallTime=0,closing=false,scrolling=false){
      changed=false;
      const stable=Math.abs(progress-desired)<.08;
      const next=!enabled||!stable||closing?null:form.board>.97?2:form.screen>.97?3:form.board<.02&&form.screen<.02?'core':null;
      setChapter(next);
      // No inspection target during the contact finale: leave world updates to the renderer.
-     if(available.length){scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);}
-     if(dirtyPick){hover=pointer&&enabled?hit(...pointer)?.id||null:null;dirtyPick=false;}
+     // Update just the inspectable branches, not the entire static terrain.
+     // The actual renderer updates the remaining scene once per draw.
+     if(available.length){camera.updateMatrixWorld();for(const part of available)part.root.updateWorldMatrix(true,dirtyPick&&!scrolling);}
+     if(dirtyPick&&!scrolling){hover=pointer&&enabled?hit(...pointer)?.id||null:null;dirtyPick=false;}
      active=enabled?(hover||pinned):null;
-     if(hover)document.body.dataset.modelHot=hover;else delete document.body.dataset.modelHot;
-     showHint(available.find(p=>p.id===hover));
-     backdrop.dataset.activePart=active||'';
-     const rect=backdrop.getBoundingClientRect(),points={};
+     if((hover||'')!==hoverReport){hoverReport=hover||'';if(hover)document.body.dataset.modelHot=hover;else delete document.body.dataset.modelHot;}
+     if(!scrolling)showHint(available.find(p=>p.id===hover));
+     else if(!hint.hidden)showHint(null);
+     if((active||'')!==activeReport){activeReport=active||'';backdrop.dataset.activePart=activeReport;}
+     const rect=available.length?backdrop.getBoundingClientRect():null,points={};
      for(const part of available){
-       const point=part.root.localToWorld(new THREE.Vector3(...part.anchor)).project(camera);
+       const point=projected.fromArray(part.anchor).applyMatrix4(part.root.matrixWorld).project(camera);
        points[part.id]=[Math.round(rect.left+(point.x+1)*rect.width/2),Math.round(rect.top+(1-point.y)*rect.height/2)];
      }
-     backdrop.dataset.partPoints=JSON.stringify(points);
+     const nextPoints=JSON.stringify(points);if(nextPoints!==pointsReport){pointsReport=nextPoints;backdrop.dataset.partPoints=nextPoints;}
      const strengths={};
      for(const part of parts){
        const target=part.id===active?1:0;
@@ -128,7 +133,7 @@ export function createInspector(THREE,{parts,scene,camera,backdrop,request}){
          if(m.emissive){m.clone.emissive.copy(m.emissive).lerp(accent,part.amount*.24);m.clone.emissiveIntensity=(m.intensity||1)+part.amount*.22;}
        }
      }
-     backdrop.dataset.partStrengths=JSON.stringify(strengths);
+     const nextStrengths=JSON.stringify(strengths);if(nextStrengths!==strengthReport){strengthReport=nextStrengths;backdrop.dataset.partStrengths=nextStrengths;}
    }
  };
 }
