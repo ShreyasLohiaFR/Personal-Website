@@ -29,6 +29,7 @@ jobs:
       - name: Verify browser rendering and interaction
         run: |
           python -m http.server 8000 --directory public &
+          python scripts/reload-review.py
           python scripts/browser_smoke.py
       - uses: actions/upload-artifact@v4
         if: always()

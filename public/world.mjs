@@ -775,7 +775,7 @@ async function mount() {
   let frame=0,last=0,elapsed=0,progress=0,desired=0,dirty=true,lost=false;
   let enabled=!reduced.matches&&!document.body.classList.contains('static');
   let firstDraw=true,resolution=1,nativeResolution=1,px=0,py=0,ox=0,oy=0;
-  let scrollUntil=0,scrollMode=false;
+  let scrollUntil=0,scrollMode=false,navigateTo=null;
   let reveal=null,rotorAngle=0,rotorSpeed=0,opticalAngle=0,showcaseClock=0;
   let cachedProgress=NaN,cachedLight=null,cachedChroma=null;
   let shadows=true,shadowState=null;
@@ -987,11 +987,12 @@ async function mount() {
     const dt=Math.min(wallTime,.1);
     const input=sampleScrollProgress();
     if(input!==desired){desired=input;dirty=true;backdrop.dataset.desired=desired.toFixed(3);}
-    if(firstDraw)progress=desired;
+    if(firstDraw||navigateTo!==null){progress=desired;navigateTo=null;}
     else progress=smoothScrollProgress(progress,desired,wallTime||1/60);
     const ease=1-Math.exp(-Math.max(wallTime,.016)*7);
     ox+=(px-ox)*ease;oy+=(py-oy)*ease;
-    const moving=Math.abs(desired-progress)>.001||Math.abs(px-ox)>.01||Math.abs(py-oy)>.01;
+    const scrollSettling=Math.abs(desired-progress)>.0006;
+    const moving=scrollSettling||Math.abs(px-ox)>.01||Math.abs(py-oy)>.01;
     const form=formAt(progress),queueActive=form.board>.65,active=moving||queueActive||inspect.animating||signal.animating;
     const spinning=turbinePresence(form,signalVisibility(progress))>.001||form.screen>.95;
     if(!scrolling&&spinning&&!active&&!dirty&&last&&wallTime<1/30){requestFrame();return;}
@@ -1002,7 +1003,7 @@ async function mount() {
       cpuSamples.push(performance.now()-begin);if(cpuSamples.length>120)cpuSamples.shift();
       reportTiming(now);
     }
-    backdrop.dataset.scrollMode=scrolling?'active':moving?'settling':'idle';
+    backdrop.dataset.scrollMode=scrolling?'active':scrollSettling?'settling':'idle';
     if(scrolling||active||spinning)requestFrame();else last=0;
   }
   function setMotion(value){
@@ -1011,7 +1012,7 @@ async function mount() {
     if(!enabled&&reveal){reveal.cancel();reveal=null;}
     canvas.hidden=!enabled||firstDraw;fallback.hidden=enabled&&!firstDraw&&!reveal;
     if(!enabled){cancelAnimationFrame(frame);frame=last=0;return;}
-    progress=desired;last=0;scrollUntil=0;scrollMode=false;
+    progress=desired;last=0;scrollUntil=0;scrollMode=false;navigateTo=null;
     dirty=true;requestFrame();
   }
   addEventListener('resize',resize);
@@ -1019,6 +1020,7 @@ async function mount() {
   addEventListener('scroll',noteScroll,{passive:true});
   addEventListener('wheel',event=>{if(event.deltaY!==0&&!event.ctrlKey)noteScroll();},{passive:true});
   document.addEventListener('path:scroll',event=>{if(desired!==event.detail){desired=event.detail;dirty=true;}backdrop.dataset.desired=desired.toFixed(3);requestFrame();});
+  document.addEventListener('path:navigate',event=>{if(enabled){navigateTo=event.detail;dirty=true;requestFrame();}});
   document.addEventListener('path:motion',event=>setMotion(event.detail));
   document.addEventListener('visibilitychange',()=>{last=0;dirty=true;requestFrame();});
   addEventListener('pointermove',event=>{
