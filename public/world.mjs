@@ -803,7 +803,7 @@ async function mount() {
   let enabled=!reduced.matches&&!document.body.classList.contains('static');
   let firstDraw=true,resolution=1,nativeResolution=1,px=0,py=0,ox=0,oy=0;
   let scrollUntil=0,scrollMode=false,navigateTo=null;
-  let reveal=null,rotorAngle=0,rotorSpeed=0,opticalAngle=0,showcaseClock=0;
+  let reveal=null,rotorAngle=0,rotorSpeed=0,opticalAngle=0;
   let cachedProgress=NaN,cachedLight=null,cachedChroma=null;
   let shadows=true,shadowState=null;
   const frameSamples=[],cpuSamples=[],gpuSamples=[];
@@ -889,7 +889,6 @@ async function mount() {
     rotorSpeed+=(speedTarget-rotorSpeed)*(1-Math.exp(-4*dt));
     rotorAngle=(rotorAngle+rotorSpeed*dt)%(Math.PI*2);
     opticalAngle=(opticalAngle-presence*.26*dt)%(Math.PI*2);
-    showcaseClock+=dt;
     core.spindle.rotation.z=rotorAngle;
     backdrop.dataset.turbineAngle=rotorAngle.toFixed(4);
     backdrop.dataset.turbineSpeed=rotorSpeed.toFixed(3);
@@ -925,7 +924,7 @@ async function mount() {
     backdrop.dataset.actuatorStroke=core.cover.position.z.toFixed(4);
     display.rotation.x=0;
     backdrop.dataset.opticalAngle=opticalAngle.toFixed(4);
-    backdrop.dataset.displayTilt=display.rotation.x.toFixed(4);
+    backdrop.dataset.displayTilt=(-.055*inspect.strength('stand')).toFixed(4);
     // Different components emphasize their own conceptual job routes.
     // Skip off-stage packet work and reuse color objects across frames.
     if(board.visible)for(const [i,packet] of packets.entries()){
