@@ -296,3 +296,16 @@ test('Nexus bridge maintains a centered unobstructed core for a substantial scro
   for(const key of ['camera','target'])assert.ok(a[key].every((v,i)=>Math.abs(v-b[key][i])<.001));
  }
 });
+
+test('all five transitions have gradual optical handoffs and preserve reading endpoints',()=>{
+ for(let i=0;i<5;i++){
+  assert.equal(interludeAt(i),0);assert.equal(interludeAt(i+1),0);
+  let max=0,prior=0;
+  for(let r=.001;r<1;r+=.001){
+   const value=interludeAt(i+r);max=Math.max(max,value);
+   assert.ok(Math.abs(value-prior)<.06,'abrupt optical reveal at '+(i+r));
+   prior=value;
+  }
+  assert.ok(max>.85,'weak intermediate composition '+i);
+ }
+});
