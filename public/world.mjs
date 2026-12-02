@@ -9,6 +9,7 @@ import { chromaAt, applyChroma, contactColors, perceptualMix } from './chroma.mj
 import { createParticleFlow } from './particle-flow.mjs';
 import { batchRigidMeshes } from './mesh-batch.mjs';
 import { studioPixels, atmospherePixels } from './environment-pixels.mjs';
+import { createKineticInstrumentation } from './kinetic.mjs';
 
 const canvas = document.querySelector('#world-canvas');
 const backdrop = document.querySelector('.world');
@@ -864,6 +865,7 @@ async function mount() {
   const routeParts=[['input','queue'],['queue','worker-1'],['queue','worker-2'],['worker-1','result'],['worker-2','result']];
   const baseRoute=new THREE.Color(0x85bdcd),brightRoute=new THREE.Color(0xc4e6eb);
   const inspect=createInspector(THREE,{parts,scene,camera,backdrop,request:()=>{dirty=true;requestFrame();}});
+  const kinetic=createKineticInstrumentation(THREE,{core,board,monitor:parts.find(p=>p.id==='housing').root,packets,metal:materials.nickel});
   signal.wake(()=>{dirty=true;requestFrame();});
   function draw(wallTime=0,form=formAt(progress),scrolling=false){
     const sceneRatio=resolution;
@@ -933,6 +935,9 @@ async function mount() {
       mesh.scale.setScalar(1+.55*response);
       routeMaterial.color.copy(baseRoute).lerp(brightRoute,response);
     }
+    const stroke=kinetic.update(showcaseClock,presence,chroma.accent,board.visible);
+    backdrop.dataset.shutterStroke=stroke.toFixed(4);
+    backdrop.dataset.instrumentClock=showcaseClock.toFixed(3);
     core.face.position.z+=.12*inspect.strength('ceramic');
     core.rotor.rotation.z+=.16*inspect.strength('rotor');
     // Emissive queue packets and pointer parallax do not affect the key-light shadow.
