@@ -7,6 +7,7 @@ import { createCinema, createAtmosphericDust } from './cinema.mjs';
 import { createFoundry } from './foundry.mjs';
 import { chromaAt, applyChroma, contactColors, perceptualMix } from './chroma.mjs';
 import { createParticleFlow } from './particle-flow.mjs';
+import { batchRigidMeshes } from './mesh-batch.mjs';
 
 const canvas = document.querySelector('#world-canvas');
 const backdrop = document.querySelector('.world');
@@ -739,7 +740,11 @@ async function mount() {
   createFoundry(THREE,scene,rock,micro);strata(scene);
   const cinema=createCinema(THREE,renderer),dust=createAtmosphericDust(THREE,scene);
   backdrop.dataset.cinematic=cinema?'hdr':'direct';
-  const core=buildCore();scene.add(core.root);
+  const core=buildCore();
+  let savedDraws=0;
+  for(const part of [core.rear,core.rotor,core.face,core.hub,core.cover,core.optics,core.cradle])savedDraws+=batchRigidMeshes(THREE,part);
+  backdrop.dataset.rigidBatchesSaved=String(savedDraws);
+  scene.add(core.root);
   const signal=buildSignal(scene);
   const board=new THREE.Group(), display=new THREE.Group();scene.add(board,display);
   const parts=[];const register=part=>parts.push(part);
@@ -764,6 +769,29 @@ async function mount() {
   // Optional asynchronous GPU timing: do not wait on GPU results or force a
   // synchronous readback. A bounded queue keeps diagnostics lightweight.
   const gl=renderer.getContext(),timer=gl.getExtension('EXT_disjoint_timer_query_webgl2'),gpuQueries=[];
+  // Bound GPU queue depth. Never synchronously wait for rendering: when two
+  // submissions are outstanding, let the compositor present the document
+  // and coalesce incoming scroll/pointer events into the next available draw.
+  const pendingFrames=[];let paceGpu=typeof gl.fenceSync==='function',deferredFrames=0;
+  function gpuAvailable(){
+    if(!paceGpu)return true;
+    while(pendingFrames.length){
+      const status=gl.clientWaitSync(pendingFrames[0],0,0);
+      if(status===gl.TIMEOUT_EXPIRED)return pendingFrames.length<2;
+      gl.deleteSync(pendingFrames.shift());
+      if(status===gl.WAIT_FAILED){
+        paceGpu=false;for(const fence of pendingFrames)gl.deleteSync(fence);
+        pendingFrames.length=0;return true;
+      }
+    }
+    return true;
+  }
+  function submitted(){
+    if(!paceGpu)return;
+    const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+    if(fence){pendingFrames.push(fence);gl.flush();}
+    else paceGpu=false;
+  }
   function pollGpu(){
     if(!timer||!gpuQueries.length)return;
     if(gl.getParameter(timer.GPU_DISJOINT_EXT)){
@@ -789,7 +817,7 @@ async function mount() {
     nextReport=now+350;
     const stats=(samples)=>{if(!samples.length)return 'n/a';const sorted=[...samples].sort((a,b)=>a-b);return sorted[Math.floor((sorted.length-1)*.95)].toFixed(1);};
     const d=backdrop.dataset;
-    d.cpuP95=stats(cpuSamples);d.gpuP95=stats(gpuSamples);
+    d.cpuP95=stats(cpuSamples);d.gpuP95=stats(gpuSamples);d.deferredFrames=String(deferredFrames);
     if(profilePanel)profilePanel.textContent='Frame p95: '+stats(frameSamples)+' ms\\nCPU draw p95: '+d.cpuP95+' ms\\nGPU render p95: '+d.gpuP95+' ms\\nDraw calls: '+d.drawCalls+'\\nTriangles: '+d.triangles+'\\nPixel ratio: '+d.pixelRatio+' / '+d.nativePixelRatio+'\\nShadows: '+d.shadows;
   }
   const lerp=(a,b,t)=>a+(b-a)*t;
@@ -862,6 +890,7 @@ async function mount() {
     }
     if(cinema)cinema.render(scene,camera,progress,chroma);else renderer.render(scene,camera);
     if(query){gl.endQuery(timer.TIME_ELAPSED_EXT);gpuQueries.push(query);}
+    submitted();
     if(firstDraw){
       firstDraw=false;
       canvas.hidden=false;
@@ -915,6 +944,9 @@ async function mount() {
   function requestFrame(){if(!frame&&enabled&&!document.hidden&&!lost)frame=requestAnimationFrame(tick);}
   function tick(now){
     frame=0;if(!enabled||document.hidden||lost){last=0;return;}
+    if(!gpuAvailable()){
+      deferredFrames++;dirty=true;requestFrame();return;
+    }
     const wallTime=last?Math.max(0,(now-last)/1000):0;
     const dt=Math.min(wallTime,.1);last=now;elapsed+=dt;
     // Measure only consecutive active frames, never idle periods or hidden tabs.

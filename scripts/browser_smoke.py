@@ -198,7 +198,16 @@ with sync_playwright() as p:
     go_chapter(page, 0)
     assert int(page.locator(".world").get_attribute("data-draw-calls")) > 0
     assert int(page.locator(".world").get_attribute("data-triangles")) > 0
-    assert int(page.locator(".world").get_attribute("data-draw-calls")) < 160
+    # The renderer now reports every pass, including a newly invalidated
+    # shadow map. Measure a steady camera-only frame separately.
+    page.wait_for_function("""() => {
+        const d=document.querySelector('.world').dataset;
+        return Number(d.position)<.001&&Number(d.pixelRatio)===Number(d.nativePixelRatio);
+    }""",timeout=90000)
+    page.mouse.move(90,90)
+    page.wait_for_function("""()=>Number(document.querySelector('.world').dataset.rigidBatchesSaved)>0""",timeout=90000)
+    print("Complete pipeline diagnostics:",page.locator(".world").evaluate("el=>({...el.dataset})"),flush=True)
+    page.wait_for_function("""()=>Number(document.querySelector('.world').dataset.drawCalls)<160""",timeout=90000)
     assert float(page.locator(".world").get_attribute("data-pixel-ratio")) > 0
     page.wait_for_function("""() => {
         const d = document.querySelector('.world').dataset;
