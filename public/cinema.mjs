@@ -8,7 +8,7 @@ export function createCinema(THREE,renderer){
   minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,
   depthBuffer,stencilBuffer:false,colorSpace:THREE.LinearSRGBColorSpace
  });
- const image=target(1,1,true),highlights=target(1,1),horizontal=target(1,1),vertical=target(1,1);
+ const image=target(1,1,true),scrollImage=target(1,1,true),highlights=target(1,1),horizontal=target(1,1),vertical=target(1,1);
  // Smooth the physical silhouette and thin metal edges at native resolution.
  // The bloom prefilter is now bounded and spatially contiguous.
  image.samples=Math.min(4,renderer.capabilities.maxSamples||0);
@@ -64,18 +64,25 @@ export function createCinema(THREE,renderer){
  }`,true);
  const size=new THREE.Vector2();let w=0,h=0;
  function pass(material,output){plane.material=material;renderer.setRenderTarget(output);renderer.render(stage,camera);}
- return {render(scene,view,progress,chroma){
+ return {render(scene,view,progress,chroma,scrolling=false){
   renderer.getDrawingBufferSize(size);
   if(size.x!==w||size.y!==h){
    w=Math.max(1,size.x);h=Math.max(1,size.y);image.setSize(w,h);
    for(const t of [highlights,horizontal,vertical])t.setSize(Math.max(1,Math.floor(w/2)),Math.max(1,Math.floor(h/2)));
    cut.uniforms.pixel.value.set(1/w,1/h);
+   scrollImage.setSize(Math.max(1,Math.floor(w*.5)),Math.max(1,Math.floor(h*.5)));
   }
-  renderer.setRenderTarget(image);renderer.render(scene,view);
-  pass(cut,highlights);
-  blur.uniforms.source.value=highlights.texture;blur.uniforms.direction.value.set(1/highlights.width,0);pass(blur,horizontal);
-  blur.uniforms.source.value=horizontal.texture;blur.uniforms.direction.value.set(0,1/highlights.height);pass(blur,vertical);
-  finish.uniforms.amount.value=progress>2.5&&progress<3.5?.06:.12;
+  // Separate persistent quarter-pixel-count target avoids reallocating the
+  // full-quality multisampled image at every start/stop of a wheel gesture.
+  const source=scrolling?scrollImage:image;
+  renderer.setRenderTarget(source);renderer.render(scene,view);
+  if(!scrolling){
+   pass(cut,highlights);
+   blur.uniforms.source.value=highlights.texture;blur.uniforms.direction.value.set(1/highlights.width,0);pass(blur,horizontal);
+   blur.uniforms.source.value=horizontal.texture;blur.uniforms.direction.value.set(0,1/highlights.height);pass(blur,vertical);
+  }
+  finish.uniforms.source.value=source.texture;
+  finish.uniforms.amount.value=scrolling?0:progress>2.5&&progress<3.5?.06:.12;
   if(chroma){finish.uniforms.shadowGrade.value.fromArray(chroma.shadow);finish.uniforms.highlightGrade.value.fromArray(chroma.high);finish.uniforms.saturation.value=chroma.sat;}
   pass(finish,null);
  }};
