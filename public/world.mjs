@@ -1,5 +1,6 @@
 import * as THREE from './vendor/three/three.module.min.js';
-import { cameraAt, formAt, lightingAt, advanceProgress, scrollPresentation } from './timeline.mjs';
+import { cameraAt, formAt, lightingAt, advanceProgress, scrollPresentation, sameShadowState } from './timeline.mjs';
+import { sampleScrollProgress } from './journey.mjs';
 import { createInspector } from './inspect.mjs';
 import { signalPoints, signalVisibility, signalModes, markDepth } from './signal.mjs';
 import { createCinema, createAtmosphericDust } from './cinema.mjs';
@@ -752,15 +753,15 @@ async function mount() {
   let firstDraw=true,resolution=1,nativeResolution=1,motionResolution=1,slow=0,px=0,py=0,ox=0,oy=0;
   let reveal=null;
   let cachedProgress=NaN,cachedLight=null,cachedChroma=null;
-  let shadows=true,qualityReduced=false,shadowProgress=NaN;
+  let shadows=true,qualityReduced=false,shadowState=null;
   const frameSamples=[];
   const lerp=(a,b,t)=>a+(b-a)*t;
   const routeParts=[['input','queue'],['queue','worker-1'],['queue','worker-2'],['worker-1','result'],['worker-2','result']];
   const baseRoute=new THREE.Color(0x85bdcd),brightRoute=new THREE.Color(0xc4e6eb);
   const inspect=createInspector(THREE,{parts,scene,camera,backdrop,request:()=>{dirty=true;requestFrame();}});
   signal.wake(()=>{dirty=true;requestFrame();});
-  function draw(wallTime=0){
-    const mobile=innerWidth<=760,pose=cameraAt(progress,mobile),form=formAt(progress);
+  function draw(wallTime=0,form=formAt(progress)){
+    const mobile=innerWidth<=760,pose=cameraAt(progress,mobile);
     camera.position.set(pose.camera[0]+ox*.22,pose.camera[1]+oy*.12,pose.camera[2]);
     camera.lookAt(...pose.target);
     core.root.position.set(0,form.lift,.45*Math.max(form.board,form.screen));
@@ -807,8 +808,11 @@ async function mount() {
     core.face.position.z+=.12*inspect.strength('ceramic');
     core.rotor.rotation.z+=.16*inspect.strength('rotor');
     // Emissive queue packets and pointer parallax do not affect the key-light shadow.
-    if(shadows&&(!Number.isFinite(shadowProgress)||Math.abs(shadowProgress-progress)>.0005||inspect.changed)){
-      renderer.shadowMap.needsUpdate=true;shadowProgress=progress;
+    // Reuse the exact shadow map throughout reading holds and camera-only
+    // movement. Invalidate on actual caster/light changes, not scroll pixels.
+    const nextShadow=[...Object.values(form),closing,...light.key,display.rotation.y];
+    if(shadows&&(!sameShadowState(shadowState,nextShadow)||inspect.changed)){
+      renderer.shadowMap.needsUpdate=true;shadowState=nextShadow;
     }
     dust.update(progress,elapsed,resolution,ox,oy);
     if(cinema)cinema.render(scene,camera,progress,chroma);else renderer.render(scene,camera);
@@ -857,7 +861,7 @@ async function mount() {
     shadows=width>760&&!qualityReduced;
     renderer.shadowMap.enabled=shadows;
     key.castShadow=shadows;
-    shadowProgress=NaN;
+    shadowState=null;
     renderer.setPixelRatio(resolution);renderer.setSize(width,height,false);
     camera.aspect=width/Math.max(height,1);camera.fov=width<=760?43:42;camera.updateProjectionMatrix();
     dirty=true;requestFrame();
@@ -869,12 +873,14 @@ async function mount() {
     const dt=Math.min(wallTime,.1);last=now;elapsed+=dt;
     // Measure only consecutive active frames, never idle periods or hidden tabs.
     if(wallTime>0){frameSamples.push(wallTime*1000);if(frameSamples.length>120)frameSamples.shift();}
+    const input=sampleScrollProgress();
+    if(input!==desired){desired=input;dirty=true;backdrop.dataset.desired=desired.toFixed(3);}
     if(firstDraw)progress=desired;
     const ease=1-Math.exp(-Math.max(wallTime,.016)*7);
     progress=advanceProgress(progress,desired,wallTime||1/60);
     ox+=(px-ox)*ease;oy+=(py-oy)*ease;
     const moving=Math.abs(desired-progress)>.001||Math.abs(px-ox)>.01||Math.abs(py-oy)>.01;
-    const queueActive=formAt(progress).board>.65,active=moving||queueActive||inspect.animating||signal.animating;
+    const form=formAt(progress),queueActive=form.board>.65,active=moving||queueActive||inspect.animating||signal.animating;
     // Lower resolution only during sustained motion on constrained devices.
     // Restore the full display-resolution still frame once a shot settles;
     // the visitor gets crisp materials instead of permanent dynamic blur.
@@ -889,7 +895,7 @@ async function mount() {
     }else{
       slow=0;renderScale(nativeResolution);
     }
-    if(dirty||active||progress===desired&&backdrop.dataset.position!==progress.toFixed(3))draw(wallTime);
+    if(dirty||active||progress===desired&&backdrop.dataset.position!==progress.toFixed(3))draw(wallTime,form);
     if(active)requestFrame();else last=0;
   }
   function setMotion(value){
@@ -902,7 +908,7 @@ async function mount() {
     dirty=true;requestFrame();
   }
   addEventListener('resize',resize);
-  document.addEventListener('path:scroll',event=>{desired=event.detail;backdrop.dataset.desired=desired.toFixed(3);dirty=true;requestFrame();});
+  document.addEventListener('path:scroll',event=>{if(desired!==event.detail){desired=event.detail;dirty=true;}backdrop.dataset.desired=desired.toFixed(3);requestFrame();});
   document.addEventListener('path:motion',event=>setMotion(event.detail));
   document.addEventListener('visibilitychange',()=>{last=0;dirty=true;requestFrame();});
   addEventListener('pointermove',event=>{
