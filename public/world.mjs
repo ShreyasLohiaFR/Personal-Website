@@ -742,7 +742,14 @@ async function mount() {
   const rim=new THREE.DirectionalLight(0x94b3ff,2.0);
   rim.position.set(5,3,-4);scene.add(rim,rim.target);
   const rock=await loadRock(renderer);backdrop.dataset.rockMaterial=rock?'scanned':'procedural';
+  const fixedStageStart=scene.children.length;
   createFoundry(THREE,scene,rock,micro);strata(scene);
+  // Static world matrices never change, including the full authored terrain.
+  // Cache the exact transforms instead of recomposing them each animation frame.
+  for(const root of scene.children.slice(fixedStageStart)){
+    root.updateMatrixWorld(true);
+    root.traverse(node=>{node.matrixAutoUpdate=false;node.matrixWorldAutoUpdate=false;});
+  }
   const cinema=createCinema(THREE,renderer),dust=createAtmosphericDust(THREE,scene);
   backdrop.dataset.cinematic=cinema?'hdr':'direct';
   const core=buildCore();
@@ -771,6 +778,9 @@ async function mount() {
   for(const root of [core.root,board,display])root.traverse(o=>{
     if(o.isMesh && !o.material.isMeshBasicMaterial){o.castShadow=true;o.receiveShadow=true;}
   });
+  // Core meshes are rigid inside animated joints; their local matrices are
+  // immutable, while world matrices still follow the moving parent groups.
+  core.root.traverse(node=>{if(node.isMesh){node.updateMatrix();node.matrixAutoUpdate=false;}});
   const camera=new THREE.PerspectiveCamera(42,1,.1,60);
   let frame=0,last=0,elapsed=0,progress=0,desired=0,dirty=true,lost=false;
   let enabled=!reduced.matches&&!document.body.classList.contains('static');
