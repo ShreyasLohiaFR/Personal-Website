@@ -8,7 +8,7 @@ export function createCinema(THREE,renderer){
   minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,
   depthBuffer,stencilBuffer:false,colorSpace:THREE.LinearSRGBColorSpace
  });
- const image=target(1,1,true),scrollImage=target(1,1,true),highlights=target(1,1),horizontal=target(1,1),vertical=target(1,1);
+ const image=target(1,1,true),highlights=target(1,1),horizontal=target(1,1),vertical=target(1,1);
  // Smooth the physical silhouette and thin metal edges at native resolution.
  // The bloom prefilter is now bounded and spatially contiguous.
  image.samples=Math.min(4,renderer.capabilities.maxSamples||0);
@@ -64,7 +64,7 @@ export function createCinema(THREE,renderer){
  }`,true);
  const size=new THREE.Vector2();let w=0,h=0;
  function pass(material,output){plane.material=material;renderer.setRenderTarget(output);renderer.render(stage,camera);}
- return {render(scene,view,progress,chroma,scrolling=false,scrollScale=1){
+ return {render(scene,view,progress,chroma){
   renderer.getDrawingBufferSize(size);
   if(size.x!==w||size.y!==h){
    w=Math.max(1,size.x);h=Math.max(1,size.y);image.setSize(w,h);
@@ -72,22 +72,11 @@ export function createCinema(THREE,renderer){
    cut.uniforms.pixel.value.set(1/w,1/h);
 
   }
-  // Native-resolution single-sample rendering is the default during scroll.
-  // Only sustained measured pressure lowers the independent scroll target.
-  // Never resize the full-quality multisampled image for a wheel gesture.
-  if(scrolling){
-   const sw=Math.max(1,Math.round(w*scrollScale)),sh=Math.max(1,Math.round(h*scrollScale));
-   if(scrollImage.width!==sw||scrollImage.height!==sh)scrollImage.setSize(sw,sh);
-  }
-  const source=scrolling?scrollImage:image;
-  renderer.setRenderTarget(source);renderer.render(scene,view);
-  if(!scrolling){
-   pass(cut,highlights);
-   blur.uniforms.source.value=highlights.texture;blur.uniforms.direction.value.set(1/highlights.width,0);pass(blur,horizontal);
-   blur.uniforms.source.value=horizontal.texture;blur.uniforms.direction.value.set(0,1/highlights.height);pass(blur,vertical);
-  }
-  finish.uniforms.source.value=source.texture;
-  finish.uniforms.amount.value=scrolling?0:progress>2.5&&progress<3.5?.06:.12;
+  renderer.setRenderTarget(image);renderer.render(scene,view);
+  pass(cut,highlights);
+  blur.uniforms.source.value=highlights.texture;blur.uniforms.direction.value.set(1/highlights.width,0);pass(blur,horizontal);
+  blur.uniforms.source.value=horizontal.texture;blur.uniforms.direction.value.set(0,1/highlights.height);pass(blur,vertical);
+  finish.uniforms.amount.value=progress>2.5&&progress<3.5?.06:.12;
   if(chroma){finish.uniforms.shadowGrade.value.fromArray(chroma.shadow);finish.uniforms.highlightGrade.value.fromArray(chroma.high);finish.uniforms.saturation.value=chroma.sat;}
   pass(finish,null);
  }};
