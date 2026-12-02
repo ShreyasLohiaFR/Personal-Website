@@ -167,3 +167,12 @@ export function turbinePresence(form,closing){
  return clamp((1-Math.max(form.board,form.screen)-.12)/.45,0,1)*
   clamp((form.scale-.5)/.25,0,1)*clamp((1-closing-.1)/.5,0,1);
 }
+
+// Keep the scroll-only image crisp. Resolution changes are a last resort,
+// after removing expensive secondary effects; the minimum is 85% per axis.
+export const scrollResolutionLevels=Object.freeze([1,.9,.85]);
+export function scrollResolutionStep(level,pressure,seconds){
+ const nextPressure=seconds>.028?pressure+1:Math.max(0,pressure-1);
+ if(nextPressure>=3&&level<scrollResolutionLevels.length-1)return {level:level+1,pressure:0};
+ return {level,pressure:Math.min(nextPressure,3)};
+}
