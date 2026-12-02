@@ -760,7 +760,38 @@ async function mount() {
   let reveal=null;
   let cachedProgress=NaN,cachedLight=null,cachedChroma=null;
   let shadows=true,qualityReduced=false,shadowState=null;
-  const frameSamples=[];
+  const frameSamples=[],cpuSamples=[],gpuSamples=[];
+  // Optional asynchronous GPU timing: do not wait on GPU results or force a
+  // synchronous readback. A bounded queue keeps diagnostics lightweight.
+  const gl=renderer.getContext(),timer=gl.getExtension('EXT_disjoint_timer_query_webgl2'),gpuQueries=[];
+  function pollGpu(){
+    if(!timer||!gpuQueries.length)return;
+    if(gl.getParameter(timer.GPU_DISJOINT_EXT)){
+      for(const q of gpuQueries)gl.deleteQuery(q);
+      gpuQueries.length=0;gpuSamples.length=0;return;
+    }
+    while(gpuQueries.length&&gl.getQueryParameter(gpuQueries[0],gl.QUERY_RESULT_AVAILABLE)){
+      const q=gpuQueries.shift(),ms=gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6;
+      gl.deleteQuery(q);
+      if(Number.isFinite(ms)&&ms>=0){gpuSamples.push(ms);if(gpuSamples.length>120)gpuSamples.shift();}
+    }
+  }
+  const profile=new URLSearchParams(location.search).has('profile');
+  const profilePanel=profile?document.createElement('output'):null;
+  if(profilePanel){
+    profilePanel.setAttribute('aria-label','Local rendering diagnostics');
+    profilePanel.style.cssText='position:fixed;z-index:1000;top:84px;right:12px;white-space:pre;font:12px/1.5 monospace;color:#eff6fa;background:#0e1419e8;padding:12px;pointer-events:none;border:1px solid #9fb9c438;border-radius:8px';
+    document.body.append(profilePanel);
+  }
+  let nextReport=0;
+  function reportTiming(now){
+    if(now<nextReport)return;
+    nextReport=now+350;
+    const stats=(samples)=>{if(!samples.length)return 'n/a';const sorted=[...samples].sort((a,b)=>a-b);return sorted[Math.floor((sorted.length-1)*.95)].toFixed(1);};
+    const d=backdrop.dataset;
+    d.cpuP95=stats(cpuSamples);d.gpuP95=stats(gpuSamples);
+    if(profilePanel)profilePanel.textContent='Frame p95: '+stats(frameSamples)+' ms\\nCPU draw p95: '+d.cpuP95+' ms\\nGPU render p95: '+d.gpuP95+' ms\\nDraw calls: '+d.drawCalls+'\\nTriangles: '+d.triangles+'\\nPixel ratio: '+d.pixelRatio+' / '+d.nativePixelRatio+'\\nShadows: '+d.shadows;
+  }
   const lerp=(a,b,t)=>a+(b-a)*t;
   const routeParts=[['input','queue'],['queue','worker-1'],['queue','worker-2'],['worker-1','result'],['worker-2','result']];
   const baseRoute=new THREE.Color(0x85bdcd),brightRoute=new THREE.Color(0xc4e6eb);
@@ -822,7 +853,15 @@ async function mount() {
     }
     dust.update(progress,elapsed,resolution,ox,oy);
     renderer.info.reset();
+    // Profile only on demand; timing queries are asynchronous and never
+    // block the normal render path.
+    let query=null;
+    if(profile&&timer){
+      pollGpu();
+      if(gpuQueries.length<4){query=gl.createQuery();if(query)gl.beginQuery(timer.TIME_ELAPSED_EXT,query);}
+    }
     if(cinema)cinema.render(scene,camera,progress,chroma);else renderer.render(scene,camera);
+    if(query){gl.endQuery(timer.TIME_ELAPSED_EXT);gpuQueries.push(query);}
     if(firstDraw){
       firstDraw=false;
       canvas.hidden=false;
@@ -902,7 +941,11 @@ async function mount() {
     }else{
       slow=0;renderScale(nativeResolution);
     }
-    if(dirty||active||progress===desired&&backdrop.dataset.position!==progress.toFixed(3))draw(wallTime,form);
+    if(dirty||active||progress===desired&&backdrop.dataset.position!==progress.toFixed(3)){
+      const begin=performance.now();draw(wallTime,form);
+      cpuSamples.push(performance.now()-begin);if(cpuSamples.length>120)cpuSamples.shift();
+      reportTiming(now);
+    }
     if(active)requestFrame();else last=0;
   }
   function setMotion(value){
