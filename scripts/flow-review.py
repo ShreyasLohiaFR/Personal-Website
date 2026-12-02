@@ -20,7 +20,7 @@ with sync_playwright() as p:
         }""",target)
         page.wait_for_function("""p=>{
           const d=document.querySelector('.world').dataset;
-          return Math.abs(Number(d.desired)-p)<.003&&Math.abs(Number(d.position)-p)<.038&&Number(d.scrollLag)<=.0351;
+          return Math.abs(Number(d.desired)-p)<.003&&Math.abs(Number(d.position)-p)<.038&&Number(d.scrollLag)<=.0351&&d.renderMode==='showcase'&&d.scrollMode==='idle';
         }""",arg=target,timeout=90000)
         sample=page.evaluate("""()=>({
           input:Number(document.body.dataset.scrollProgress),
@@ -67,6 +67,22 @@ with sync_playwright() as p:
             frameP95:Number(document.querySelector('.world').dataset.frameP95||0)
         })"""))
     assert continuous[0]["scroll"]>continuous[1]["scroll"],continuous
+    # Simulate a sustained native scroll gesture. Secondary motor motion must
+    # freeze and the full-quality render must be restored after the gesture.
+    page.evaluate("""()=>{let n=0;window.scrollProbe=setInterval(()=>{
+      window.dispatchEvent(new WheelEvent('wheel',{deltaY:35}));
+      scrollBy({top:35,behavior:'instant'});
+      if(++n===40)clearInterval(window.scrollProbe);
+    },40)}""")
+    page.wait_for_function("""()=>['scroll','scroll-hold'].includes(document.querySelector('.world').dataset.renderMode)
+        &&document.querySelector('.world').dataset.effects==='paused'""",timeout=90000)
+    page.wait_for_function("""()=>{
+      const d=document.querySelector('.world').dataset;
+      return d.renderMode==='showcase'&&d.scrollMode==='idle'&&d.effects==='full'
+        &&Number(d.pixelRatio)===Number(d.nativePixelRatio)&&d.shadows==='true'
+        &&Math.abs(Number(d.position)-Number(document.body.dataset.scrollProgress))<.004;
+    }""",timeout=90000)
+    print("Scroll-only reductions restored: full native resolution, shadows, effects and exact settled pose",flush=True)
     # Switching to the compact layout should keep the same fractional chapter.
     page.evaluate("""()=>{const s=[...document.querySelectorAll('main>section[data-chapter]')],h=document.querySelector('.topbar').offsetHeight;
         scrollTo({top:s[2].offsetTop-h+(s[3].offsetTop-s[2].offsetTop)*.42,behavior:'instant'});

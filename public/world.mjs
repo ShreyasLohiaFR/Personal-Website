@@ -645,7 +645,7 @@ function buildSignal(scene){
   }
   return {
     wake(fn){wake=fn;},
-    update(progress,dt,ratio,x,y,camera){
+    update(progress,dt,ratio,x,y,camera,scrolling=false){
       const v=signalVisibility(progress);
       points.visible=v>.002;m.uniforms.visibility.value=v;m.uniforms.pixelScale.value=ratio;
       m.depthWrite=v>.98;
@@ -661,6 +661,7 @@ function buildSignal(scene){
         wasVisible=false;return;
       }
       wasVisible=true;
+      if(scrolling){lastHit=false;rayHit=false;backdrop.dataset.signalVisibility=v.toFixed(3);return;}
       clock+=Math.min(dt||1/60,.10);m.uniforms.clock.value=clock;
       // The angle follows the visitor gently, preserving readability and
       // revealing the actual curvature, tail, folded paper and bevels.
@@ -765,10 +766,12 @@ async function mount() {
   const camera=new THREE.PerspectiveCamera(42,1,.1,60);
   let frame=0,last=0,elapsed=0,progress=0,desired=0,dirty=true,lost=false;
   let enabled=!reduced.matches&&!document.body.classList.contains('static');
-  let firstDraw=true,resolution=1,nativeResolution=1,motionResolution=1,slow=0,px=0,py=0,ox=0,oy=0;
-  let reveal=null,rotorAngle=0,rotorSpeed=0;
+  let firstDraw=true,resolution=1,nativeResolution=1,px=0,py=0,ox=0,oy=0;
+  let scrollUntil=0,scrollMode=false,scrollFreeze=false,scrollSlow=0,scrollWait=0;
+  let paintedScrollMode=false,restoreShowcase=false;
+  let reveal=null,rotorAngle=0,rotorSpeed=0,opticalAngle=0,showcaseClock=0;
   let cachedProgress=NaN,cachedLight=null,cachedChroma=null;
-  let shadows=true,qualityReduced=false,shadowState=null;
+  let shadows=true,shadowState=null;
   const frameSamples=[],cpuSamples=[],gpuSamples=[];
   // Optional asynchronous GPU timing: do not wait on GPU results or force a
   // synchronous readback. A bounded queue keeps diagnostics lightweight.
@@ -829,7 +832,7 @@ async function mount() {
   const baseRoute=new THREE.Color(0x85bdcd),brightRoute=new THREE.Color(0xc4e6eb);
   const inspect=createInspector(THREE,{parts,scene,camera,backdrop,request:()=>{dirty=true;requestFrame();}});
   signal.wake(()=>{dirty=true;requestFrame();});
-  function draw(wallTime=0,form=formAt(progress)){
+  function draw(wallTime=0,form=formAt(progress),scrolling=false){
     const mobile=innerWidth<=760,pose=cameraAt(progress,mobile);
     camera.position.set(pose.camera[0]+ox*.22,pose.camera[1]+oy*.12,pose.camera[2]);
     camera.lookAt(...pose.target);
@@ -837,7 +840,7 @@ async function mount() {
     const closing=signalVisibility(progress);
     core.root.visible=closing<.998;
     core.root.scale.setScalar(form.scale*Math.max(.002,1-closing));
-    signal.update(progress,wallTime,resolution,ox,oy,camera);
+    signal.update(progress,wallTime,scrolling&&cinema?resolution*.5:resolution,ox,oy,camera,scrolling);
     core.root.rotation.set(form.pitch,form.yaw,form.roll);
     core.rear.position.z=-.4-form.spread*.7;
     core.cradle.position.z=-.32-form.spread*.79;
@@ -847,11 +850,15 @@ async function mount() {
     const presence=turbinePresence(form,closing);
     const speedTarget=presence*(.48+.42*inspect.strength('rotor'));
     const dt=Math.min(Math.max(wallTime,0),.1);
-    rotorSpeed+=(speedTarget-rotorSpeed)*(1-Math.exp(-4*dt));
-    rotorAngle=(rotorAngle+rotorSpeed*dt)%(Math.PI*2);
+    if(!scrolling){
+      rotorSpeed+=(speedTarget-rotorSpeed)*(1-Math.exp(-4*dt));
+      rotorAngle=(rotorAngle+rotorSpeed*dt)%(Math.PI*2);
+      opticalAngle=(opticalAngle-presence*.095*dt)%(Math.PI*2);
+      showcaseClock+=dt;
+    }
     core.spindle.rotation.z=rotorAngle;
     backdrop.dataset.turbineAngle=rotorAngle.toFixed(4);
-    backdrop.dataset.turbineSpeed=rotorSpeed.toFixed(3);
+    backdrop.dataset.turbineSpeed=(scrolling?0:rotorSpeed).toFixed(3);
     board.visible=form.board>.005;board.scale.setScalar(Math.max(.005,form.board));
     board.position.set(0,lerp(-.3,.36,form.board),lerp(-1.5,.45,form.board));
     board.rotation.y=lerp(-.45,.14,form.board);
@@ -871,13 +878,19 @@ async function mount() {
     key.position.set(...light.key);
     key.intensity=light.intensity;rim.intensity=light.rim;fill.intensity=light.fill;
     scene.environmentIntensity=light.environment;renderer.toneMappingExposure=light.exposure;
-    inspect.update(progress,desired,form,wallTime,closing>.02);
+    if(!scrolling)inspect.update(progress,desired,form,wallTime,closing>.02);
+    // The optical scanner counter-rotates separately; the display's hinged
+    // mount performs a subtle servo movement when its product shot is held.
+    core.optics.rotation.z=.13*inspect.strength('optics')+opticalAngle;
+    display.rotation.x=-.055*inspect.strength('stand')+.012*form.screen*Math.sin(showcaseClock*.65);
+    backdrop.dataset.opticalAngle=opticalAngle.toFixed(4);
+    backdrop.dataset.displayTilt=display.rotation.x.toFixed(4);
     // Different components emphasize their own conceptual job routes.
     // Skip off-stage packet work and reuse color objects across frames.
     if(board.visible)for(const [i,packet] of packets.entries()){
       const {mesh,route,routeMaterial}=packet;
       const response=Math.max(...routeParts[i].map(id=>inspect.strength(id)));
-      packet.phase=(packet.phase+Math.min(wallTime,.1)*(.18+.24*response))%1;
+      if(!scrolling)packet.phase=(packet.phase+Math.min(wallTime,.1)*(.18+.24*response))%1;
       mesh.position.copy(route.getPointAt(packet.phase));mesh.position.y+=.055;
       mesh.scale.setScalar(1+.55*response);
       routeMaterial.color.copy(baseRoute).lerp(brightRoute,response);
@@ -887,11 +900,11 @@ async function mount() {
     // Emissive queue packets and pointer parallax do not affect the key-light shadow.
     // Reuse the exact shadow map throughout reading holds and camera-only
     // movement. Invalidate on actual caster/light changes, not scroll pixels.
-    const nextShadow=[...Object.values(form),closing,...light.key,display.rotation.y,core.root.visible?rotorAngle:0];
+    const nextShadow=[...Object.values(form),closing,...light.key,display.rotation.y,display.rotation.x,core.root.visible?rotorAngle:0,core.root.visible?opticalAngle:0];
     if(shadows&&(!sameShadowState(shadowState,nextShadow)||inspect.changed)){
       renderer.shadowMap.needsUpdate=true;shadowState=nextShadow;
     }
-    dust.update(progress,elapsed,resolution,ox,oy);
+    dust.update(progress,elapsed,scrolling&&cinema?resolution*.5:resolution,ox,oy);
     renderer.info.reset();
     // Profile only on demand; timing queries are asynchronous and never
     // block the normal render path.
@@ -900,7 +913,10 @@ async function mount() {
       pollGpu();
       if(gpuQueries.length<4){query=gl.createQuery();if(query)gl.beginQuery(timer.TIME_ELAPSED_EXT,query);}
     }
-    if(cinema)cinema.render(scene,camera,progress,chroma);else renderer.render(scene,camera);
+    if(cinema)cinema.render(scene,camera,progress,chroma,scrolling);else renderer.render(scene,camera);
+    paintedScrollMode=scrolling;
+    backdrop.dataset.renderMode=scrolling?'scroll':'showcase';
+    backdrop.dataset.effects=scrolling?'paused':'full';
     if(query){gl.endQuery(timer.TIME_ELAPSED_EXT);gpuQueries.push(query);}
     submitted();
     if(firstDraw){
@@ -924,7 +940,7 @@ async function mount() {
     backdrop.dataset.drawCalls=String(renderer.info.render.calls);
     backdrop.dataset.triangles=String(renderer.info.render.triangles);
     backdrop.dataset.shadows=String(renderer.shadowMap.enabled);
-    backdrop.dataset.pixelRatio=resolution.toFixed(2);
+    backdrop.dataset.pixelRatio=(scrolling&&cinema?resolution*.5:resolution).toFixed(2);
     backdrop.dataset.nativePixelRatio=nativeResolution.toFixed(2);
     if(frameSamples.length>=8){
       const sorted=[...frameSamples].sort((a,b)=>a-b);
@@ -944,8 +960,8 @@ async function mount() {
     if(lost)return;
     const {width,height}=backdrop.getBoundingClientRect(),budget=width<=760?1050000:5200000;
     nativeResolution=Math.min(devicePixelRatio||1,width<=760?1.4:2,Math.sqrt(budget/Math.max(1,width*height)));
-    resolution=motionResolution=nativeResolution;
-    shadows=width>760&&!qualityReduced;
+    resolution=nativeResolution;
+    shadows=width>760&&!scrollMode;
     renderer.shadowMap.enabled=shadows;
     key.castShadow=shadows;
     shadowState=null;
@@ -956,46 +972,58 @@ async function mount() {
   function requestFrame(){if(!frame&&enabled&&!document.hidden&&!lost)frame=requestAnimationFrame(tick);}
   function tick(now){
     frame=0;if(!enabled||document.hidden||lost){last=0;return;}
-    if(!gpuAvailable()){
-      deferredFrames++;dirty=true;requestFrame();return;
+    const scrolling=now<scrollUntil;
+    if(scrolling!==scrollMode){
+      scrollMode=scrolling;dirty=true;
+      scrollSlow=0;scrollWait=0;scrollFreeze=false;
+      backdrop.dataset.scrollMode=scrolling?'active':'settling';
+      if(!scrolling){last=0;restoreShowcase=true;}
     }
+    // Never queue costly new work while a weak GPU is already saturated.
+    // On such hardware, keep the last rendered canvas composited while native
+    // document scrolling continues. After the quiet period draw the final
+    // exact pose at full quality, rather than trying to play missed frames.
+    if(scrolling&&scrollFreeze){requestFrame();return;}
+    if(!gpuAvailable()){
+      deferredFrames++;
+      if(scrolling&&++scrollWait>=3){scrollFreeze=true;backdrop.dataset.renderMode='scroll-hold';backdrop.dataset.effects='paused';}
+      dirty=true;requestFrame();return;
+    }
+    scrollWait=0;
     const wallTime=last?Math.max(0,(now-last)/1000):0;
     const dt=Math.min(wallTime,.1);
     const input=sampleScrollProgress();
     if(input!==desired){desired=input;dirty=true;backdrop.dataset.desired=desired.toFixed(3);}
-    if(firstDraw)progress=desired;
-    const ease=1-Math.exp(-Math.max(wallTime,.016)*7);
-    progress=advanceProgress(progress,desired,wallTime||1/60);
-    ox+=(px-ox)*ease;oy+=(py-oy)*ease;
+    if(firstDraw||scrolling||paintedScrollMode||restoreShowcase)progress=desired;
+    else progress=advanceProgress(progress,desired,wallTime||1/60);
+    if(!scrolling){
+      const ease=1-Math.exp(-Math.max(wallTime,.016)*7);
+      ox+=(px-ox)*ease;oy+=(py-oy)*ease;
+    }
     const moving=Math.abs(desired-progress)>.001||Math.abs(px-ox)>.01||Math.abs(py-oy)>.01;
     const form=formAt(progress),queueActive=form.board>.65,active=moving||queueActive||inspect.animating||signal.animating;
-    const spinning=turbinePresence(form,signalVisibility(progress))>.001;
-    // Ambient rotation alone needs no extra high-rate frames during scroll.
-    // Cap idle-only redraws at 30 Hz; actual scroll and pointer input retain
-    // the normal animation cadence and existing GPU back-pressure guard.
-    if(spinning&&!active&&!dirty&&last&&wallTime<1/30){requestFrame();return;}
-    last=now;elapsed+=dt;
-    if(wallTime>0){frameSamples.push(wallTime*1000);if(frameSamples.length>120)frameSamples.shift();}
-    // Lower resolution only during sustained motion on constrained devices.
-    // Restore the full display-resolution still frame once a shot settles;
-    // the visitor gets crisp materials instead of permanent dynamic blur.
-    if(active){
-      if(dt>.045)slow+=wallTime>.15?3:1;else slow=Math.max(0,slow-1);
-      if(slow>12){
-        if(shadows){shadows=false;qualityReduced=true;renderer.shadowMap.enabled=false;key.castShadow=false;}
-        else if(motionResolution>.68)motionResolution=Math.max(.66,motionResolution*.82);
-        slow=0;dirty=true;
-      }
-      renderScale(motionResolution);
-    }else{
-      slow=0;renderScale(nativeResolution);
+    const spinning=turbinePresence(form,signalVisibility(progress))>.001||form.screen>.95;
+    if(!scrolling&&spinning&&!active&&!dirty&&last&&wallTime<1/30){requestFrame();return;}
+    if(scrolling&&paintedScrollMode&&wallTime>.065&&++scrollSlow>=2){
+      scrollFreeze=true;backdrop.dataset.renderMode='scroll-hold';backdrop.dataset.effects='paused';requestFrame();return;
     }
-    if(dirty||active||spinning||progress===desired&&backdrop.dataset.position!==progress.toFixed(3)){
-      const begin=performance.now();draw(wallTime,form);
+    last=now;if(!scrolling)elapsed+=dt;
+    if(wallTime>0){frameSamples.push(wallTime*1000);if(frameSamples.length>120)frameSamples.shift();}
+    // The lightweight quality settings are strictly limited to native scroll.
+    // Full native resolution, HDR bloom and desktop shadows are restored on
+    // the first settled draw even if the turbine or packets are still moving.
+    const fullShadows=innerWidth>760&&!scrolling;
+    if(shadows!==fullShadows){
+      shadows=fullShadows;renderer.shadowMap.enabled=shadows;key.castShadow=shadows;shadowState=null;dirty=true;
+    }
+    renderScale(scrolling&&!cinema?nativeResolution*.5:nativeResolution);
+    if(dirty||active||spinning||scrolling||paintedScrollMode!==scrolling||backdrop.dataset.position!==progress.toFixed(3)){
+      const begin=performance.now();draw(wallTime,form,scrolling);
       cpuSamples.push(performance.now()-begin);if(cpuSamples.length>120)cpuSamples.shift();
       reportTiming(now);
     }
-    if(active||spinning)requestFrame();else last=0;
+    if(!scrolling){restoreShowcase=false;backdrop.dataset.scrollMode='idle';}
+    if(scrolling||active||spinning)requestFrame();else last=0;
   }
   function setMotion(value){
     enabled=!!value&&!lost;
@@ -1003,10 +1031,13 @@ async function mount() {
     if(!enabled&&reveal){reveal.cancel();reveal=null;}
     canvas.hidden=!enabled||firstDraw;fallback.hidden=enabled&&!firstDraw&&!reveal;
     if(!enabled){cancelAnimationFrame(frame);frame=last=0;return;}
-    progress=desired;last=0;
+    progress=desired;last=0;scrollUntil=0;scrollMode=false;scrollFreeze=false;
     dirty=true;requestFrame();
   }
   addEventListener('resize',resize);
+  const noteScroll=()=>{if(enabled){scrollUntil=performance.now()+170;dirty=true;requestFrame();}};
+  addEventListener('scroll',noteScroll,{passive:true});
+  addEventListener('wheel',event=>{if(event.deltaY!==0&&!event.ctrlKey)noteScroll();},{passive:true});
   document.addEventListener('path:scroll',event=>{if(desired!==event.detail){desired=event.detail;dirty=true;}backdrop.dataset.desired=desired.toFixed(3);requestFrame();});
   document.addEventListener('path:motion',event=>setMotion(event.detail));
   document.addEventListener('visibilitychange',()=>{last=0;dirty=true;requestFrame();});

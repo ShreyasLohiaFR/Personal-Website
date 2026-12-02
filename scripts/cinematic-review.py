@@ -33,12 +33,12 @@ with sync_playwright() as p:
     page.mouse.move(20,20)
     for index,chapter in enumerate(CHAPTERS):
         page.evaluate("""id=>{const s=document.getElementById(id);scrollTo({top:s.getBoundingClientRect().top+scrollY-document.querySelector('.topbar').offsetHeight,behavior:'instant'});}""",chapter)
-        page.wait_for_function("i=>Math.abs(Number(document.querySelector('.world').dataset.position)-i)<.012",arg=index,timeout=180000)
+        page.wait_for_function("i=>{const d=document.querySelector('.world').dataset;return Math.abs(Number(d.position)-i)<.012&&d.renderMode==='showcase'&&d.scrollMode==='idle';}",arg=index,timeout=180000)
         capture(page,ART/f"cinematic-{index+1:02}-{chapter}.png")
         print("Rendered",chapter,flush=True)
     for progress in [.68,1.69,2.725,3.74,4.70]:
         page.evaluate("""p=>{const s=[...document.querySelectorAll('main>section[data-chapter]')],i=Math.floor(p),h=document.querySelector('.topbar').offsetHeight,a=s[i].getBoundingClientRect().top+scrollY-h,b=s[i+1].getBoundingClientRect().top+scrollY-h;scrollTo({top:a+(b-a)*(p-i),behavior:'instant'});}""",progress)
-        page.wait_for_function("p=>Math.abs(Number(document.querySelector('.world').dataset.position)-p)<.015",arg=progress,timeout=180000)
+        page.wait_for_function("p=>{const d=document.querySelector('.world').dataset;return Math.abs(Number(d.position)-p)<.015&&d.renderMode==='showcase'&&d.scrollMode==='idle';}",arg=progress,timeout=180000)
         capture(page,ART/f"interlude-{progress:.3f}.png")
         print("Rendered interlude",progress,flush=True)
     assert not errors,errors

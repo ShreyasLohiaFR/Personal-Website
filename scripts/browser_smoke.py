@@ -42,7 +42,7 @@ def go_chapter(page, index):
         const opacity=Number(getComputedStyle(section.querySelector('.copy')).opacity);
         return Math.abs(Number(d.position)-index)<.003 &&
           Math.abs(Number(d.desired)-index)<.003 &&
-          Number(document.body.dataset.chapter)===index && opacity>.98;
+          Number(document.body.dataset.chapter)===index && opacity>.98 && d.renderMode==='showcase' && d.scrollMode==='idle';
     }""",arg=index,timeout=90000)
 
 def go_fraction(page, progress):
@@ -55,7 +55,7 @@ def go_fraction(page, progress):
         scrollTo({top: from + (to - from) * (p - a), behavior: 'instant'});
     }""", progress)
     try:
-        page.wait_for_function("""p => Math.abs(Number(document.querySelector('.world').dataset.position) - p) < .018""",
+        page.wait_for_function("""p => {const d=document.querySelector('.world').dataset;return Math.abs(Number(d.position)-p)<.018&&d.renderMode==='showcase'&&d.scrollMode==='idle';}""",
                                arg=progress, timeout=90000)
     except Exception:
         print("Transition stalled:", progress, page.evaluate("""() => ({
