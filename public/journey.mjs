@@ -16,6 +16,7 @@ if (mobileMenu) {
   matchMedia('(min-width:761px)').addEventListener('change',event=>{if(event.matches)mobileMenu.open=false;});
 }
 let starts = [], frame = 0, current = -1, scrollExtent = 1, lastReading = NaN;
+let lastHeader=0,measureFrame=0;
 const setStyle=(el,name,value)=>{const next=String(value);if(el.style.getPropertyValue(name)!==next)el.style.setProperty(name,next);};
 let paused = false;
 try { paused = sessionStorage.getItem('path-motion') === 'off'; } catch {}
@@ -33,7 +34,9 @@ function loadWorld() {
 }
 
 function measure() {
+  measureFrame=0;
   const y=scrollY,headerHeight=header.offsetHeight;
+  if(headerHeight!==lastHeader){lastHeader=headerHeight;setStyle(document.documentElement,'--journey-header',headerHeight+'px');}
   starts=sections.map(section=>section.getBoundingClientRect().top+y-headerHeight);
   scrollExtent=Math.max(1,document.documentElement.scrollHeight-innerHeight);
   if(frame)cancelAnimationFrame(frame);
@@ -45,12 +48,13 @@ export function sampleScrollProgress(y=scrollY){
   const progress=chapterProgress(y,starts),rounded=Math.round(progress);
   return Math.abs(progress-rounded)<.002?rounded:progress;
 }
+function scheduleMeasure(){if(!measureFrame)measureFrame=requestAnimationFrame(measure);}
 function refresh() {
   frame=0;
   const y=scrollY,progress=chapterProgress(y,starts);
   const readingProgress=sampleScrollProgress(y);
   if(rendererState!=='ready'||!enabled)applyChroma(document.body,chromaAt(progress));
-  const active = Math.min(sections.length - 1, Math.floor(progress + .08));
+  const active = Math.min(sections.length - 1, Math.floor(readingProgress));
   const barTransform='scaleX('+Math.min(1,Math.max(0,y/scrollExtent))+')';
   if(bar.style.transform!==barTransform)bar.style.transform=barTransform;
   if (active !== current) {
@@ -66,7 +70,7 @@ function refresh() {
   // The text stays fully readable during its hold. As the next shot forms,
   // the departing chapter's backdrop gently opens rather than abruptly cutting.
   const index = Math.floor(progress);
-  const u = Math.max(0, Math.min(1, (progress-index-holds[index])/.38));
+  const u = Math.max(0, Math.min(1, (progress-index-holds[index])/Math.max(.01,.96-holds[index])));
   const exit = u*u*(3-2*u);
   // One viewport-wide light mask, blended between text sides. Section
   // backgrounds previously produced horizontal seams at chapter boundaries.
@@ -83,15 +87,16 @@ function refresh() {
   if(readingProgress!==lastReading){lastReading=readingProgress;document.dispatchEvent(new CustomEvent('path:scroll',{detail:readingProgress}));}
 }
 function applyMotion() {
-  const oldProgress=starts.length?chapterProgress(scrollY,starts):null;
+  const oldY=scrollY,oldProgress=starts.length?chapterProgress(oldY,starts):null;
   const wasStatic = document.body.classList.contains('static');
   document.body.classList.toggle('static', !enabled);
   document.body.classList.toggle('immersive', enabled);
   // Keep the introductory art and readable copy during asynchronous setup.
   document.body.classList.toggle('standby', enabled && rendererState !== 'ready');
   if (wasStatic === enabled && oldProgress !== null) {
-    const newStarts=sections.map(section=>section.getBoundingClientRect().top+scrollY-header.offsetHeight);
-    scrollTo({top:Math.max(0,scrollAtProgress(oldProgress,newStarts)),behavior:'instant'});
+    const y=scrollY,height=header.offsetHeight;
+    const newStarts=sections.map(section=>section.getBoundingClientRect().top+y-height);
+    scrollTo({top:oldY<2?0:Math.max(0,scrollAtProgress(oldProgress,newStarts)),behavior:'instant'});
   }
   const loading = enabled && requested && rendererState !== 'ready' && rendererState !== 'failed';
   toggle.textContent = loading ? 'Loading 3D…' : !requested ? 'Start 3D' : enabled ? 'Pause motion' : 'Enable motion';
@@ -101,7 +106,7 @@ function applyMotion() {
   lastReading=NaN;
   document.dispatchEvent(new CustomEvent('path:motion', {detail: enabled}));
   if (enabled && requested) loadWorld();
-  requestAnimationFrame(measure);
+  scheduleMeasure();
 }
 document.addEventListener('path:ready', () => {
   rendererState = "ready";
@@ -128,8 +133,27 @@ reduced.addEventListener('change', event => {
 addEventListener('scroll', () => {
   if (!frame) frame = requestAnimationFrame(refresh);
 }, {passive: true});
-addEventListener('resize', measure);
-if ('ResizeObserver' in window) new ResizeObserver(measure).observe(document.querySelector('main'));
-document.fonts?.ready.then(measure);
+// Direct section navigation is deliberate, not a wheel gesture. Let the
+// browser move the document natively; align the camera to the chosen shot
+// rather than touring several unrelated chapters after clicking a link.
+function alignAnchor(){
+  requestAnimationFrame(()=>{
+    measure();
+    document.dispatchEvent(new CustomEvent('path:navigate',{detail:sampleScrollProgress()}));
+  });
+}
+document.addEventListener('click',event=>{
+  const link=event.target.closest?.('a[href^="#"]');
+  if(!link||event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+  alignAnchor();
+});
+addEventListener('hashchange',alignAnchor);
+addEventListener('resize',scheduleMeasure);
+if ('ResizeObserver' in window){
+  const observer=new ResizeObserver(scheduleMeasure);
+  observer.observe(document.querySelector('main'));observer.observe(header);
+}
+document.fonts?.ready.then(scheduleMeasure);
 applyMotion();
 measure();
+if(location.hash)alignAnchor();
