@@ -82,7 +82,12 @@ export function interludeAt(progress){
    return smooth((u-.08)/(projectBridge.start-.08))*(1-smooth((u-projectBridge.end)/(.96-projectBridge.end)));
  }
  if(r<=begin||r>=end)return 0;
- return Math.pow(Math.sin(Math.PI*(r-begin)/(end-begin)),4);
+ // Use a broad, gently eased optical reveal instead of the narrow sin^4
+ // peak. Every handoff now has a legible center, without a hard scroll stop.
+ const u=(r-begin)/(end-begin);
+ const reveal=smooth(u/.36)*(1-smooth((u-.64)/.36));
+ // Keep contrast while either neighboring reading layer is visible.
+ return reveal*(1-Math.max(copyAt(progress,index),copyAt(progress,index+1)));
 }
 export function cameraAt(progress,mobile=false){
  const {a,b,t,u}=shot(progress);
