@@ -51,8 +51,10 @@ with sync_playwright() as p:
     page.wait_for_function("Number(document.querySelector('.world').dataset.position)<.003",timeout=90000)
     continuous=[]
     for direction in (1,-1):
+        before=page.evaluate("scrollY")
         for _ in range(12):
             page.mouse.wheel(0,direction*100)
+        page.wait_for_function("a=>a[1]*(scrollY-a[0])>15",arg=[before,direction],timeout=90000)
         page.wait_for_function("""()=>{
             const d=document.querySelector('.world').dataset;
             return Math.abs(Number(d.position)-Number(document.body.dataset.scrollProgress))<.038
