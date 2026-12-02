@@ -1,0 +1,29 @@
+"""Verify reload-to-top on every actual HTML page and preserve deep links."""
+from playwright.sync_api import sync_playwright
+
+URL="http://127.0.0.1:8000/"
+PAGES=["","overview.html","projects/nexus.html","projects/fintrack.html","resume.html"]
+
+with sync_playwright() as p:
+    for engine in [p.chromium,p.firefox,p.webkit]:
+        browser=engine.launch()
+        page=browser.new_page(viewport={"width":390,"height":600},reduced_motion="reduce")
+        for route in PAGES:
+            page.goto(URL+route,wait_until="load")
+            page.evaluate("scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'})")
+            page.wait_for_function("scrollY>0 || document.documentElement.scrollHeight<=innerHeight")
+            page.reload(wait_until="load")
+            page.wait_for_function("scrollY===0 && scrollX===0")
+            # Wait through restoration and late layout/paint, not just first paint.
+            page.wait_for_timeout(250)
+            assert page.evaluate("scrollY") == 0,(engine.name,route)
+        page.goto(URL+"#contact",wait_until="load")
+        page.wait_for_function("scrollY>100 && location.hash==='#contact'")
+        page.reload(wait_until="load")
+        page.wait_for_function("scrollY===0 && location.hash===''")
+        page.wait_for_timeout(250)
+        assert page.evaluate("scrollY") == 0
+        page.locator('footer a[href="#arrival"]').evaluate("a=>a.click()")
+        page.wait_for_function("location.hash==='#arrival'")
+        print(engine.name,": reload-to-top on all five pages and fresh deep-link navigation passed",flush=True)
+        browser.close()
