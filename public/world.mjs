@@ -10,6 +10,7 @@ import { createParticleFlow } from './particle-flow.mjs';
 import { batchRigidMeshes } from './mesh-batch.mjs';
 import { studioPixels, atmospherePixels } from './environment-pixels.mjs';
 import { createKineticInstrumentation } from './kinetic.mjs';
+import { buildTransmission, buildCoolingFan } from './mechanisms.mjs';
 
 const canvas = document.querySelector('#world-canvas');
 const backdrop = document.querySelector('.world');
@@ -803,7 +804,7 @@ async function mount() {
   let enabled=!reduced.matches&&!document.body.classList.contains('static');
   let firstDraw=true,resolution=1,nativeResolution=1,px=0,py=0,ox=0,oy=0;
   let scrollUntil=0,scrollMode=false,navigateTo=null;
-  let reveal=null,rotorAngle=0,rotorSpeed=0,opticalAngle=0,showcaseClock=0;
+  let reveal=null,rotorAngle=0,rotorSpeed=0,opticalAngle=0;
   let cachedProgress=NaN,cachedLight=null,cachedChroma=null;
   let shadows=true,shadowState=null;
   const frameSamples=[],cpuSamples=[],gpuSamples=[];
@@ -865,7 +866,12 @@ async function mount() {
   const routeParts=[['input','queue'],['queue','worker-1'],['queue','worker-2'],['worker-1','result'],['worker-2','result']];
   const baseRoute=new THREE.Color(0x85bdcd),brightRoute=new THREE.Color(0xc4e6eb);
   const inspect=createInspector(THREE,{parts,scene,camera,backdrop,request:()=>{dirty=true;requestFrame();}});
-  const kinetic=createKineticInstrumentation(THREE,{core,board,monitor:parts.find(p=>p.id==='housing').root,packets,metal:materials.nickel});
+  const kinetic=createKineticInstrumentation(THREE,{core,board,packets});
+  // Build after the rigid batching and inspector material traversal: these
+  // assemblies have real independently animated axes and must stay separate.
+  const transmission=buildTransmission(THREE,core.cover,{frame:frameMetal,copper:materials.copper,nickel:materials.nickel});
+  const fanMaterial={frame:frameMetal,nickel:materials.nickel};
+  const fans=[['worker-1',1.2,-1.05],['worker-2',1.2,.65]].map(([id,x,z])=>({id,rotor:buildCoolingFan(THREE,parts.find(p=>p.id===id).root,x,z,fanMaterial),phase:0}));
   signal.wake(()=>{dirty=true;requestFrame();});
   function draw(wallTime=0,form=formAt(progress),scrolling=false){
     const sceneRatio=resolution;
@@ -889,7 +895,6 @@ async function mount() {
     rotorSpeed+=(speedTarget-rotorSpeed)*(1-Math.exp(-4*dt));
     rotorAngle=(rotorAngle+rotorSpeed*dt)%(Math.PI*2);
     opticalAngle=(opticalAngle-presence*.26*dt)%(Math.PI*2);
-    showcaseClock+=dt;
     core.spindle.rotation.z=rotorAngle;
     backdrop.dataset.turbineAngle=rotorAngle.toFixed(4);
     backdrop.dataset.turbineSpeed=rotorSpeed.toFixed(3);
@@ -913,18 +918,19 @@ async function mount() {
     key.intensity=light.intensity;rim.intensity=light.rim;fill.intensity=light.fill;
     scene.environmentIntensity=light.environment;renderer.toneMappingExposure=light.exposure;
     inspect.update(progress,desired,form,wallTime,closing>.02,scrolling);
-    // The optical scanner counter-rotates separately; the display's hinged
-    // mount performs a subtle servo movement when its product shot is held.
+    // The optical scanner counter-rotates independently of the motor.
+    // The monitor stand adjusts only in response to deliberate inspection.
     core.optics.rotation.z=.13*inspect.strength('optics')+opticalAngle;
-    const actuator=presence*(.5+.5*Math.sin(showcaseClock*.72));
-    core.cover.position.z=.18*inspect.strength('hub')+.076*actuator;
-    core.cover.rotation.z=.14*inspect.strength('hub')+.064*Math.sin(showcaseClock*.58)*presence;
-    core.cradle.rotation.z=.18*inspect.strength('cradle')+.065*Math.sin(showcaseClock*.52)*presence;
-    core.optics.position.z=.11*inspect.strength('optics')+.048*Math.sin(showcaseClock*1.08)*presence;
+    // Structural parts stay seated in normal operation and only articulate
+    // when the visitor deliberately inspects their mechanical joints.
+    core.cover.position.z=.18*inspect.strength('hub');
+    core.cover.rotation.z=.14*inspect.strength('hub');
+    core.cradle.rotation.z=.18*inspect.strength('cradle');
+    core.optics.position.z=.11*inspect.strength('optics');
     backdrop.dataset.actuatorStroke=core.cover.position.z.toFixed(4);
-    display.rotation.x=-.055*inspect.strength('stand')+.012*form.screen*Math.sin(showcaseClock*.65);
+    display.rotation.x=0;
     backdrop.dataset.opticalAngle=opticalAngle.toFixed(4);
-    backdrop.dataset.displayTilt=display.rotation.x.toFixed(4);
+    backdrop.dataset.displayTilt=(-.055*inspect.strength('stand')).toFixed(4);
     // Different components emphasize their own conceptual job routes.
     // Skip off-stage packet work and reuse color objects across frames.
     if(board.visible)for(const [i,packet] of packets.entries()){
@@ -935,9 +941,18 @@ async function mount() {
       mesh.scale.setScalar(1+.55*response);
       routeMaterial.color.copy(baseRoute).lerp(brightRoute,response);
     }
-    const stroke=kinetic.update(showcaseClock,presence,chroma.accent,board.visible);
-    backdrop.dataset.shutterStroke=stroke.toFixed(4);
-    backdrop.dataset.instrumentClock=showcaseClock.toFixed(3);
+    const carrierAngle=transmission.update(rotorAngle);
+    backdrop.dataset.carrierAngle=carrierAngle.toFixed(4);
+    if(board.visible){
+      for(const fan of fans){
+        const load=inspect.strength(fan.id);
+        fan.phase=(fan.phase+dt*(1.6+1.7*load))%(Math.PI*2);
+        fan.rotor.rotation.y=fan.phase;
+      }
+      backdrop.dataset.fanAngles=fans.map(f=>f.phase.toFixed(4)).join(',');
+    }
+    kinetic.update(rotorAngle,opticalAngle,presence,chroma.accent,board.visible);
+    backdrop.dataset.encoderAngle=rotorAngle.toFixed(4);
     core.face.position.z+=.12*inspect.strength('ceramic');
     core.rotor.rotation.z+=.16*inspect.strength('rotor');
     // Emissive queue packets and pointer parallax do not affect the key-light shadow.
@@ -1030,7 +1045,7 @@ async function mount() {
     const scrollSettling=Math.abs(desired-progress)>.0006;
     const moving=scrollSettling||Math.abs(px-ox)>.01||Math.abs(py-oy)>.01;
     const form=formAt(progress),queueActive=form.board>.65,active=moving||queueActive||inspect.animating||signal.animating;
-    const spinning=turbinePresence(form,signalVisibility(progress))>.001||form.screen>.95;
+    const spinning=turbinePresence(form,signalVisibility(progress))>.001;
     if(!scrolling&&spinning&&!active&&!dirty&&last&&wallTime<1/30){requestFrame();return;}
     last=now;elapsed+=dt;
     if(wallTime>0){frameSamples.push(wallTime*1000);if(frameSamples.length>120)frameSamples.shift();}
