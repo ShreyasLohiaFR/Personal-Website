@@ -15,7 +15,8 @@ if (mobileMenu) {
   document.addEventListener('keydown',event=>{if(event.key==='Escape'&&mobileMenu.open){mobileMenu.open=false;summary.focus();}});
   matchMedia('(min-width:761px)').addEventListener('change',event=>{if(event.matches)mobileMenu.open=false;});
 }
-let starts = [], frame = 0, current = -1;
+let starts = [], frame = 0, current = -1, scrollExtent = 1, lastReading = NaN;
+const setStyle=(el,name,value)=>{const next=String(value);if(el.style.getPropertyValue(name)!==next)el.style.setProperty(name,next);};
 let paused = false;
 try { paused = sessionStorage.getItem('path-motion') === 'off'; } catch {}
 // Start automatically on desktop and mobile; respect explicit motion preferences.
@@ -32,18 +33,26 @@ function loadWorld() {
 }
 
 function measure() {
-  starts = sections.map(section => section.getBoundingClientRect().top + scrollY - header.offsetHeight);
+  const y=scrollY,headerHeight=header.offsetHeight;
+  starts=sections.map(section=>section.getBoundingClientRect().top+y-headerHeight);
+  scrollExtent=Math.max(1,document.documentElement.scrollHeight-innerHeight);
+  if(frame)cancelAnimationFrame(frame);
   refresh();
 }
+// Read the latest native input directly, even when the WebGL callback runs
+// before the reading layer's scheduled callback in the same animation frame.
+export function sampleScrollProgress(y=scrollY){
+  const progress=chapterProgress(y,starts),rounded=Math.round(progress);
+  return Math.abs(progress-rounded)<.002?rounded:progress;
+}
 function refresh() {
-  frame = 0;
-  const progress = chapterProgress(scrollY, starts);
-  // Snap only sub-pixel chapter-boundary error from native anchor rounding.
-  const rounded=Math.round(progress);
-  const readingProgress=Math.abs(progress-rounded)<.002?rounded:progress;
+  frame=0;
+  const y=scrollY,progress=chapterProgress(y,starts);
+  const readingProgress=sampleScrollProgress(y);
   if(rendererState!=='ready'||!enabled)applyChroma(document.body,chromaAt(progress));
   const active = Math.min(sections.length - 1, Math.floor(progress + .08));
-  bar.style.transform = 'scaleX(' + Math.min(1, Math.max(0, scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight))) + ')';
+  const barTransform='scaleX('+Math.min(1,Math.max(0,y/scrollExtent))+')';
+  if(bar.style.transform!==barTransform)bar.style.transform=barTransform;
   if (active !== current) {
     current = active;
     for (const link of nav) {
@@ -61,16 +70,17 @@ function refresh() {
   const exit = u*u*(3-2*u);
   // One viewport-wide light mask, blended between text sides. Section
   // backgrounds previously produced horizontal seams at chapter boundaries.
-  if(rendererState!=='ready'||!enabled)document.body.style.setProperty('--right-mask',String(rightMaskAt(progress)));
-  document.body.style.setProperty('--scroll-glimpse',String(interludeAt(progress)));
-  document.body.dataset.scrollProgress=progress.toFixed(4);
+  if(rendererState!=='ready'||!enabled)setStyle(document.body,'--right-mask',rightMaskAt(progress));
+  setStyle(document.body,'--scroll-glimpse',interludeAt(progress));
+  const reported=progress.toFixed(4);
+  if(document.body.dataset.scrollProgress!==reported)document.body.dataset.scrollProgress=reported;
   for (let i=0;i<sections.length;i++) {
-    sections[i].style.setProperty('--departure', i===index && i<sections.length-1 ? String(exit) : '0');
+    setStyle(sections[i],'--departure',i===index&&i<sections.length-1?exit:0);
     const visibility=copyAt(readingProgress,i);
-    sections[i].style.setProperty('--copy-visibility',String(visibility));
+    setStyle(sections[i],'--copy-visibility',visibility);
     sections[i].classList.toggle('between-beats',visibility<.12);
   }
-  document.dispatchEvent(new CustomEvent('path:scroll', {detail: readingProgress}));
+  if(readingProgress!==lastReading){lastReading=readingProgress;document.dispatchEvent(new CustomEvent('path:scroll',{detail:readingProgress}));}
 }
 function applyMotion() {
   const oldProgress=starts.length?chapterProgress(scrollY,starts):null;
@@ -88,6 +98,7 @@ function applyMotion() {
   toggle.setAttribute('aria-busy', String(loading));
   toggle.setAttribute('aria-pressed', String(!enabled));
   toggle.hidden = rendererState === 'failed';
+  lastReading=NaN;
   document.dispatchEvent(new CustomEvent('path:motion', {detail: enabled}));
   if (enabled && requested) loadWorld();
   requestAnimationFrame(measure);
