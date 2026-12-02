@@ -17,10 +17,17 @@ with sync_playwright() as p:
             # Wait through restoration and late layout/paint, not just first paint.
             page.wait_for_timeout(250)
             assert page.evaluate("scrollY") == 0,(engine.name,route)
+        # Use a new page to isolate fragment navigation from the embedded PDF viewer.
+        page.close()
+        page=browser.new_page(viewport={"width":390,"height":600},reduced_motion="reduce")
         page.goto(URL+"#contact",wait_until="load")
         page.wait_for_function("scrollY>100 && location.hash==='#contact'")
         page.reload(wait_until="load")
-        page.wait_for_function("scrollY===0 && location.hash===''")
+        try:
+            page.wait_for_function("scrollY===0 && location.hash===''")
+        except Exception:
+            print(engine.name, page.evaluate("()=>({y:scrollY,hash:location.hash,type:performance.getEntriesByType('navigation')[0]?.type,legacy:performance.navigation?.type})"),flush=True)
+            raise
         page.wait_for_timeout(250)
         assert page.evaluate("scrollY") == 0
         page.locator('footer a[href="#arrival"]').evaluate("a=>a.click()")
