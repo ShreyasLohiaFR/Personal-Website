@@ -16,22 +16,21 @@ export function foundryHeight(x,z){
  const ledge=smooth((-z-2)/9);
  return -.22+outer*(.07+Math.min(1.65,(r-4.34)*.11)*( .55+bedrock*.65)+.35*ribs+.22*fractal(x*2,z*2)+.6*ledge*bedrock);
 }
-export function createFoundry(THREE,scene,rock,micro){
+// Pure geometry preparation: safe in a module worker (no canvas or DOM).
+export function buildFoundryGeometry(THREE,scanned){
+ const floor=[],walls=[];
  const g=new THREE.PlaneGeometry(50,50,224,224);g.rotateX(-Math.PI/2);
  const positions=g.attributes.position,uv=g.attributes.uv,colors=new Float32Array(positions.count*3);
- const tone=new THREE.Color(),base=new THREE.Color(rock?0xa3abb4:0x333b46),edge=new THREE.Color(rock?0xced2d6:0x525d6b);
+ const tone=new THREE.Color(),base=new THREE.Color(scanned?0xa3abb4:0x333b46),edge=new THREE.Color(scanned?0xced2d6:0x525d6b);
  for(let i=0;i<positions.count;i++){
   const x=positions.getX(i),z=positions.getZ(i),h=foundryHeight(x,z);
   positions.setY(i,h);uv.setXY(i,x*.32,z*.32);
   tone.copy(base).lerp(edge,.28*fractal(x*.43,z*.43)+.12*smooth(h-.1));tone.toArray(colors,i*3);
  }
  g.setAttribute('color',new THREE.BufferAttribute(colors,3));g.computeVertexNormals();
- const maps=rock?{map:rock.albedo,normalMap:rock.normal,normalScale:new THREE.Vector2(.85,.85),roughnessMap:rock.roughness}:{bumpMap:micro,bumpScale:.055};
  // Partition the indexed ground AFTER computing its shared normals.
  // Each tile copies the original attributes and triangle winding verbatim:
  // no geometry reduction, seams, texture changes, or approximate lighting.
- const floor=new THREE.Group();
- const floorMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.98,metalness:.03,...maps});
  const segments=224,side=segments+1,tile=32,sourceIndex=g.index.array;
  for(let z=0;z<segments;z+=tile)for(let x=0;x<segments;x+=tile){
   const width=Math.min(tile,segments-x),height=Math.min(tile,segments-z),stride=width+1;
@@ -53,16 +52,15 @@ export function createFoundry(THREE,scene,rock,micro){
    }
   }
   patch.setIndex(new THREE.BufferAttribute(indices,1));patch.computeBoundingSphere();
-  const mesh=new THREE.Mesh(patch,floorMaterial);mesh.receiveShadow=true;
-  mesh.updateMatrix();mesh.matrixAutoUpdate=false;floor.add(mesh);
+  floor.push(packGeometry(patch));patch.dispose();
  }
- g.dispose();floor.updateMatrix();floor.matrixAutoUpdate=false;scene.add(floor);
+ g.dispose();
  // Nonuniform, overlapping eroded rock masses. Each is generated from a
  // dense triangulated profile with broad faults and finer fracture relief.
  // No repeated cuboids or perfectly cylindrical columns.
  // Keep the exact authored triangles and per-face normals, but partition
  // the opaque rock masses into spatial cells for normal frustum culling.
- const cells=new Map(),dark=new THREE.Color(rock?0x7b8592:0x28313c),light=new THREE.Color(rock?0xcdd4da:0x4b5663);
+ const cells=new Map(),dark=new THREE.Color(scanned?0x7b8592:0x28313c),light=new THREE.Color(scanned?0xcdd4da:0x4b5663);
  const rnd=(i,j)=>hash(i+41,j+937);
  function mass(id,x,z,w,d,h,lean,twist,baseY){
   const key=Math.floor(x/9)+','+Math.floor(z/9);
@@ -127,17 +125,47 @@ export function createFoundry(THREE,scene,rock,micro){
   const w=.16+Math.pow(rnd(i,4),2)*.9,h=.13+Math.pow(rnd(i,9),2)*.6;
   mass(i+40,x,z,w,w*(.6+rnd(i,2)*.65),h,.13*(rnd(i,3)-.5),rnd(i,6)*tau,foundryHeight(x,z)-.07);
  }
- const walls=new THREE.Group();
- const wallMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:.02,side:THREE.DoubleSide,...maps});
  for(const {vertices,uvs,tints} of cells.values()){
   const cliffs=new THREE.BufferGeometry();
   cliffs.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
   cliffs.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
   cliffs.setAttribute('color',new THREE.Float32BufferAttribute(tints,3));
   cliffs.computeVertexNormals();cliffs.computeBoundingSphere();
-  walls.add(new THREE.Mesh(cliffs,wallMaterial));
+  walls.push(packGeometry(cliffs));cliffs.dispose();
  }
- scene.add(walls);
+ return {floor,walls};
+}
+function packGeometry(g){
+ return {attributes:Object.fromEntries(Object.entries(g.attributes).map(([name,a])=>[name,{array:a.array,itemSize:a.itemSize,normalized:a.normalized}])),index:g.index?.array??null,
+ sphere:[...g.boundingSphere.center.toArray(),g.boundingSphere.radius]};
+}
+export function foundryTransfers(data){
+ const buffers=[];
+ for(const g of [...data.floor,...data.walls]){
+  for(const a of Object.values(g.attributes))buffers.push(a.array.buffer);
+  if(g.index)buffers.push(g.index.buffer);
+ }
+ return buffers;
+}
+function unpackGeometry(THREE,data){
+ const g=new THREE.BufferGeometry();
+ for(const [name,a] of Object.entries(data.attributes))g.setAttribute(name,new THREE.BufferAttribute(a.array,a.itemSize,a.normalized));
+ if(data.index)g.setIndex(new THREE.BufferAttribute(data.index,1));
+ g.boundingSphere=new THREE.Sphere(new THREE.Vector3(...data.sphere.slice(0,3)),data.sphere[3]);
+ return g;
+}
+export function createFoundry(THREE,scene,rock,micro,geometry=buildFoundryGeometry(THREE,!!rock)){
+ const maps=rock?{map:rock.albedo,normalMap:rock.normal,normalScale:new THREE.Vector2(.85,.85),roughnessMap:rock.roughness}:{bumpMap:micro,bumpScale:.055};
+ const floor=new THREE.Group(),walls=new THREE.Group();
+ const floorMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.98,metalness:.03,...maps});
+ const wallMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:.02,side:THREE.DoubleSide,...maps});
+ for(const data of geometry.floor){
+  const mesh=new THREE.Mesh(unpackGeometry(THREE,data),floorMaterial);mesh.receiveShadow=true;
+  mesh.updateMatrix();mesh.matrixAutoUpdate=false;floor.add(mesh);
+ }
+ floor.updateMatrix();floor.matrixAutoUpdate=false;
+ for(const data of geometry.walls)walls.add(new THREE.Mesh(unpackGeometry(THREE,data),wallMaterial));
+ scene.add(floor,walls);
  // Soft contact shadow, independent of the distant mineral geometry.
  const shadow=new THREE.Mesh(new THREE.PlaneGeometry(9,7),new THREE.ShaderMaterial({transparent:true,depthWrite:false,vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 v;void main(){float r=length((v-.5)*vec2(1.,1.4));gl_FragColor=vec4(.015,.02,.025,.60*(1.-smoothstep(.07,.5,r)));}'}));
  shadow.rotation.x=-Math.PI/2;shadow.position.y=-.19;scene.add(shadow);
