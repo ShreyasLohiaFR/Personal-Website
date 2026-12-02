@@ -208,10 +208,12 @@ export function scrollResolutionStep(level,pressure,seconds){
  return {level,pressure:Math.min(nextPressure,3)};
 }
 
-// Continuous bounded camera response. No jump on a large wheel step or
-// frame-time spike: the exact authored camera path is always traversed.
+// Continuous bounded camera response. At normal refresh rates the motion
+// is unchanged. During a long GPU stall, allow up to 150ms of timeline
+// integration per painted frame rather than advancing at 50ms forever.
+// The speed ceiling still prevents a full-chapter jump on any frame.
 export function smoothScrollProgress(current,target,seconds){
- const delta=target-current,dt=clamp(seconds,0,.05);
+ const delta=target-current,dt=clamp(seconds,0,.15);
  if(Math.abs(delta)<.0006)return target;
  const step=Math.min(Math.abs(delta),Math.abs(delta)*(1-Math.exp(-18*dt)),3.6*dt);
  return clamp(current+Math.sign(delta)*step,0,5);
