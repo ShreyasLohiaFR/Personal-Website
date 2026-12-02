@@ -96,6 +96,9 @@ with sync_playwright() as p:
     page.wait_for_selector('.world[data-renderer="webgl"]', timeout=90000)
     page.wait_for_selector("#world-canvas", state="visible", timeout=90000)
     page.wait_for_selector(".world-fallback", state="hidden", timeout=90000)
+    initial_angle=page.evaluate("Number(document.querySelector('.world').dataset.turbineAngle)")
+    page.wait_for_function("a=>Math.abs(Number(document.querySelector('.world').dataset.turbineAngle)-a)>.025",arg=initial_angle,timeout=90000)
+    assert float(page.locator(".world").get_attribute("data-turbine-speed"))>0
     assert "Shreyas" in page.locator("h1").inner_text()
     assert page.get_by_role("link", name="View resume").get_attribute("href") == "resume.pdf"
     assert page.locator("#world-canvas").count() == 1
