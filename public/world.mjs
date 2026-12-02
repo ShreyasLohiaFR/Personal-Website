@@ -991,7 +991,8 @@ async function mount() {
     else progress=smoothScrollProgress(progress,desired,wallTime||1/60);
     const ease=1-Math.exp(-Math.max(wallTime,.016)*7);
     ox+=(px-ox)*ease;oy+=(py-oy)*ease;
-    const moving=Math.abs(desired-progress)>.001||Math.abs(px-ox)>.01||Math.abs(py-oy)>.01;
+    const scrollSettling=Math.abs(desired-progress)>.0006;
+    const moving=scrollSettling||Math.abs(px-ox)>.01||Math.abs(py-oy)>.01;
     const form=formAt(progress),queueActive=form.board>.65,active=moving||queueActive||inspect.animating||signal.animating;
     const spinning=turbinePresence(form,signalVisibility(progress))>.001||form.screen>.95;
     if(!scrolling&&spinning&&!active&&!dirty&&last&&wallTime<1/30){requestFrame();return;}
@@ -1002,7 +1003,7 @@ async function mount() {
       cpuSamples.push(performance.now()-begin);if(cpuSamples.length>120)cpuSamples.shift();
       reportTiming(now);
     }
-    backdrop.dataset.scrollMode=scrolling?'active':moving?'settling':'idle';
+    backdrop.dataset.scrollMode=scrolling?'active':scrollSettling?'settling':'idle';
     if(scrolling||active||spinning)requestFrame();else last=0;
   }
   function setMotion(value){
