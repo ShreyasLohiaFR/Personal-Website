@@ -344,6 +344,14 @@ with sync_playwright() as p:
     assert accessible.locator(".world-fallback").is_visible()
     assert 'rendered-startup.svg' not in accessible.locator('.world-fallback').evaluate('el => getComputedStyle(el).backgroundImage')
     accessible.close()
+    # Long mobile chapter backgrounds must not obscure the fixed artwork.
+    go_chapter(mobile_start, 2)
+    assert mobile_start.locator('#nexus').evaluate("el=>getComputedStyle(el).backgroundImage") == "none"
+    assert mobile_start.locator('#nexus').evaluate("el=>getComputedStyle(el).backgroundColor") == "rgba(0, 0, 0, 0)"
+    assert mobile_start.locator('#world-canvas').is_visible()
+    assert mobile_start.locator('.world').bounding_box()["height"] > 250
+    assert float(mobile_start.locator('.world').get_attribute("data-form").split(",")[1]) > .97
+    capture(mobile_start, path=str(ART / "mobile-nexus-artwork.png"))
     go_chapter(mobile_start, 3)
     mobile_start.locator("#model-inspector summary").tap()
     panel = mobile_start.locator('.inspect-panel').bounding_box()
