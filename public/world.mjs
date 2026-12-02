@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three/three.module.min.js';
-import { cameraAt, formAt, lightingAt, advanceProgress, scrollPresentation, sameShadowState, turbinePresence } from './timeline.mjs';
+import { cameraAt, formAt, lightingAt, advanceProgress, scrollPresentation, sameShadowState, turbinePresence, scrollResolutionLevels, scrollResolutionStep } from './timeline.mjs';
 import { sampleScrollProgress } from './journey.mjs';
 import { createInspector } from './inspect.mjs';
 import { signalPoints, signalVisibility, signalModes, markDepth } from './signal.mjs';
@@ -768,6 +768,7 @@ async function mount() {
   let enabled=!reduced.matches&&!document.body.classList.contains('static');
   let firstDraw=true,resolution=1,nativeResolution=1,px=0,py=0,ox=0,oy=0;
   let scrollUntil=0,scrollMode=false,scrollFreeze=false,scrollSlow=0,scrollWait=0;
+  let scrollLevel=0,scrollPressure=0;
   let paintedScrollMode=false,restoreShowcase=false;
   let reveal=null,rotorAngle=0,rotorSpeed=0,opticalAngle=0,showcaseClock=0;
   let cachedProgress=NaN,cachedLight=null,cachedChroma=null;
@@ -833,6 +834,8 @@ async function mount() {
   const inspect=createInspector(THREE,{parts,scene,camera,backdrop,request:()=>{dirty=true;requestFrame();}});
   signal.wake(()=>{dirty=true;requestFrame();});
   function draw(wallTime=0,form=formAt(progress),scrolling=false){
+    const scrollScale=scrolling?scrollResolutionLevels[scrollLevel]:1;
+    const sceneRatio=cinema?resolution*scrollScale:resolution;
     const mobile=innerWidth<=760,pose=cameraAt(progress,mobile);
     camera.position.set(pose.camera[0]+ox*.22,pose.camera[1]+oy*.12,pose.camera[2]);
     camera.lookAt(...pose.target);
@@ -840,7 +843,7 @@ async function mount() {
     const closing=signalVisibility(progress);
     core.root.visible=closing<.998;
     core.root.scale.setScalar(form.scale*Math.max(.002,1-closing));
-    signal.update(progress,wallTime,scrolling&&cinema?resolution*.5:resolution,ox,oy,camera,scrolling);
+    signal.update(progress,wallTime,sceneRatio,ox,oy,camera,scrolling);
     core.root.rotation.set(form.pitch,form.yaw,form.roll);
     core.rear.position.z=-.4-form.spread*.7;
     core.cradle.position.z=-.32-form.spread*.79;
@@ -904,7 +907,7 @@ async function mount() {
     if(shadows&&(!sameShadowState(shadowState,nextShadow)||inspect.changed)){
       renderer.shadowMap.needsUpdate=true;shadowState=nextShadow;
     }
-    dust.update(progress,elapsed,scrolling&&cinema?resolution*.5:resolution,ox,oy);
+    dust.update(progress,elapsed,sceneRatio,ox,oy);
     renderer.info.reset();
     // Profile only on demand; timing queries are asynchronous and never
     // block the normal render path.
@@ -913,7 +916,7 @@ async function mount() {
       pollGpu();
       if(gpuQueries.length<4){query=gl.createQuery();if(query)gl.beginQuery(timer.TIME_ELAPSED_EXT,query);}
     }
-    if(cinema)cinema.render(scene,camera,progress,chroma,scrolling);else renderer.render(scene,camera);
+    if(cinema)cinema.render(scene,camera,progress,chroma,scrolling,scrollScale);else renderer.render(scene,camera);
     paintedScrollMode=scrolling;
     backdrop.dataset.renderMode=scrolling?'scroll':'showcase';
     backdrop.dataset.effects=scrolling?'paused':'full';
@@ -940,7 +943,8 @@ async function mount() {
     backdrop.dataset.drawCalls=String(renderer.info.render.calls);
     backdrop.dataset.triangles=String(renderer.info.render.triangles);
     backdrop.dataset.shadows=String(renderer.shadowMap.enabled);
-    backdrop.dataset.pixelRatio=(scrolling&&cinema?resolution*.5:resolution).toFixed(2);
+    backdrop.dataset.pixelRatio=sceneRatio.toFixed(2);
+    backdrop.dataset.scrollScale=scrollScale.toFixed(2);
     backdrop.dataset.nativePixelRatio=nativeResolution.toFixed(2);
     if(frameSamples.length>=8){
       const sorted=[...frameSamples].sort((a,b)=>a-b);
@@ -975,7 +979,7 @@ async function mount() {
     const scrolling=now<scrollUntil;
     if(scrolling!==scrollMode){
       scrollMode=scrolling;dirty=true;
-      scrollSlow=0;scrollWait=0;scrollFreeze=false;
+      scrollSlow=0;scrollWait=0;scrollFreeze=false;scrollLevel=0;scrollPressure=0;
       backdrop.dataset.scrollMode=scrolling?'active':'settling';
       if(!scrolling){last=0;restoreShowcase=true;}
     }
@@ -1004,7 +1008,12 @@ async function mount() {
     const form=formAt(progress),queueActive=form.board>.65,active=moving||queueActive||inspect.animating||signal.animating;
     const spinning=turbinePresence(form,signalVisibility(progress))>.001||form.screen>.95;
     if(!scrolling&&spinning&&!active&&!dirty&&last&&wallTime<1/30){requestFrame();return;}
-    if(scrolling&&paintedScrollMode&&wallTime>.065&&++scrollSlow>=2){
+    if(scrolling&&paintedScrollMode){
+      const next=scrollResolutionStep(scrollLevel,scrollPressure,wallTime);
+      scrollLevel=next.level;scrollPressure=next.pressure;
+      scrollSlow=wallTime>.065?scrollSlow+1:Math.max(0,scrollSlow-1);
+    }
+    if(scrolling&&paintedScrollMode&&scrollSlow>=2){
       scrollFreeze=true;backdrop.dataset.renderMode='scroll-hold';backdrop.dataset.effects='paused';requestFrame();return;
     }
     last=now;if(!scrolling)elapsed+=dt;
@@ -1016,7 +1025,7 @@ async function mount() {
     if(shadows!==fullShadows){
       shadows=fullShadows;renderer.shadowMap.enabled=shadows;key.castShadow=shadows;shadowState=null;dirty=true;
     }
-    renderScale(scrolling&&!cinema?nativeResolution*.5:nativeResolution);
+    renderScale(scrolling&&!cinema?nativeResolution*scrollResolutionLevels[scrollLevel]:nativeResolution);
     if(dirty||active||spinning||scrolling||paintedScrollMode!==scrolling||backdrop.dataset.position!==progress.toFixed(3)){
       const begin=performance.now();draw(wallTime,form,scrolling);
       cpuSamples.push(performance.now()-begin);if(cpuSamples.length>120)cpuSamples.shift();
