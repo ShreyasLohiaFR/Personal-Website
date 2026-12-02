@@ -277,7 +277,23 @@ test('cinematic response traverses wheel jumps continuously and reverses without
  let p=0;for(let i=0;i<240;i++){const next=smoothScrollProgress(p,5,1/60);assert.ok(next>=p&&next<=5&&next-p<=.061);p=next;}
  assert.equal(p,5);
  for(let i=0;i<240;i++){const next=smoothScrollProgress(p,0,1/60);assert.ok(next<=p&&next>=0&&p-next<=.061);p=next;}
- assert.equal(p,0);assert.ok(smoothScrollProgress(0,5,.4)<.2);
+ assert.equal(p,0);assert.ok(smoothScrollProgress(0,5,.4)<=.541);
+});
+
+test('severe GPU stalls make bounded progress in both directions',()=>{
+ // Regression: the software-rendered flow audit saw 3.45s median frames.
+ // Keep normal 60Hz movement unchanged, but do not force a whole-page
+ // transition to take 30+ painted frames when rendering is that slow.
+ for(const [start,target] of [[0,5],[5,0]]){
+  let p=start;
+  for(let i=0;i<18;i++){
+   const next=smoothScrollProgress(p,target,3.45);
+   assert.ok(Math.abs(next-p)<=.541);
+   assert.ok(Math.abs(next-target)<=Math.abs(p-target));
+   p=next;
+  }
+  assert.equal(p,target);
+ }
 });
 
 import {projectBridge} from '../public/timeline.mjs';
