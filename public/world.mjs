@@ -109,15 +109,26 @@ function strip(parent, points, width = .034, material = materials.route) {
 function studio(renderer) {
   const width=1536,height=768,pixels=new Float32Array(width*height*4);
   const dist=(a,b)=>Math.min(Math.abs(a-b),1-Math.abs(a-b));
-  const panel=(u,v,cx,cy,wx,hy)=>Math.exp(-Math.pow(dist(u,cx)/wx,4)-Math.pow((v-cy)/hy,4));
+  // Separable analytic softboxes. Cache the fourth-power terms, not the
+  // final pixels, retaining the original exp(-x-y) and float32 output.
+  const columns=Array.from({length:width},(_,x)=>{
+    const u=x/width;
+    return [.22,.74,.45,.08,.57].map((cx,i)=>Math.pow(dist(u,cx)/[.12,.085,.021,.14,.07][i],4))
+      .concat(.55+.45*Math.cos((u-.24)*Math.PI*2)**2);
+  });
+  const rows=Array.from({length:height},(_,y)=>{
+    const v=y/height;
+    return [.30,.36,.38,.72,.43].map((cy,i)=>Math.pow((v-cy)/[.24,.25,.27,.11,.30][i],4))
+      .concat(Math.exp(-Math.pow((v-.10)/.085,2)));
+  });
   for(let y=0;y<height;y++)for(let x=0;x<width;x++){
-    const u=x/width,v=y/height;
-    const key=panel(u,v,.22,.30,.12,.24);
-    const side=panel(u,v,.74,.36,.085,.25);
-    const edge=panel(u,v,.45,.38,.021,.27);
-    const top=Math.exp(-Math.pow((v-.10)/.085,2))* (.55+.45*Math.cos((u-.24)*Math.PI*2)**2);
-    const bounce=panel(u,v,.08,.72,.14,.11);
-    const flag=1-.78*panel(u,v,.57,.43,.07,.30);
+    const a=columns[x],b=rows[y];
+    const key=Math.exp(-a[0]-b[0]);
+    const side=Math.exp(-a[1]-b[1]);
+    const edge=Math.exp(-a[2]-b[2]);
+    const top=b[5]*a[5];
+    const bounce=Math.exp(-a[3]-b[3]);
+    const flag=1-.78*Math.exp(-a[4]-b[4]);
     const i=(y*width+x)*4;
     pixels[i]=(.065+key*3.55+side*.74+edge*1.8+top*.83+bounce*.18)*flag;
     pixels[i+1]=(.080+key*3.32+side*.94+edge*2.15+top*.91+bounce*.13)*flag;
@@ -719,6 +730,8 @@ async function loadRock(renderer){
 async function mount() {
   const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
   renderer.info.autoReset=false;
+  // Start the texture network requests before the CPU/GPU environment build.
+  const rockPromise=loadRock(renderer);
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure=1.09;renderer.outputColorSpace=THREE.SRGBColorSpace;
   const scene=new THREE.Scene();atmosphere(scene);
@@ -741,7 +754,7 @@ async function mount() {
   renderer.shadowMap.autoUpdate=false;
   const rim=new THREE.DirectionalLight(0x94b3ff,2.0);
   rim.position.set(5,3,-4);scene.add(rim,rim.target);
-  const rock=await loadRock(renderer);backdrop.dataset.rockMaterial=rock?'scanned':'procedural';
+  const rock=await rockPromise;backdrop.dataset.rockMaterial=rock?'scanned':'procedural';
   const fixedStageStart=scene.children.length;
   createFoundry(THREE,scene,rock,micro);strata(scene);
   // Static world matrices never change, including the full authored terrain.
