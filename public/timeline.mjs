@@ -31,6 +31,9 @@ export function scrollAtProgress(progress,starts){
 }
 // Important project chapters get longer reading holds than the introduction.
 export const holds=Object.freeze([.38,.40,.49,.49,.40,1]);
+// Reserve a substantial, fully separated intermediate shot. Its camera
+// framing, assembly and text handoffs share the same authored phase window.
+export const projectBridge=Object.freeze({start:.33,end:.67});
 const smooth=x=>{const t=clamp(x,0,1);return t*t*(3-2*t);};
 // Integrated smoothstep velocity: gentle acceleration, a long constant-speed
 // dolly, and gentle braking. Peak speed is 1.28x rather than quintic's 1.875x.
@@ -73,11 +76,32 @@ export function interludeAt(progress){
  const index=Math.floor(clamp(progress,0,5)),r=progress-index;
  if(index===5)return 0;
  const begin=holds[index]+.09,end=.91;
+ if(index===2){
+   // Open the vignette for the entire center shot rather than one fleeting peak.
+   const u=clamp((r-holds[2])/(.96-holds[2]),0,1);
+   return smooth((u-.08)/(projectBridge.start-.08))*(1-smooth((u-projectBridge.end)/(.96-projectBridge.end)));
+ }
  if(r<=begin||r>=end)return 0;
  return Math.pow(Math.sin(Math.PI*(r-begin)/(end-begin)),4);
 }
 export function cameraAt(progress,mobile=false){
- const {a,b,t}=shot(progress);
+ const {a,b,t,u}=shot(progress);
+ if(a===2&&b===3){
+   // A deliberate center-stage orbit of the exposed computational core.
+   // All three legs use the same zero-velocity endpoint easing, so reverse
+   // scrolling retraces the composition without a jump or a forced stop.
+   const first={camera:[-.48,4.15,10.45],target:[0,2.43,0]};
+   const last={camera:[.42,3.95,10.15],target:[0,2.43,0]};
+   const {start,end}=projectBridge;
+   let from,to,k;
+   if(u<=start){from=poses[a];to=first;k=cinematicEase(u/start);}
+   else if(u>=end){from=last;to=poses[b];k=cinematicEase((u-end)/(1-end));}
+   else{from=first;to=last;k=cinematicEase((u-start)/(end-start));}
+   const camera=from.camera.map((v,i)=>mix(v,to.camera[i],k));
+   const target=from.target.map((v,i)=>mix(v,to.target[i],k));
+   if(mobile){target[0]=0;camera[0]*=.35;camera[2]+=1.1;}
+   return {camera,target};
+ }
  const camera=poses[a].camera.map((v,i)=>mix(v,poses[b].camera[i],t));
  const target=poses[a].target.map((v,i)=>mix(v,poses[b].target[i],t));
  // A restrained pullback and lift reveal the connected object during handoffs,
@@ -116,11 +140,13 @@ export function formAt(progress){
  // The board retracts fully before the display emerges. Both are never staged on top of each other.
  if(a===2&&b===3){
    const middle={spread:.86,board:0,screen:0,scale:.8,lift:2.65,yaw:.1,pitch:.11,roll:.02,turn:.98};
-   // Two equal-duration moves with a brief, fully revealed sculpture beat.
-   // Use raw shot time rather than nesting eases (which compressed motion).
-   if(u<=.47)return reveal(middle,forms[a],1-u/.47);
-   if(u>=.53)return reveal(middle,forms[b],(u-.53)/.47);
-   return {...middle};
+   // Three distinct stages: retract the board, expose the full core for
+   // 34% of the handoff, then assemble the display. No overlapping models.
+   const {start,end}=projectBridge;
+   if(u<=start)return reveal(middle,forms[a],1-u/start);
+   if(u>=end)return reveal(middle,forms[b],(u-end)/(1-end));
+   const orbit=cinematicEase((u-start)/(end-start));
+   return {...middle,yaw:middle.yaw+.24*Math.sin(Math.PI*orbit)**2};
  }
  if(a===1&&b===2)return reveal(forms[a],forms[b],u);
  if(a===3&&b===4)return reveal(forms[b],forms[a],1-u);
@@ -145,8 +171,8 @@ export function lightingAt(progress){
 // is based only on scroll position, so reverse scrolling is deterministic.
 export function copyAt(progress,index){
  const relative=progress-index;
- const arrival=index===0?1:smooth((relative+.22)/.18);
- const departure=index===poses.length-1?1:1-smooth((relative-holds[index])/.28);
+ const arrival=index===0?1:index===3?smooth((relative+.12)/.08):smooth((relative+.22)/.18);
+ const departure=index===poses.length-1?1:1-smooth((relative-holds[index])/(index===2?.15:.28));
  return clamp(arrival*departure,0,1);
 }
 
