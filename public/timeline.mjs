@@ -154,3 +154,9 @@ export function copyAt(progress,index){
 export function rightMaskAt(progress){
  return smooth((progress-2.66)/.29)*(1-smooth((progress-3.66)/.29));
 }
+
+// Shadow reuse is valid only if every actual caster/light input matches.
+// Exact equality avoids substituting an approximate shadow during a transition.
+export function sameShadowState(previous,next){
+ return Array.isArray(previous)&&previous.length===next.length&&next.every((v,i)=>v===previous[i]);
+}

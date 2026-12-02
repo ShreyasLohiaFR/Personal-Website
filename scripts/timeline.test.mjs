@@ -238,3 +238,13 @@ test('broader cursor wake reaches nearby particles without disturbing distant on
  assert.equal(flow.energy,0);
  assert.ok(flow.offsets.every(v=>v===0));
 });
+
+import {sameShadowState} from '../public/timeline.mjs';
+test('shadow cache preserves stationary reading holds and invalidates changing transforms',()=>{
+ const state=p=>[...Object.values(formAt(p)),signalVisibility(p),...lightingAt(p).key,0];
+ for(let i=0;i<5;i++)assert.equal(sameShadowState(state(i),state(i+holds[i]*.5)),true);
+ assert.equal(sameShadowState(state(.45),state(.65)),false);
+ assert.equal(sameShadowState(state(2.62),state(2.7)),false);
+ assert.equal(sameShadowState(null,state(1)),false);
+ assert.equal(sameShadowState([1,2],[1,2+1e-10]),false);
+});
