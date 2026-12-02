@@ -36,7 +36,7 @@ with sync_playwright() as p:
         page.wait_for_function("i=>{const d=document.querySelector('.world').dataset;return Math.abs(Number(d.position)-i)<.012&&d.renderMode==='showcase'&&d.scrollMode==='idle';}",arg=index,timeout=180000)
         capture(page,ART/f"cinematic-{index+1:02}-{chapter}.png")
         print("Rendered",chapter,flush=True)
-    for progress in [.68,1.69,2.725,3.74,4.70]:
+    for progress in [.68,1.69,2.60,2.66,2.725,2.79,2.87,3.74,4.70]:
         page.evaluate("""p=>{const s=[...document.querySelectorAll('main>section[data-chapter]')],i=Math.floor(p),h=document.querySelector('.topbar').offsetHeight,a=s[i].getBoundingClientRect().top+scrollY-h,b=s[i+1].getBoundingClientRect().top+scrollY-h;scrollTo({top:a+(b-a)*(p-i),behavior:'instant'});}""",progress)
         page.wait_for_function("p=>{const d=document.querySelector('.world').dataset;return Math.abs(Number(d.position)-p)<.015&&d.renderMode==='showcase'&&d.scrollMode==='idle';}",arg=progress,timeout=180000)
         capture(page,ART/f"interlude-{progress:.3f}.png")
