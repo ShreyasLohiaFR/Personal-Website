@@ -18,7 +18,7 @@ with sync_playwright() as p:
     page.goto("http://127.0.0.1:8000/",wait_until="networkidle")
     page.wait_for_selector('.world[data-renderer="webgl"]',timeout=180000)
     page.evaluate("""()=>scrollTo({top:document.getElementById('contact').getBoundingClientRect().top+scrollY-document.querySelector('.topbar').offsetHeight,behavior:'instant'})""")
-    page.wait_for_function("Number(document.querySelector('.world').dataset.signalVisibility)>.98",timeout=180000)
+    page.wait_for_function("(()=>{const d=document.querySelector('.world').dataset;return Number(d.signalVisibility)>.98&&d.renderMode==='showcase'&&d.scrollMode==='idle';})()",timeout=180000)
     page.mouse.move(20,20)
     capture(page,ART/"contact-idle.png")
     for label,mode,i in [("LinkedIn","linkedin",2),("GitHub","github",1),("Resume","resume",3)]:
