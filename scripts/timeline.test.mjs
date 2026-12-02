@@ -325,3 +325,14 @@ test('all five transitions have gradual optical handoffs and preserve reading en
   assert.ok(max>.85,'weak intermediate composition '+i);
  }
 });
+
+import {shutterPose} from '../public/kinetic.mjs';
+test('sensor shutters form a traveling articulated wave and retract off-stage',()=>{
+ for(let i=0;i<12;i++){
+  const rest=shutterPose(i,0,0);assert.equal(rest.radius,1.92);assert.equal(rest.rotation,rest.angle);assert.equal(rest.stroke,0);
+  let min=1,max=0;
+  for(let t=0;t<8;t+=.025){const a=shutterPose(i,t,1);assert.ok(a.radius>=1.92&&a.radius<=2.020001);assert.ok(a.rotation>=a.angle&&a.rotation<=a.angle+.500001);min=Math.min(min,a.stroke);max=Math.max(max,a.stroke);}
+  assert.ok(min<.001&&max>.999);
+ }
+ assert.notEqual(shutterPose(0,0).stroke,shutterPose(1,0).stroke);
+});
