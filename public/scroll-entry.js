@@ -15,7 +15,7 @@
    // Some engines apply the original fragment after parsing the document.
    // Recheck it at DOM readiness and after the pageshow restoration phase.
    if(location.hash)history.replaceState(history.state,'',location.pathname+location.search);
-   scrollTo(0,0);
+   scrollTo({top:0,left:0,behavior:'instant'});
  };
  reset();
  document.addEventListener('DOMContentLoaded',reset,{once:true});
