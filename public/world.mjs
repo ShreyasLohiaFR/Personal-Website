@@ -9,6 +9,7 @@ import { chromaAt, applyChroma, contactColors, perceptualMix } from './chroma.mj
 import { createParticleFlow } from './particle-flow.mjs';
 import { batchRigidMeshes } from './mesh-batch.mjs';
 import { studioPixels, atmospherePixels } from './environment-pixels.mjs';
+import { createKineticInstrumentation } from './kinetic.mjs';
 
 const canvas = document.querySelector('#world-canvas');
 const backdrop = document.querySelector('.world');
@@ -864,6 +865,7 @@ async function mount() {
   const routeParts=[['input','queue'],['queue','worker-1'],['queue','worker-2'],['worker-1','result'],['worker-2','result']];
   const baseRoute=new THREE.Color(0x85bdcd),brightRoute=new THREE.Color(0xc4e6eb);
   const inspect=createInspector(THREE,{parts,scene,camera,backdrop,request:()=>{dirty=true;requestFrame();}});
+  const kinetic=createKineticInstrumentation(THREE,{core,board,monitor:parts.find(p=>p.id==='housing').root,packets,metal:materials.nickel});
   signal.wake(()=>{dirty=true;requestFrame();});
   function draw(wallTime=0,form=formAt(progress),scrolling=false){
     const sceneRatio=resolution;
@@ -882,11 +884,11 @@ async function mount() {
     core.face.position.z=.43+form.spread*.8;
     core.rotor.rotation.z=form.turn;
     const presence=turbinePresence(form,closing);
-    const speedTarget=presence*(.48+.42*inspect.strength('rotor'));
+    const speedTarget=presence*(.78+.58*inspect.strength('rotor'));
     const dt=Math.min(Math.max(wallTime,0),.1);
     rotorSpeed+=(speedTarget-rotorSpeed)*(1-Math.exp(-4*dt));
     rotorAngle=(rotorAngle+rotorSpeed*dt)%(Math.PI*2);
-    opticalAngle=(opticalAngle-presence*.095*dt)%(Math.PI*2);
+    opticalAngle=(opticalAngle-presence*.26*dt)%(Math.PI*2);
     showcaseClock+=dt;
     core.spindle.rotation.z=rotorAngle;
     backdrop.dataset.turbineAngle=rotorAngle.toFixed(4);
@@ -915,10 +917,10 @@ async function mount() {
     // mount performs a subtle servo movement when its product shot is held.
     core.optics.rotation.z=.13*inspect.strength('optics')+opticalAngle;
     const actuator=presence*(.5+.5*Math.sin(showcaseClock*.72));
-    core.cover.position.z=.18*inspect.strength('hub')+.036*actuator;
-    core.cover.rotation.z=.14*inspect.strength('hub')+.032*Math.sin(showcaseClock*.43)*presence;
-    core.cradle.rotation.z=.18*inspect.strength('cradle')+.025*Math.sin(showcaseClock*.38)*presence;
-    core.optics.position.z=.11*inspect.strength('optics')+.024*Math.sin(showcaseClock*.82)*presence;
+    core.cover.position.z=.18*inspect.strength('hub')+.076*actuator;
+    core.cover.rotation.z=.14*inspect.strength('hub')+.064*Math.sin(showcaseClock*.58)*presence;
+    core.cradle.rotation.z=.18*inspect.strength('cradle')+.065*Math.sin(showcaseClock*.52)*presence;
+    core.optics.position.z=.11*inspect.strength('optics')+.048*Math.sin(showcaseClock*1.08)*presence;
     backdrop.dataset.actuatorStroke=core.cover.position.z.toFixed(4);
     display.rotation.x=-.055*inspect.strength('stand')+.012*form.screen*Math.sin(showcaseClock*.65);
     backdrop.dataset.opticalAngle=opticalAngle.toFixed(4);
@@ -933,6 +935,9 @@ async function mount() {
       mesh.scale.setScalar(1+.55*response);
       routeMaterial.color.copy(baseRoute).lerp(brightRoute,response);
     }
+    const stroke=kinetic.update(showcaseClock,presence,chroma.accent,board.visible);
+    backdrop.dataset.shutterStroke=stroke.toFixed(4);
+    backdrop.dataset.instrumentClock=showcaseClock.toFixed(3);
     core.face.position.z+=.12*inspect.strength('ceramic');
     core.rotor.rotation.z+=.16*inspect.strength('rotor');
     // Emissive queue packets and pointer parallax do not affect the key-light shadow.

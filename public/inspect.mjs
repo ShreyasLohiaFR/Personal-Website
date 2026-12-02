@@ -25,6 +25,8 @@ export function createInspector(THREE,{parts,scene,camera,backdrop,request}){
  let enabled=false,chapter=null,available=[],pickMeshes=[],hover=null,pinned=null,pointer=null,down=null,dirtyPick=true,active=null,changed=false;
  const meshOwners=new Map(),projected=new THREE.Vector3();
  let pointsReport='',strengthReport='',activeReport='',hoverReport='';
+ // Publish the initial empty selection even when no selection has ever changed.
+ backdrop.dataset.activePart='';
  for(const part of parts){
    const meshes=[],materials=new Map();
    part.root.traverse(node=>{
