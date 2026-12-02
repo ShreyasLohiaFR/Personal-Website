@@ -64,16 +64,21 @@ export function createCinema(THREE,renderer){
  }`,true);
  const size=new THREE.Vector2();let w=0,h=0;
  function pass(material,output){plane.material=material;renderer.setRenderTarget(output);renderer.render(stage,camera);}
- return {render(scene,view,progress,chroma,scrolling=false){
+ return {render(scene,view,progress,chroma,scrolling=false,scrollScale=1){
   renderer.getDrawingBufferSize(size);
   if(size.x!==w||size.y!==h){
    w=Math.max(1,size.x);h=Math.max(1,size.y);image.setSize(w,h);
    for(const t of [highlights,horizontal,vertical])t.setSize(Math.max(1,Math.floor(w/2)),Math.max(1,Math.floor(h/2)));
    cut.uniforms.pixel.value.set(1/w,1/h);
-   scrollImage.setSize(Math.max(1,Math.floor(w*.5)),Math.max(1,Math.floor(h*.5)));
+
   }
-  // Separate persistent quarter-pixel-count target avoids reallocating the
-  // full-quality multisampled image at every start/stop of a wheel gesture.
+  // Native-resolution single-sample rendering is the default during scroll.
+  // Only sustained measured pressure lowers the independent scroll target.
+  // Never resize the full-quality multisampled image for a wheel gesture.
+  if(scrolling){
+   const sw=Math.max(1,Math.round(w*scrollScale)),sh=Math.max(1,Math.round(h*scrollScale));
+   if(scrollImage.width!==sw||scrollImage.height!==sh)scrollImage.setSize(sw,sh);
+  }
   const source=scrolling?scrollImage:image;
   renderer.setRenderTarget(source);renderer.render(scene,view);
   if(!scrolling){

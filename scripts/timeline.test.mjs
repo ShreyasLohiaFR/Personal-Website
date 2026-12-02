@@ -255,3 +255,18 @@ test('turbine spins in core shots but stops in the board, display and contact ch
  for(const p of [2,3,5])assert.equal(turbinePresence(formAt(p),signalVisibility(p)),0);
  for(let p=0;p<=5;p+=.01){const v=turbinePresence(formAt(p),signalVisibility(p));assert.ok(Number.isFinite(v)&&v>=0&&v<=1);}
 });
+
+import {scrollResolutionLevels,scrollResolutionStep} from '../public/timeline.mjs';
+test('scroll resolution stays native under healthy frame times and never drops below 85 percent',()=>{
+ assert.deepEqual(scrollResolutionLevels,[1,.9,.85]);
+ let state={level:0,pressure:0};
+ for(let i=0;i<60;i++)state=scrollResolutionStep(state.level,state.pressure,.0167);
+ assert.equal(state.level,0);
+ state=scrollResolutionStep(state.level,state.pressure,.04);
+ state=scrollResolutionStep(state.level,state.pressure,.016);
+ assert.equal(state.level,0);
+ for(let i=0;i<3;i++)state=scrollResolutionStep(state.level,state.pressure,.035);
+ assert.equal(scrollResolutionLevels[state.level],.9);
+ for(let i=0;i<30;i++)state=scrollResolutionStep(state.level,state.pressure,.05);
+ assert.equal(scrollResolutionLevels[state.level],.85);
+});
