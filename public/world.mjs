@@ -768,7 +768,7 @@ async function mount() {
   let enabled=!reduced.matches&&!document.body.classList.contains('static');
   let firstDraw=true,resolution=1,nativeResolution=1,px=0,py=0,ox=0,oy=0;
   let scrollUntil=0,scrollMode=false,scrollFreeze=false,scrollSlow=0,scrollWait=0;
-  let paintedScrollMode=false;
+  let paintedScrollMode=false,restoreShowcase=false;
   let reveal=null,rotorAngle=0,rotorSpeed=0,opticalAngle=0,showcaseClock=0;
   let cachedProgress=NaN,cachedLight=null,cachedChroma=null;
   let shadows=true,shadowState=null;
@@ -977,16 +977,16 @@ async function mount() {
       scrollMode=scrolling;dirty=true;
       scrollSlow=0;scrollWait=0;scrollFreeze=false;
       backdrop.dataset.scrollMode=scrolling?'active':'settling';
-      if(!scrolling)last=0;
+      if(!scrolling){last=0;restoreShowcase=true;}
     }
     // Never queue costly new work while a weak GPU is already saturated.
     // On such hardware, keep the last rendered canvas composited while native
     // document scrolling continues. After the quiet period draw the final
     // exact pose at full quality, rather than trying to play missed frames.
-    if(scrolling&&scrollFreeze){backdrop.dataset.renderMode='scroll-hold';requestFrame();return;}
+    if(scrolling&&scrollFreeze){requestFrame();return;}
     if(!gpuAvailable()){
       deferredFrames++;
-      if(scrolling&&++scrollWait>=3){scrollFreeze=true;backdrop.dataset.renderMode='scroll-hold';}
+      if(scrolling&&++scrollWait>=3){scrollFreeze=true;backdrop.dataset.renderMode='scroll-hold';backdrop.dataset.effects='paused';}
       dirty=true;requestFrame();return;
     }
     scrollWait=0;
@@ -994,7 +994,7 @@ async function mount() {
     const dt=Math.min(wallTime,.1);
     const input=sampleScrollProgress();
     if(input!==desired){desired=input;dirty=true;backdrop.dataset.desired=desired.toFixed(3);}
-    if(firstDraw||scrolling||paintedScrollMode)progress=desired;
+    if(firstDraw||scrolling||paintedScrollMode||restoreShowcase)progress=desired;
     else progress=advanceProgress(progress,desired,wallTime||1/60);
     if(!scrolling){
       const ease=1-Math.exp(-Math.max(wallTime,.016)*7);
@@ -1005,7 +1005,7 @@ async function mount() {
     const spinning=turbinePresence(form,signalVisibility(progress))>.001||form.screen>.95;
     if(!scrolling&&spinning&&!active&&!dirty&&last&&wallTime<1/30){requestFrame();return;}
     if(scrolling&&paintedScrollMode&&wallTime>.065&&++scrollSlow>=2){
-      scrollFreeze=true;backdrop.dataset.renderMode='scroll-hold';requestFrame();return;
+      scrollFreeze=true;backdrop.dataset.renderMode='scroll-hold';backdrop.dataset.effects='paused';requestFrame();return;
     }
     last=now;if(!scrolling)elapsed+=dt;
     if(wallTime>0){frameSamples.push(wallTime*1000);if(frameSamples.length>120)frameSamples.shift();}
@@ -1022,7 +1022,7 @@ async function mount() {
       cpuSamples.push(performance.now()-begin);if(cpuSamples.length>120)cpuSamples.shift();
       reportTiming(now);
     }
-    if(!scrolling)backdrop.dataset.scrollMode='idle';
+    if(!scrolling){restoreShowcase=false;backdrop.dataset.scrollMode='idle';}
     if(scrolling||active||spinning)requestFrame();else last=0;
   }
   function setMotion(value){
@@ -1035,7 +1035,9 @@ async function mount() {
     dirty=true;requestFrame();
   }
   addEventListener('resize',resize);
-  addEventListener('scroll',()=>{if(enabled){scrollUntil=performance.now()+170;dirty=true;requestFrame();}},{passive:true});
+  const noteScroll=()=>{if(enabled){scrollUntil=performance.now()+170;dirty=true;requestFrame();}};
+  addEventListener('scroll',noteScroll,{passive:true});
+  addEventListener('wheel',event=>{if(event.deltaY!==0&&!event.ctrlKey)noteScroll();},{passive:true});
   document.addEventListener('path:scroll',event=>{if(desired!==event.detail){desired=event.detail;dirty=true;}backdrop.dataset.desired=desired.toFixed(3);requestFrame();});
   document.addEventListener('path:motion',event=>setMotion(event.detail));
   document.addEventListener('visibilitychange',()=>{last=0;dirty=true;requestFrame();});
