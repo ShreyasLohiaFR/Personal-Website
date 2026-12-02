@@ -476,3 +476,29 @@ html:has(body.journey){scroll-padding-top:var(--journey-header,72px);}
 @media screen and (min-width:761px) and (min-height:741px) and (prefers-reduced-motion:no-preference){
  .journey.immersive .chapter-inner{top:var(--journey-header,72px);min-height:calc(100svh - var(--journey-header,72px));}
 }
+
+/* Exhibition readability: the text owns a local soft scrim, not the
+   opposite half of the 3D world. Long mobile sections must not paint an
+   opaque percentage-based gradient over their fixed artwork viewport. */
+@media screen and (min-width:761px) and (prefers-reduced-motion:no-preference){
+ .journey.immersive .chapter .copy::after{
+  inset:-28px -22px;z-index:-1;
+  background:linear-gradient(90deg,#0e1419ed 0%,#0e1419de 62%,#0e14198c 83%,transparent 100%);
+  mask-image:linear-gradient(180deg,transparent,#000 8%,#000 92%,transparent);
+ }
+ .journey.immersive .chapter.reverse .copy::after{
+  background:linear-gradient(270deg,#0e1419ed 0%,#0e1419de 62%,#0e14198c 83%,transparent 100%);
+ }
+ .journey.immersive .fintrack .copy,.journey.immersive .about .copy{isolation:isolate;}
+}
+@media screen and (max-width:760px) and (prefers-reduced-motion:no-preference){
+ .journey.immersive .chapter,.journey.immersive .chapter.reverse{background:transparent;}
+ .journey.immersive .chapter .copy::before{
+  inset:-22px -20px -34px;
+  background:linear-gradient(180deg,#0e1419 0%,#0e1419f5 calc(100% - 34px),transparent 100%);
+ }
+ .journey.immersive .chapter-inner{padding-bottom:max(285px,48svh);}
+}
+/* The final header background is already opaque: filtering the moving
+   canvas beneath it cannot contribute to the visible result. */
+.journey .topbar{backdrop-filter:none;}

@@ -18,10 +18,16 @@ with sync_playwright() as p:
           const from=s[i].getBoundingClientRect().top+scrollY-h,to=s[Math.min(i+1,5)].getBoundingClientRect().top+scrollY-h;
           scrollTo({top:from+(to-from)*(p-i),behavior:'instant'});
         }""",target)
-        page.wait_for_function("""p=>{
-          const d=document.querySelector('.world').dataset;
-          return Math.abs(Number(d.desired)-p)<.003&&Math.abs(Number(d.position)-p)<.038&&Number(d.scrollLag)<=.0351&&d.renderMode==='showcase'&&d.scrollMode==='idle';
-        }""",arg=target,timeout=90000)
+        print("Checking scroll target",target,flush=True)
+        try:
+            page.wait_for_function("""p=>{
+              const d=document.querySelector('.world').dataset;
+              return Math.abs(Number(d.desired)-p)<.003&&Math.abs(Number(d.position)-p)<.038&&Number(d.scrollLag)<=.0351&&d.renderMode==='showcase'&&d.scrollMode==='idle';
+            }""",arg=target,timeout=90000)
+        except Exception:
+            print("Scroll failure",json.dumps(page.evaluate("""()=>({scrollY,reading:document.body.dataset.scrollProgress,world:{...document.querySelector(\'.world\').dataset}})""")),flush=True)
+            print("Page errors:",errors,flush=True)
+            raise
         sample=page.evaluate("""()=>({
           input:Number(document.body.dataset.scrollProgress),
           rendered:Number(document.querySelector('.world').dataset.position),

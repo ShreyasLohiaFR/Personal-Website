@@ -34,6 +34,7 @@ def go_chapter(page, index):
         const section = document.getElementById(id);
         const top = section.getBoundingClientRect().top + scrollY - document.querySelector('.topbar').offsetHeight;
         scrollTo({top, behavior: 'instant'});
+        document.dispatchEvent(new CustomEvent('path:navigate',{detail:Number(section.dataset.chapter)}));
     }""", CHAPTERS[index])
     # Wait for the actual rendered scene and native document copy together.
     page.wait_for_function("""index => {
@@ -96,6 +97,10 @@ with sync_playwright() as p:
     page.wait_for_selector('.world[data-renderer="webgl"]', timeout=90000)
     page.wait_for_selector("#world-canvas", state="visible", timeout=90000)
     page.wait_for_selector(".world-fallback", state="hidden", timeout=90000)
+    assert page.locator(".world").get_attribute("data-environment-build") == "worker"
+    assert page.locator(".world").get_attribute("data-foundry-build") == "worker"
+    print("Foundry preparation:",page.locator(".world").get_attribute("data-foundry-ready-ms"),"ms",flush=True)
+    print("Environment startup:",page.locator(".world").get_attribute("data-environment-ready-ms"),"ms; total scene:",page.locator(".world").get_attribute("data-scene-build-ms"),"ms",flush=True)
     initial_angle=page.evaluate("Number(document.querySelector('.world').dataset.turbineAngle)")
     page.wait_for_function("a=>Math.abs(Number(document.querySelector('.world').dataset.turbineAngle)-a)>.025",arg=initial_angle,timeout=90000)
     assert float(page.locator(".world").get_attribute("data-turbine-speed"))>0
@@ -322,6 +327,8 @@ with sync_playwright() as p:
     pre_js.evaluate("document.fonts.ready")
     assert pre_js.locator(".world-fallback").is_visible()
     assert 'rendered-startup.svg' in pre_js.locator('.world-fallback').evaluate('el => getComputedStyle(el).backgroundImage')
+    assert pre_js.locator('body').evaluate("el=>el.classList.contains('immersive') && el.classList.contains('standby')")
+    mobile_start_positions=pre_js.evaluate("()=>[...document.querySelectorAll('main > section[data-chapter]')].map(el=>({y:el.offsetTop,h:el.offsetHeight}))")
     capture(pre_js, path=str(ART / "mobile-startup.png"))
     pre_js.close()
     mobile_start.goto(URL, wait_until="domcontentloaded")
@@ -330,6 +337,11 @@ with sync_playwright() as p:
     assert mobile_start.get_by_role("button", name="Pause motion").is_visible()
     assert mobile_start.get_by_role("heading", level=1).is_visible()
     assert mobile_start.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    mobile_start.evaluate("document.fonts.ready")
+    actual_positions=mobile_start.evaluate("()=>[...document.querySelectorAll('main > section[data-chapter]')].map(el=>({y:el.offsetTop,h:el.offsetHeight}))")
+    assert len(actual_positions)==len(mobile_start_positions)==6
+    for before,after in zip(mobile_start_positions,actual_positions):
+        assert abs(before["y"]-after["y"])<=2 and abs(before["h"]-after["h"])<=2,(before,after)
     # A stored manual pause and the reduced-motion preference must still be respected.
     paused = browser.new_page()
     paused.add_init_script("sessionStorage.setItem('path-motion','off')")
@@ -343,6 +355,14 @@ with sync_playwright() as p:
     assert accessible.locator(".world-fallback").is_visible()
     assert 'rendered-startup.svg' not in accessible.locator('.world-fallback').evaluate('el => getComputedStyle(el).backgroundImage')
     accessible.close()
+    # Long mobile chapter backgrounds must not obscure the fixed artwork.
+    go_chapter(mobile_start, 2)
+    assert mobile_start.locator('#nexus').evaluate("el=>getComputedStyle(el).backgroundImage") == "none"
+    assert mobile_start.locator('#nexus').evaluate("el=>getComputedStyle(el).backgroundColor") == "rgba(0, 0, 0, 0)"
+    assert mobile_start.locator('#world-canvas').is_visible()
+    assert mobile_start.locator('.world').bounding_box()["height"] > 250
+    assert float(mobile_start.locator('.world').get_attribute("data-form").split(",")[1]) > .97
+    capture(mobile_start, path=str(ART / "mobile-nexus-artwork.png"))
     go_chapter(mobile_start, 3)
     mobile_start.locator("#model-inspector summary").tap()
     panel = mobile_start.locator('.inspect-panel').bounding_box()

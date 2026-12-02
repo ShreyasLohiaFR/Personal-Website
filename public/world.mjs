@@ -4,10 +4,11 @@ import { sampleScrollProgress } from './journey.mjs';
 import { createInspector } from './inspect.mjs';
 import { signalPoints, signalVisibility, signalModes, markDepth } from './signal.mjs';
 import { createCinema, createAtmosphericDust } from './cinema.mjs';
-import { createFoundry } from './foundry.mjs';
+import { createFoundry, buildFoundryGeometry } from './foundry.mjs';
 import { chromaAt, applyChroma, contactColors, perceptualMix } from './chroma.mjs';
 import { createParticleFlow } from './particle-flow.mjs';
 import { batchRigidMeshes } from './mesh-batch.mjs';
+import { studioPixels, atmospherePixels } from './environment-pixels.mjs';
 
 const canvas = document.querySelector('#world-canvas');
 const backdrop = document.querySelector('.world');
@@ -106,24 +107,40 @@ function strip(parent, points, width = .034, material = materials.route) {
 // Reflective-product lighting: the metal sees softboxes and dark cards,
 // not a uniform blue ambient field. Use rounded panel edges and a wrap-safe
 // equirectangular distance so the highlights stay continuous as the core turns.
-function studio(renderer) {
-  const width=1536,height=768,pixels=new Float32Array(width*height*4);
-  const dist=(a,b)=>Math.min(Math.abs(a-b),1-Math.abs(a-b));
-  const panel=(u,v,cx,cy,wx,hy)=>Math.exp(-Math.pow(dist(u,cx)/wx,4)-Math.pow((v-cy)/hy,4));
-  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
-    const u=x/width,v=y/height;
-    const key=panel(u,v,.22,.30,.12,.24);
-    const side=panel(u,v,.74,.36,.085,.25);
-    const edge=panel(u,v,.45,.38,.021,.27);
-    const top=Math.exp(-Math.pow((v-.10)/.085,2))* (.55+.45*Math.cos((u-.24)*Math.PI*2)**2);
-    const bounce=panel(u,v,.08,.72,.14,.11);
-    const flag=1-.78*panel(u,v,.57,.43,.07,.30);
-    const i=(y*width+x)*4;
-    pixels[i]=(.065+key*3.55+side*.74+edge*1.8+top*.83+bounce*.18)*flag;
-    pixels[i+1]=(.080+key*3.32+side*.94+edge*2.15+top*.91+bounce*.13)*flag;
-    pixels[i+2]=(.105+key*2.98+side*1.22+edge*2.42+top*.98+bounce*.10)*flag;
-    pixels[i+3]=1;
-  }
+function buildEnvironment(){
+  // Worker startup is optional: browsers with blocked workers retain the
+  // exact same textures through a deterministic synchronous fallback.
+  return new Promise(resolve=>{
+    let worker,timer,done=false;
+    const finish=value=>{
+      if(done)return;done=true;
+      clearTimeout(timer);worker?.terminate();
+      resolve(value);
+    };
+    const fallback=()=>finish({studio:studioPixels(),sky:atmospherePixels(),mode:'main'});
+    try{
+      worker=new Worker(new URL('./environment.worker.mjs',import.meta.url),{type:'module'});
+      worker.onmessage=({data})=>{if(data.error)fallback();else finish({...data,mode:'worker'});};
+      worker.onerror=fallback;
+      timer=setTimeout(fallback,12000);
+      worker.postMessage('build');
+    }catch{fallback();}
+  });
+}
+function prepareFoundry(scanned){
+ return new Promise(resolve=>{
+   let worker,timer,done=false;
+   const finish=value=>{if(done)return;done=true;clearTimeout(timer);worker?.terminate();resolve(value);};
+   const fallback=()=>{if(!done)finish({geometry:buildFoundryGeometry(THREE,scanned),mode:'main'});};
+   try{
+     worker=new Worker(new URL('./foundry.worker.mjs',import.meta.url),{type:'module'});
+     worker.onmessage=({data})=>{if(data.error)fallback();else finish({geometry:data.geometry,mode:'worker'});};
+     worker.onerror=fallback;timer=setTimeout(fallback,20000);
+     worker.postMessage({scanned});
+   }catch{fallback();}
+ });
+}
+function studio(renderer,{pixels,width,height}) {
   const texture=new THREE.DataTexture(pixels,width,height,THREE.RGBAFormat,THREE.FloatType);
   texture.mapping=THREE.EquirectangularReflectionMapping;
   texture.colorSpace=THREE.LinearSRGBColorSpace;texture.needsUpdate=true;
@@ -310,20 +327,7 @@ function buildCore() {
   return {root,rear,rotor,spindle,face,hub,cover,optics,cradle};
 }
 // A procedural horizon adds spatial depth without downloading any HDR image.
-function atmosphere(scene){
-  const w=1024,h=512,pixels=new Uint8Array(w*h*4);
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-    const u=x/w,v=y/(h-1);
-    const horizon=Math.exp(-Math.pow((v-.53)/.085,2));
-    const halo=(.5+.5*Math.cos((u-.64)*Math.PI*2))*horizon;
-    const mist=Math.exp(-Math.pow((v-.548)/.021,2))*(.5+.5*Math.cos((u-.61)*Math.PI*2));
-    const upper=Math.max(0,1-v);
-    const i=(y*w+x)*4;
-    pixels[i]=Math.round(12+4*upper+15*horizon+7*halo+13*mist);
-    pixels[i+1]=Math.round(15+5*upper+19*horizon+10*halo+17*mist);
-    pixels[i+2]=Math.round(21+7*upper+28*horizon+14*halo+24*mist);
-    pixels[i+3]=255;
-  }
+function atmosphere(scene,{pixels,width:w,height:h}){
   const sky=new THREE.DataTexture(pixels,w,h);
   sky.colorSpace=THREE.SRGBColorSpace;
   sky.mapping=THREE.EquirectangularReflectionMapping;
@@ -719,11 +723,14 @@ async function loadRock(renderer){
 async function mount() {
   const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
   renderer.info.autoReset=false;
+  // Start the texture network requests before the CPU/GPU environment build.
+  const rockPromise=loadRock(renderer),environmentPromise=buildEnvironment();
+  const startup=performance.now();
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure=1.09;renderer.outputColorSpace=THREE.SRGBColorSpace;
-  const scene=new THREE.Scene();atmosphere(scene);
+  const scene=new THREE.Scene();
   scene.fog=new THREE.FogExp2(0x293849,.045);
-  const env=studio(renderer);scene.environment=env.texture;scene.environmentIntensity=.85;
+  scene.environmentIntensity=.85;
   const fill=new THREE.HemisphereLight(0xe4e8ef,0x252831,.43);
   scene.add(fill);
   const key=new THREE.DirectionalLight(0xffe9d3,2.65);
@@ -741,8 +748,24 @@ async function mount() {
   renderer.shadowMap.autoUpdate=false;
   const rim=new THREE.DirectionalLight(0x94b3ff,2.0);
   rim.position.set(5,3,-4);scene.add(rim,rim.target);
-  const rock=await loadRock(renderer);backdrop.dataset.rockMaterial=rock?'scanned':'procedural';
-  createFoundry(THREE,scene,rock,micro);strata(scene);
+  const foundryPromise=rockPromise.then(rock=>prepareFoundry(!!rock));
+  const [rock,environment]=await Promise.all([rockPromise,environmentPromise]);
+  backdrop.dataset.rockMaterial=rock?'scanned':'procedural';
+  backdrop.dataset.environmentBuild=environment.mode;
+  backdrop.dataset.environmentReadyMs=String(Math.round(performance.now()-startup));
+  atmosphere(scene,environment.sky);
+  const env=studio(renderer,environment.studio);scene.environment=env.texture;
+  const fixedStageStart=scene.children.length;
+  const foundry=await foundryPromise;
+  backdrop.dataset.foundryBuild=foundry.mode;
+  backdrop.dataset.foundryReadyMs=String(Math.round(performance.now()-startup));
+  createFoundry(THREE,scene,rock,micro,foundry.geometry);strata(scene);
+  // Static world matrices never change, including the full authored terrain.
+  // Cache the exact transforms instead of recomposing them each animation frame.
+  for(const root of scene.children.slice(fixedStageStart)){
+    root.updateMatrixWorld(true);
+    root.traverse(node=>{node.matrixAutoUpdate=false;node.matrixWorldAutoUpdate=false;});
+  }
   const cinema=createCinema(THREE,renderer),dust=createAtmosphericDust(THREE,scene);
   backdrop.dataset.cinematic=cinema?'hdr':'direct';
   const core=buildCore();
@@ -771,6 +794,9 @@ async function mount() {
   for(const root of [core.root,board,display])root.traverse(o=>{
     if(o.isMesh && !o.material.isMeshBasicMaterial){o.castShadow=true;o.receiveShadow=true;}
   });
+  // Core meshes are rigid inside animated joints; their local matrices are
+  // immutable, while world matrices still follow the moving parent groups.
+  core.root.traverse(node=>{if(node.isMesh){node.updateMatrix();node.matrixAutoUpdate=false;}});
   const camera=new THREE.PerspectiveCamera(42,1,.1,60);
   let frame=0,last=0,elapsed=0,progress=0,desired=0,dirty=true,lost=false;
   let enabled=!reduced.matches&&!document.body.classList.contains('static');
@@ -987,8 +1013,13 @@ async function mount() {
     const dt=Math.min(wallTime,.1);
     const input=sampleScrollProgress();
     if(input!==desired){desired=input;dirty=true;backdrop.dataset.desired=desired.toFixed(3);}
+    const previousProgress=progress;
     if(firstDraw||navigateTo!==null){progress=desired;navigateTo=null;}
     else progress=smoothScrollProgress(progress,desired,wallTime||1/60);
+    // A final subpixel change can be smaller than the rounded diagnostic
+    // dataset. Still paint the exact destination once; never let the
+    // rounding of an instrumentation value decide whether to render.
+    if(progress!==previousProgress)dirty=true;
     const ease=1-Math.exp(-Math.max(wallTime,.016)*7);
     ox+=(px-ox)*ease;oy+=(py-oy)*ease;
     const scrollSettling=Math.abs(desired-progress)>.0006;
@@ -1028,6 +1059,7 @@ async function mount() {
     px=event.clientX/Math.max(innerWidth,1)-.5;py=event.clientY/Math.max(innerHeight,1)-.5;requestFrame();
   },{passive:true});
   canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();lost=true;setMotion(false);backdrop.dataset.renderer='fallback';document.dispatchEvent(new Event('path:fallback'));});
+  backdrop.dataset.sceneBuildMs=String(Math.round(performance.now()-startup));
   resize();backdrop.dataset.renderer='webgl';setMotion(enabled);document.dispatchEvent(new Event('path:ready'));
 }
 mount().catch(error=>{console.warn('3D unavailable; using the readable experience.',error);canvas.hidden=true;fallback.hidden=false;backdrop.dataset.renderer='fallback';document.dispatchEvent(new Event('path:fallback'));});

@@ -10,6 +10,18 @@
   <script type="module" src="journey.mjs"></script>
 </head>
 <body class="journey">
+  <script>
+    // Reserve the final reading geometry before the first paint. The module
+    // rechecks the same preferences and owns every subsequent mode change.
+    (() => {
+      let paused=false;
+      try { paused=sessionStorage.getItem('path-motion')==='off'; } catch {}
+      const immersive=!matchMedia('(prefers-reduced-motion: reduce)').matches
+        &&!navigator.connection?.saveData&&!paused;
+      document.body.classList.add(immersive?'immersive':'static');
+      if(immersive)document.body.classList.add('standby');
+    })();
+  </script>
   <a class="skip" href="#main">Skip to content</a>
   <div class="world" aria-hidden="true">
     <div class="world-fallback"></div>
